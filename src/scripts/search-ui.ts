@@ -18,7 +18,6 @@ const resultsTitle = $<HTMLElement>('.results-title');
 const sortNote = $<HTMLElement>('.results-sort');
 const notice = $<HTMLElement>('.notice');
 const empty = $<HTMLElement>('.empty');
-const featured = document.querySelector<HTMLElement>('.featured');
 const list = $<HTMLUListElement>('#suggestions');
 const status = $<HTMLElement>('#suggest-status');
 const cards = new Map([...grid.querySelectorAll<HTMLElement>('.card')].map((el) => [el.dataset.id!, el] as const));
@@ -69,8 +68,6 @@ function update() {
   sortNote.textContent = query.terms.length ? 'Best match first' : 'Soonest first';
   notice.hidden = !relaxed;
   empty.hidden = results.length > 0;
-  // Featured is for browsing; while searching it steps aside so results sit right under the search.
-  if (featured) featured.hidden = searching;
 
   const url = new URL(location.href);
   if (searching) url.searchParams.set('q', raw);
@@ -268,7 +265,13 @@ for (const button of document.querySelectorAll<HTMLButtonElement>('.example')) {
 for (const link of document.querySelectorAll<HTMLAnchorElement>('.slide-link')) {
   link.addEventListener('click', (e) => {
     e.preventDefault();
-    showCard(link.dataset.event!);
+    const id = link.dataset.event!;
+    // Featured stays visible during a search, so its event may be filtered out of the list.
+    if (cards.get(id)?.hidden) {
+      input.value = '';
+      update();
+    }
+    showCard(id);
   });
 }
 
