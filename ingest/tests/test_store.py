@@ -19,7 +19,8 @@ from kartuli_ingest.store import categories_for, to_row, upsert_events
 
 EVENT = SourceEvent(
     source="tkt.ge",
-    source_id="show/33586#510100",
+    # No crawl produces this id, so the test works on a database that already holds real rows.
+    source_id="test/show/0#0",
     url="https://tkt.ge/en/show/33586/keto-and-kote",
     title={"en": "Keto and Kote"},
     source_category="opera",
@@ -65,7 +66,7 @@ def conn():
 
 
 def test_upsert_inserts_then_updates_in_place(conn):
-    untitled = replace(EVENT, source_id="show/1#1", title={})
+    untitled = replace(EVENT, source_id="test/show/0#1", title={})
     # The Georgian page of the same session merges into one row.
     georgian = replace(EVENT, title={"ka": "ქეთო და კოტე"}, venue={})
     result = upsert_events(conn, [EVENT, georgian, untitled])
@@ -92,5 +93,8 @@ def test_upsert_inserts_then_updates_in_place(conn):
     # The second crawl had no Georgian page; the title found earlier is kept.
     assert title_ka == "ქეთო და კოტე"
 
-    found = conn.execute("SELECT count(*) FROM events WHERE search @@ websearch_to_tsquery('english', 'kote')").fetchone()
+    found = conn.execute(
+        "SELECT count(*) FROM events WHERE source_id = %s AND search @@ websearch_to_tsquery('english', 'kote')",
+        (EVENT.source_id,),
+    ).fetchone()
     assert found == (1,)
