@@ -1,0 +1,89 @@
+---
+/**
+ * Language choice in the header. MOCKUP: it remembers the choice and marks it, but the page is
+ * not translated yet, so the document stays lang="en". Wire real translations in here later.
+ */
+const LANGUAGES = [
+  { code: 'en', short: 'EN', name: 'English', english: '' },
+  { code: 'ka', short: 'KA', name: 'ქართული', english: 'Georgian' },
+  { code: 'ru', short: 'RU', name: 'Русский', english: 'Russian' },
+] as const;
+---
+
+<details class="hdr-menu lang">
+  <summary aria-label="Language: English">
+    <svg viewBox="0 0 24 24" aria-hidden="true">
+      <circle cx="12" cy="12" r="9"></circle>
+      <path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"></path>
+    </svg>
+    <span class="lang-current" aria-hidden="true">EN</span>
+  </summary>
+  <div class="menu-panel">
+    <ul class="lang-options">
+      {
+        LANGUAGES.map((l) => (
+          <li>
+            <button
+              type="button"
+              class="lang-option"
+              data-lang={l.code}
+              data-short={l.short}
+              lang={l.code}
+              aria-pressed={l.code === 'en' ? 'true' : 'false'}
+            >
+              {l.name}
+              {l.english && <span lang="en">{l.english}</span>}
+            </button>
+          </li>
+        ))
+      }
+    </ul>
+    <p class="lang-note">Mockup: Georgian and Russian translations are coming. The page is in English for now.</p>
+  </div>
+</details>
+
+<script>
+  const KEY = 'kartuli-dzeba:lang';
+  const menu = document.querySelector<HTMLDetailsElement>('.lang');
+  const summary = menu?.querySelector('summary');
+  const current = menu?.querySelector<HTMLElement>('.lang-current');
+  const options = menu ? [...menu.querySelectorAll<HTMLButtonElement>('.lang-option')] : [];
+
+  function select(code: string) {
+    const option = options.find((o) => o.dataset.lang === code) ?? options[0];
+    if (!option || !current || !summary) return;
+    for (const o of options) o.setAttribute('aria-pressed', String(o === option));
+    current.textContent = option.dataset.short ?? '';
+    summary.setAttribute('aria-label', `Language: ${option.firstChild?.textContent?.trim()}`);
+  }
+
+  let saved: string | null = null;
+  try {
+    saved = localStorage.getItem(KEY);
+  } catch {
+    // Storage can be blocked (private mode); the menu still works for this visit.
+  }
+  if (saved) select(saved);
+
+  for (const option of options) {
+    option.addEventListener('click', () => {
+      const code = option.dataset.lang!;
+      select(code);
+      try {
+        localStorage.setItem(KEY, code);
+      } catch {}
+    });
+  }
+
+  if (menu) {
+    document.addEventListener('click', (e) => {
+      if (menu.open && !menu.contains(e.target as Node)) menu.open = false;
+    });
+    menu.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && menu.open) {
+        menu.open = false;
+        summary?.focus();
+      }
+    });
+  }
+</script>

@@ -2,6 +2,7 @@
 import { Font } from 'astro:assets';
 import EventCard from '../components/EventCard.astro';
 import FeaturedCarousel from '../components/FeaturedCarousel.astro';
+import LangMenu from '../components/LangMenu.astro';
 import TipMenu from '../components/TipMenu.astro';
 import { EVENTS, MOCK_NOW } from '../data/events.ts';
 import { parseQuery, searchEvents } from '../lib/search.ts';
@@ -47,7 +48,10 @@ const examples = [
         <p class="brand">kartuli dzeba <span lang="ka">ქართული ძებნა</span></p>
         <p class="clock">Demo data · clock set to {clock}</p>
       </div>
-      <TipMenu />
+      <div class="header-actions">
+        <LangMenu />
+        <TipMenu />
+      </div>
     </header>
 
     <main>
