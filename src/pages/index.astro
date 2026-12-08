@@ -1,0 +1,185 @@
+---
+import EventCard from '../components/EventCard.astro';
+import { EVENTS, MOCK_NOW } from '../data/events.ts';
+import { parseQuery, searchEvents } from '../lib/search.ts';
+import '../styles/global.css';
+
+const now = new Date(MOCK_NOW);
+const initial = searchEvents(EVENTS, parseQuery('', now), now).results.map((r) => r.event);
+const clock = new Intl.DateTimeFormat('en-GB', {
+  timeZone: 'Asia/Tbilisi',
+  weekday: 'short',
+  day: 'numeric',
+  month: 'short',
+  hour: '2-digit',
+  minute: '2-digit',
+}).format(now);
+
+const examples = [
+  'free things this weekend',
+  'techno friday night',
+  'jazz in Sololaki under 30 lari',
+  'something for kids on saturday',
+  'ღვინო',
+  'балет в субботу',
+  'hamlett',
+];
+---
+
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>What's on in Tbilisi</title>
+    <meta name="description" content="A mockup of an events listing for Tbilisi with natural-language search." />
+  </head>
+  <body>
+    <header class="masthead">
+      <p class="brand">kartuli dzeba <span lang="ka">ქართული ძებნა</span></p>
+      <p class="clock">Mockup · fixture data · clock fixed at {clock}</p>
+    </header>
+
+    <main>
+      <section class="hero">
+        <h1>
+          <span class="hero-ka" lang="ka" aria-hidden="true">თბილისი</span>
+          What's on in Tbilisi
+        </h1>
+
+        <form class="search" role="search" action="" onsubmit="return false">
+          <label for="q" class="visually-hidden">Search events</label>
+          <svg class="search-icon" viewBox="0 0 24 24" aria-hidden="true">
+            <circle cx="11" cy="11" r="7"></circle>
+            <path d="m20 20-3.5-3.5"></path>
+          </svg>
+          <input
+            id="q"
+            name="q"
+            type="search"
+            autocomplete="off"
+            spellcheck="false"
+            placeholder="Ask in plain words: “free jazz this weekend in Sololaki”"
+          />
+          <kbd class="search-kbd" aria-hidden="true">/</kbd>
+        </form>
+
+        <div class="understood" aria-live="polite">
+          <span class="understood-label" hidden>Understood:</span>
+          <ul class="chips"></ul>
+        </div>
+
+        <div class="examples">
+          <span>Try</span>
+          {examples.map((q) => <button type="button" class="example" data-q={q}>{q}</button>)}
+        </div>
+      </section>
+
+      <section class="results" aria-labelledby="results-heading">
+        <div class="results-head">
+          <h2 id="results-heading"><span class="count">{initial.length}</span> <span class="count-noun">events</span></h2>
+          <p class="results-sort">Soonest first</p>
+        </div>
+        <p class="notice" hidden>Nothing matched every word, so these match some of them.</p>
+        <div class="grid">
+          {initial.map((event) => <EventCard event={event} />)}
+        </div>
+        <div class="empty" hidden>
+          <p class="empty-title">Nothing on for that.</p>
+          <p>Try removing a filter above, or a wider time such as “this week”.</p>
+        </div>
+      </section>
+    </main>
+
+    <footer class="foot">
+      Fixture data for a design mockup. Venues are real or invented; the events are not real.
+    </footer>
+
+    <script>
+      import { EVENTS, MOCK_NOW } from '../data/events.ts';
+      import { parseQuery, removeChip, searchEvents, type Chip } from '../lib/search.ts';
+
+      const now = new Date(MOCK_NOW);
+      const input = document.querySelector<HTMLInputElement>('#q')!;
+      const grid = document.querySelector<HTMLElement>('.grid')!;
+      const chipList = document.querySelector<HTMLUListElement>('.chips')!;
+      const chipLabel = document.querySelector<HTMLElement>('.understood-label')!;
+      const count = document.querySelector<HTMLElement>('.count')!;
+      const countNoun = document.querySelector<HTMLElement>('.count-noun')!;
+      const sortNote = document.querySelector<HTMLElement>('.results-sort')!;
+      const notice = document.querySelector<HTMLElement>('.notice')!;
+      const empty = document.querySelector<HTMLElement>('.empty')!;
+      const cards = new Map(
+        [...grid.querySelectorAll<HTMLElement>('.card')].map((el) => [el.dataset.id!, el] as const),
+      );
+
+      function renderChip(chip: Chip): HTMLLIElement {
+        const li = document.createElement('li');
+        li.className = 'chip';
+        li.dataset.kind = chip.kind;
+        const text = document.createElement('span');
+        text.textContent = chip.label;
+        const remove = document.createElement('button');
+        remove.type = 'button';
+        remove.textContent = '×';
+        remove.setAttribute('aria-label', `Remove ${chip.label}`);
+        remove.addEventListener('click', () => {
+          input.value = removeChip(input.value, chip);
+          update();
+          input.focus();
+        });
+        li.append(text, remove);
+        return li;
+      }
+
+      function update() {
+        const raw = input.value;
+        const query = parseQuery(raw, now);
+        const { results, relaxed } = searchEvents(EVENTS, query, now);
+
+        chipList.replaceChildren(...query.chips.map(renderChip));
+        chipLabel.hidden = query.chips.length === 0;
+
+        const shown = new Set(results.map((r) => r.event.id));
+        for (const [id, el] of cards) el.hidden = !shown.has(id);
+        for (const r of results) grid.append(cards.get(r.event.id)!);
+
+        count.textContent = String(results.length);
+        countNoun.textContent = results.length === 1 ? 'event' : 'events';
+        sortNote.textContent = query.terms.length ? 'Best match first' : 'Soonest first';
+        notice.hidden = !relaxed;
+        empty.hidden = results.length > 0;
+
+        const url = new URL(location.href);
+        if (raw.trim()) url.searchParams.set('q', raw);
+        else url.searchParams.delete('q');
+        history.replaceState(null, '', url);
+      }
+
+      input.addEventListener('input', update);
+      input.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') {
+          input.value = '';
+          update();
+        }
+      });
+      document.addEventListener('keydown', (e) => {
+        const target = e.target as HTMLElement;
+        if (e.key === '/' && !['INPUT', 'TEXTAREA'].includes(target.tagName)) {
+          e.preventDefault();
+          input.focus();
+        }
+      });
+      for (const button of document.querySelectorAll<HTMLButtonElement>('.example')) {
+        button.addEventListener('click', () => {
+          input.value = button.dataset.q!;
+          update();
+          input.focus();
+        });
+      }
+
+      input.value = new URLSearchParams(location.search).get('q') ?? '';
+      if (input.value) update();
+    </script>
+  </body>
+</html>

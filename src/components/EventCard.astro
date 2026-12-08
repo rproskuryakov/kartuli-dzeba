@@ -1,0 +1,40 @@
+---
+import { CATEGORIES, type TbilisiEvent } from '../data/events.ts';
+import { dateBlock, priceLabel, timeLabel } from '../lib/format.ts';
+
+interface Props {
+  event: TbilisiEvent;
+}
+
+const { event } = Astro.props;
+const date = dateBlock(event);
+const ongoing = Boolean(event.end) && Date.parse(event.end!) - Date.parse(event.start) > 86_400_000;
+---
+
+<article class="card" data-id={event.id} data-cat={event.categories[0]}>
+  <div class="card-date">
+    {
+      ongoing ? (
+        <span class="card-ongoing">Now on</span>
+      ) : (
+        <>
+          <span class="card-dow">{date.weekday}</span>
+          <span class="card-day">{date.day}</span>
+          <span class="card-month">{date.month}</span>
+        </>
+      )
+    }
+  </div>
+  <div class="card-body">
+    <p class="card-meta">
+      <time datetime={event.start}>{timeLabel(event)}</time>{' · '}{event.venue}, {event.district}
+    </p>
+    <h3 class="card-title">{event.title}</h3>
+    {event.titleKa && <p class="card-ka" lang="ka">{event.titleKa}</p>}
+    <p class="card-desc">{event.description}</p>
+    <ul class="card-cats">
+      {event.categories.map((c) => <li data-cat={c}>{CATEGORIES[c].label}</li>)}
+    </ul>
+  </div>
+  <p class:list={['card-price', { free: event.priceGel === 0 }]}>{priceLabel(event)}</p>
+</article>
