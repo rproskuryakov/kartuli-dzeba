@@ -1,0 +1,142 @@
+"""Writes events into the Postgres event store (db/init/001_schema.sql).
+
+Each SourceEvent becomes one row, keyed by (source, source_id). A crawl upserts what it saw:
+new sessions are inserted, known ones get their current price, sold-out flag and status, and
+`last_seen_at` moves to now. Titles, venue names and other descriptive fields are only filled
+in, never blanked, so a crawl that missed one language page loses nothing. `first_seen_at` and `district` (set later by venue matching)
+are never overwritten.
+"""
+
+from __future__ import annotations
+
+import os
+from collections.abc import Iterable
+from dataclasses import dataclass
+from typing import Any
+
+import psycopg
+
+from .common import merge_languages
+from .models import LocalizedText, SourceEvent
+
+#: The local Docker database (`npm run db:up`); set DATABASE_URL for any other.
+LOCAL_DATABASE_URL = "postgresql://kartuli:kartuli@localhost:5433/kartuli_dzeba"
+
+
+def database_url() -> str:
+    return os.environ.get("DATABASE_URL") or LOCAL_DATABASE_URL
+
+
+#: Our categories (CATEGORIES in src/data/events.ts) for each source's own category slug; the
+#: first is primary. Slugs not listed get none.
+CATEGORY_MAP: dict[str, dict[str, list[str]]] = {
+    "biletebi.ge": {
+        "concerts": ["music"],
+        "theatres": ["theatre"],
+        "circus": ["family"],
+        "sabavshvo": ["family"],
+    },
+    "tkt.ge": {
+        "concerts": ["music"],
+        "theatre": ["theatre"],
+        "opera": ["theatre", "music"],
+        "kids": ["family"],
+        "standup": ["comedy"],
+        "masterclass": ["talks"],
+        "conferences": ["talks"],
+    },
+}
+
+
+def categories_for(source: str, source_category: str | None) -> list[str]:
+    if not source_category:
+        return []
+    return list(CATEGORY_MAP.get(source, {}).get(source_category, []))
+
+
+def _any_lang(t: LocalizedText | None) -> str | None:
+    """English, else Georgian, else Russian, for single-language columns."""
+    if not t:
+        return None
+    return t.get("en") or t.get("ka") or t.get("ru")
+
+
+def to_row(e: SourceEvent) -> dict[str, Any]:
+    return {
+        "source": e.source,
+        "source_id": e.source_id,
+        "url": e.url,
+        "title_en": e.title.get("en"),
+        "title_ka": e.title.get("ka"),
+        "title_ru": e.title.get("ru"),
+        "source_category": e.source_category,
+        "categories": categories_for(e.source, e.source_category),
+        "starts_at": e.start,
+        "ends_at": e.end,
+        "venue_en": e.venue.get("en"),
+        "venue_ka": e.venue.get("ka"),
+        "venue_ru": e.venue.get("ru"),
+        "venue_address": _any_lang(e.venue_address),
+        "lat": e.geo.lat if e.geo else None,
+        "lng": e.geo.lng if e.geo else None,
+        "price_min_gel": e.price_min_gel,
+        "price_max_gel": e.price_max_gel,
+        "sold_out": e.sold_out,
+        "status": e.status,
+        "image_url": e.image_url,
+    }
+
+
+COLUMNS = list(to_row(SourceEvent("", "", "", {}, None, {}, False)).keys())  # type: ignore[arg-type]
+_UPDATED = [c for c in COLUMNS if c not in ("source", "source_id")]
+#: Kept when a crawl brings none: a language page that failed this time must not erase the
+#: title or venue name that an earlier crawl found.
+_KEEP_IF_MISSING = {
+    "title_en", "title_ka", "title_ru", "venue_en", "venue_ka", "venue_ru",
+    "venue_address", "lat", "lng", "image_url",
+}
+
+
+def _set(column: str) -> str:
+    if column in _KEEP_IF_MISSING:
+        return f"{column} = COALESCE(EXCLUDED.{column}, events.{column})"
+    return f"{column} = EXCLUDED.{column}"
+
+
+UPSERT_SQL = f"""
+    INSERT INTO events ({", ".join(COLUMNS)})
+    VALUES ({", ".join(f"%({c})s" for c in COLUMNS)})
+    ON CONFLICT (source, source_id) DO UPDATE SET
+      {", ".join(_set(c) for c in _UPDATED)},
+      last_seen_at = now()
+    RETURNING (xmax = 0) AS inserted
+"""
+
+
+@dataclass
+class UpsertResult:
+    inserted: int = 0
+    updated: int = 0
+    #: Records left out because they have no title in any language (the schema requires one).
+    skipped: int = 0
+
+
+def upsert_events(conn: psycopg.Connection, events: Iterable[SourceEvent]) -> UpsertResult:
+    """Upserts events in one transaction. Records of the same session are merged across
+    languages first, so each row is written once."""
+    result = UpsertResult()
+    rows = []
+    for e in merge_languages(events):
+        if not any(e.title.values()):
+            result.skipped += 1
+            continue
+        rows.append(to_row(e))
+    with conn.transaction(), conn.cursor() as cur:
+        for row in rows:
+            cur.execute(UPSERT_SQL, row)
+            inserted = cur.fetchone()
+            if inserted and inserted[0]:
+                result.inserted += 1
+            else:
+                result.updated += 1
+    return result

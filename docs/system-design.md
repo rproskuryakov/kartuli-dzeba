@@ -70,14 +70,14 @@ Georgian holidays live in a static table in the app, not a scraped calendar. Mos
 
 ## Integrations
 
-biletebi.ge works with plain HTTP: its event data is embedded in the page's Next.js payload, not in a `<script type="application/ld+json">` tag, so a search for JSON-LD tags finds nothing. tkt.ge needs a headless browser: its show pages arrive empty, and schema.org events appear only after its scripts run. Both adapters are written, in `src/ingest/`, and were checked against live pages on 2026-12-08.
+biletebi.ge works with plain HTTP: its event data is embedded in the page's Next.js payload, not in a `<script type="application/ld+json">` tag, so a search for JSON-LD tags finds nothing. tkt.ge needs a headless browser: its show pages arrive empty, and schema.org events appear only after its scripts run. Both are crawled by Python Scrapy spiders in `ingest/`, which were checked against live pages on 2026-12-08.
 
 ### Ticket platforms and aggregators
 
 | Source | Discovery | Event data | Notes |
 | --- | --- | --- | --- |
-| [biletebi.ge](https://biletebi.ge/sitemaps/sitemaps.xml) | One sitemap per category, such as `/sitemaps/concerts.xml` (188 URLs, Georgian and English, `lastmod` updated daily) | In the page's Next.js payload: the app's `eventData` (every session, price range, sold-out flag) and a schema.org `Event` (first session only, missing on some pages). Times in UTC. | Adapter: `src/ingest/biletebi.ts`. No browser needed; reads `eventData` first, schema.org as fallback, and converts UTC to Tbilisi time. |
-| [tkt.ge](https://tkt.ge/sitemap.xml) | One sitemap per category and language, such as `/en/concerts/sitemap.xml`, listing `/en/show/<id>/<slug>` | None in the raw HTML. After rendering: one schema.org `Event` per session, with a stable session ID in `@id`, venue address, coordinates and price. | Adapter: `src/ingest/tkt.ts`, rendering through Cloudflare Browser Run. It never calls the private `gateway.tkt.ge` API that the page itself uses. |
+| [biletebi.ge](https://biletebi.ge/sitemaps/sitemaps.xml) | One sitemap per category, such as `/sitemaps/concerts.xml` (188 URLs, Georgian and English, `lastmod` updated daily) | In the page's Next.js payload: the app's `eventData` (every session, price range, sold-out flag) and a schema.org `Event` (first session only, missing on some pages). Times in UTC. | Spider: `ingest/` `biletebi`. No browser needed; reads `eventData` first, schema.org as fallback, and converts UTC to Tbilisi time. |
+| [tkt.ge](https://tkt.ge/sitemap.xml) | One sitemap per category and language, such as `/en/concerts/sitemap.xml`, listing `/en/show/<id>/<slug>` | None in the raw HTML. After rendering: one schema.org `Event` per session, with a stable session ID in `@id`, venue address, coordinates and price. | Spider: `ingest/` `tkt`, rendering in headless Chromium (Playwright) and waiting for the JSON-LD, since the page never goes network-idle. It never calls the private `gateway.tkt.ge` API that the page itself uses. |
 | [allevents.in](https://allevents.in/tbilisi) | City listing page, event URLs end in a numeric ID | schema.org `Event` with `startDate` already at +04:00 | Respect the 10 s crawl delay. |
 | [opera.ge](https://opera.ge) | Playbill page | HTML only, no structured data | Ticket links point to `tkt.ge/show/<id>`, an exact join key to tkt.ge records. |
 | [Meetup](https://www.meetup.com/find/?location=ge--Tbilisi) | Search page | Page parse | API access terms not checked. |
@@ -96,7 +96,7 @@ News never publishes an event by itself. It creates a draft that an editor compl
 
 ### Adapter contract
 
-Every adapter returns the same record, so the merge step never knows where an event came from:
+Every spider yields the same record (`SourceEvent` in `ingest/src/kartuli_ingest/models.py`), so the merge step never knows where an event came from:
 
 - **Identity:** source, the source's own ID, canonical URL.
 - **Content:** title per language (KA, EN, RU when present), category.
@@ -109,7 +109,7 @@ Open questions:
 
 - [ ] Will tkt.ge and biletebi.ge provide a partner or affiliate feed? It would replace page parsing and could carry referral revenue.
 - [ ] What request rate is acceptable to each ticketing site for a daily crawl?
-- [ ] Is Browser Rendering's cost acceptable for rendering every tkt.ge event page daily, or only new and changed ones?
+- [ ] Render every tkt.ge show page on each run, or only new and changed ones? Each page takes a few seconds in Chromium.
 
 ## Content management
 
@@ -126,13 +126,15 @@ Open questions:
 
 ## Architecture
 
-Events live in a cloud Postgres, and search runs on the server. A Search Worker asks Gemini to turn the phrase into filters and expanded terms, then runs the query against the search index.
+Events live in a cloud Postgres, and search runs on the server. Ingest is Python (Scrapy) on a GitHub Actions schedule; everything that serves the site, including the Search Worker, is TypeScript on Cloudflare Workers. The MVP has no accounts, saved events, reminders or emails, so there is no other backend. The Search Worker asks Gemini to turn the phrase into filters and expanded terms, then runs the query against the search index.
 
 ```mermaid
 flowchart LR
-    subgraph CF[Cloudflare Workers]
-        crawl[Crawler Workers<br/>one per source, Cron Triggers]
+    subgraph GH[GitHub Actions, every 6 hours]
+        crawl[Scrapy spiders<br/>one per source, Python]
         merge[Merge and dedup<br/>transliterate, match venues]
+    end
+    subgraph CF[Cloudflare Workers, TypeScript]
         site[Site Worker<br/>static assets]
         search[Search Worker<br/>Gemini, then SQL;<br/>rules as fallback]
     end
@@ -145,7 +147,7 @@ flowchart LR
     search --> store
 ```
 
-Crawler Workers write merged events to Postgres. Each crawl that changes something, and each Sanity publish, triggers a rebuild, so the first page of events shows without waiting for a search. The browser sends each search phrase to the Search Worker. Search uses Postgres full-text search; Algolia was considered and not chosen (see Search). The site still reads fixtures from `src/data/events.ts` until this is built.
+The spiders write merged events to Postgres. Each crawl that changes something, and each Sanity publish, triggers a rebuild, so the first page of events shows without waiting for a search. The browser sends each search phrase to the Search Worker. Search uses Postgres full-text search; Algolia was considered and not chosen (see Search). The site still reads fixtures from `src/data/events.ts` until this is built.
 
 ## Search
 
@@ -181,14 +183,14 @@ Open questions:
 
 ## Deployment
 
-Frontend and backend both run as Cloudflare Workers. The site is a static Astro build served as Worker static assets and rebuilt whenever events change; the crawlers are Workers on Cron Triggers, and a Search Worker answers searches. Events live in a cloud Postgres.
+The site and the backend functions run as Cloudflare Workers, written in TypeScript: the site is a static Astro build served as Worker static assets and rebuilt whenever events change, and a Search Worker answers searches. Ingest is the exception: Python Scrapy spiders, run by a scheduled GitHub Actions workflow (`.github/workflows/crawl.yml`). GitHub's runners come with a browser for tkt.ge, run Python without a Workers port, and are free for this load. Events live in a cloud Postgres.
 
 | Part | Runs on | Trigger | Secrets |
 | --- | --- | --- | --- |
 | Astro site | Cloudflare Workers (static assets) | Push to `main`; deploy hook from a crawl run or a Sanity publish | None at runtime |
 | Search Worker | Cloudflare Workers | A search request from the browser | Postgres connection, Gemini API key; Algolia search key if chosen |
-| Crawlers + merge | Cloudflare Workers with Cron Triggers | Cron: daily for tier 1, weekly for tier 3 | Postgres connection, Sanity write token, deploy hook URL |
-| Event store | Cloud Postgres (provider to be chosen), reached from Workers through Cloudflare Hyperdrive | Written by the merge step; read by the build and the Search Worker | Connection string |
+| Crawlers + merge | GitHub Actions (Python, Scrapy, Playwright Chromium) | Schedule: every 6 hours; manual runs from the Actions tab | `DATABASE_URL`; later a Sanity write token and the deploy hook URL |
+| Event store | Cloud Postgres (provider to be chosen); the crawl connects directly, Workers through Cloudflare Hyperdrive | Written by the crawl; read by the build and the Search Worker | Connection string |
 | Sanity Studio + Content Lake | Sanity hosting | Editors publish; a webhook calls the deploy hook | Sanity read token for the build |
 
 Local development uses the same schema: `docker-compose.yml` runs Postgres 17 on port 5433, and `db/init/001_schema.sql` creates the `events` table with a weighted full-text column (English and Russian stemming, `simple` for Georgian) and trigram indexes on titles.
@@ -202,8 +204,8 @@ Release flow:
 
 Open questions:
 
-- [ ] Is Cloudflare Browser Rendering enough for tkt.ge's client-rendered pages, and what does it cost at a daily crawl?
-- [ ] Do the ticketing sites accept requests from Cloudflare Workers' IPs? If not, the crawl needs another runtime, such as GitHub Actions cron.
+- [ ] Do the ticketing sites keep accepting requests from GitHub's runner IPs? If one starts blocking them, that spider needs another runner.
+- [ ] GitHub turns scheduled workflows off after 60 days without commits in a public repository. Is a reminder enough, or do we add a keepalive?
 - [ ] Which Postgres provider? Hyperdrive works with any Postgres reachable over the internet.
 - [ ] How often should the site rebuild? A static build goes stale between runs, so "tonight" listings depend on the last build.
 - [ ] How many events does the build put on the first page, now that search runs on the server?

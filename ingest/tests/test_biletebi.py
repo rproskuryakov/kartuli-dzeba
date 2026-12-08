@@ -1,0 +1,179 @@
+"""biletebi.ge parsing, on synthetic pages in the shape the site serves: React Server Components
+rows pushed into `self.__next_f`, with text rows whose length is a hex count of UTF-8 bytes."""
+
+import json
+
+from kartuli_ingest.biletebi import (
+    EventPageRef,
+    decode_flight,
+    flight_rows,
+    parse_event_page,
+    parse_event_sitemap,
+)
+from kartuli_ingest.common import iso, merge_languages, to_tbilisi
+
+
+def text_row(row_id: str, text: str) -> str:
+    return f"{row_id}:T{len(text.encode()):x},{text}"
+
+
+def json_row(row_id: str, value: object) -> str:
+    return f"{row_id}:{json.dumps(value, ensure_ascii=False, separators=(',', ':'))}\n"
+
+
+def page(flight: str) -> str:
+    """Wraps a payload in a page, split across two pushes as the real pages are."""
+    mid = len(flight) // 2
+
+    def push(chunk: object) -> str:
+        return f"<script>self.__next_f.push({json.dumps(chunk)})</script>"
+
+    return f"<!DOCTYPE html><html><body>{push([0])}{push([1, flight[:mid]])}{push([1, flight[mid:]])}</body></html>"
+
+
+JSON_LD = {
+    "@context": "https://schema.org",
+    "@type": "Event",
+    "name": "Jeans Generation 14+",
+    "startDate": "2026-12-15T15:00:00.000Z",
+    "endDate": "2026-12-15T15:00:00.000Z",
+    "eventStatus": "https://schema.org/EventScheduled",
+    "location": {"@type": "Place", "name": "Liberty Theatre"},
+    "offers": [
+        {"@type": "Offer", "price": "24.99", "priceCurrency": "GEL", "availability": "https://schema.org/SoldOut"},
+        {"@type": "Offer", "price": "39.99", "priceCurrency": "GEL", "availability": "https://schema.org/SoldOut"},
+    ],
+    "image": "https://static.biletebi.ge/cover.webp",
+}
+
+
+def json_ld_row(row_id: str) -> str:
+    return json_row(
+        row_id,
+        ["$", "$L48", None, {"id": "event-jsonld", "type": "application/ld+json", "dangerouslySetInnerHTML": {"__html": "$49"}}],
+    )
+
+
+def event_data(title: str, location: str) -> dict:
+    return {
+        "id": "00000000-0000-0000-0000-000000000001",
+        "slug": "jinsebis-taoba-14",
+        "title": title,
+        "mainCategorySlug": "theatres",
+        "locationTitle": location,
+        "coverUrl": "https://static.biletebi.ge/cover.webp",
+        "startsAt": "2026-12-15T15:00:00Z",
+        "endsAt": "2026-12-29T15:00:00Z",
+        "minPrice": 0,
+        "description": "$undefined",
+        "events": [
+            # Two ticket types for the same show: one session.
+            {"id": "a", "startsAt": "2026-12-15T15:00:00Z", "minPrice": 24.99, "maxPrice": 24.99, "isSoldOut": True},
+            {"id": "b", "startsAt": "2026-12-15T15:00:00Z", "minPrice": 39.99, "maxPrice": 39.99, "isSoldOut": False},
+            {"id": "c", "startsAt": "2026-12-29T15:00:00Z", "minPrice": 24.99, "maxPrice": 39.99, "isSoldOut": True},
+        ],
+    }
+
+
+EN_URL = "https://biletebi.ge/en/theatres/jinsebis-taoba-14"
+KA_URL = "https://biletebi.ge/theatres/jinsebis-taoba-14"
+
+EN_PAGE = page(
+    json_row("0", ["$", "html", None, {}])
+    + text_row("49", json.dumps(JSON_LD))
+    + json_ld_row("4a")
+    + json_row("4b", ["$", "$L4c", None, {"eventData": event_data("Jeans Generation 14+", "Liberty Theatre")}])
+)
+
+# The Georgian page keeps its title in a text row and points to it, as long strings are sent.
+KA_PAGE = page(
+    text_row("4d", "ჯინსების თაობა 14 +")
+    + text_row("49", json.dumps({**JSON_LD, "name": "ჯინსების თაობა 14 +"}, ensure_ascii=False))
+    + json_ld_row("4a")
+    + json_row("4b", ["$", "$L4c", None, {"eventData": event_data("$4d", "თავისუფალი თეატრი")}])
+)
+
+
+def test_text_rows_are_cut_by_utf8_byte_length():
+    flight = text_row("1", "ჯინსები") + json_row("2", {"ok": True}) + text_row("3", "abc")
+    rows = flight_rows(flight)
+    assert rows == {"1": "ჯინსები", "2": '{"ok":true}', "3": "abc"}
+
+
+def test_pushes_are_joined_and_non_string_pushes_ignored():
+    assert decode_flight(page('0:"hello"\n')) == '0:"hello"\n'
+
+
+def test_times_become_tbilisi_time():
+    assert iso(to_tbilisi("2026-12-08T18:00:00Z")) == "2026-12-08T22:00:00+04:00"
+    assert iso(to_tbilisi("2026-12-31T22:30:00.000Z")) == "2027-01-01T02:30:00+04:00"
+    assert to_tbilisi("not a date") is None
+
+
+def test_event_data_gives_one_record_per_showtime():
+    records = parse_event_page(EN_PAGE, EN_URL)
+    assert len(records) == 2
+    first, second = records
+    assert first.source == "biletebi.ge"
+    assert first.source_id == "theatres/jinsebis-taoba-14@2026-12-15T19:00:00+04:00"
+    assert first.url == EN_URL
+    assert first.title == {"en": "Jeans Generation 14+"}
+    assert first.source_category == "theatres"
+    assert iso(first.start) == "2026-12-15T19:00:00+04:00"
+    assert first.venue == {"en": "Liberty Theatre"}
+    assert (first.price_min_gel, first.price_max_gel) == (24.99, 39.99)
+    # Sold out only when every ticket type is.
+    assert first.sold_out is False
+    assert first.status == "scheduled"
+    assert first.image_url == "https://static.biletebi.ge/cover.webp"
+    # The event-level end spans all sessions, so no session gets it.
+    assert first.end is None
+    assert iso(second.start) == "2026-12-29T19:00:00+04:00"
+    assert second.sold_out is True
+
+
+def test_georgian_and_english_pages_merge():
+    merged = merge_languages(parse_event_page(EN_PAGE, EN_URL) + parse_event_page(KA_PAGE, KA_URL))
+    assert len(merged) == 2
+    assert merged[0].title == {"en": "Jeans Generation 14+", "ka": "ჯინსების თაობა 14 +"}
+    assert merged[0].venue == {"en": "Liberty Theatre", "ka": "თავისუფალი თეატრი"}
+    assert merged[0].url == EN_URL
+
+
+def test_falls_back_to_json_ld_without_event_data():
+    records = parse_event_page(page(text_row("49", json.dumps(JSON_LD)) + json_ld_row("4a")), EN_URL)
+    assert len(records) == 1
+    r = records[0]
+    assert iso(r.start) == "2026-12-15T19:00:00+04:00"
+    assert (r.price_min_gel, r.price_max_gel) == (24.99, 39.99)
+    assert r.sold_out is True
+    assert r.venue == {"en": "Liberty Theatre"}
+
+
+def test_reads_json_ld_from_a_plain_script_tag():
+    html = f'<script type="application/ld+json">{json.dumps(JSON_LD)}</script>'
+    assert parse_event_page(html, EN_URL)[0].title == {"en": "Jeans Generation 14+"}
+
+
+def test_a_cancelled_event_keeps_its_status():
+    cancelled = {**JSON_LD, "eventStatus": "https://schema.org/EventCancelled"}
+    html = page(text_row("49", json.dumps(cancelled)) + json_ld_row("4a"))
+    assert parse_event_page(html, EN_URL)[0].status == "cancelled"
+
+
+def test_no_event_or_not_an_event_page_gives_nothing():
+    assert parse_event_page("<html></html>", EN_URL) == []
+    assert parse_event_page(EN_PAGE, "https://biletebi.ge/en/theatres") == []
+
+
+def test_sitemaps_list_event_pages_and_skip_category_pages():
+    xml = """<?xml version="1.0"?><urlset>
+      <url><loc>https://biletebi.ge/concerts</loc></url>
+      <url><loc>https://biletebi.ge/en/concerts</loc></url>
+      <url><loc>https://biletebi.ge/concerts/taemin</loc><lastmod>2026-12-08</lastmod></url>
+      <url><loc>https://biletebi.ge/en/concerts/rock&amp;roll</loc></url>
+    </urlset>"""
+    assert parse_event_sitemap(xml) == [
+        EventPageRef("https://biletebi.ge/concerts/taemin", "ka", "concerts", "taemin"),
+        EventPageRef("https://biletebi.ge/en/concerts/rock&roll", "en", "concerts", "rock&roll"),
+    ]

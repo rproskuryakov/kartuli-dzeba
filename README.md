@@ -2,7 +2,7 @@
 
 An events listing for Tbilisi with a search bar that understands plain phrases such as "jazz tonight in Vera" or "free this weekend".
 
-The site is a working mockup: one static Astro page that runs on invented fixture events. Separately, `src/ingest/` holds adapters that collect real events from Georgian ticketing sites. They are not wired into the site yet. The plan for connecting them is in [docs/system-design.md](docs/system-design.md).
+The site is a working mockup: one static Astro page that runs on invented fixture events. Separately, `ingest/` holds Python crawlers (Scrapy) that collect real events from Georgian ticketing sites into Postgres. The site doesn't read them yet. The plan for connecting them is in [docs/system-design.md](docs/system-design.md).
 
 ## Features
 
@@ -56,40 +56,41 @@ src/
   lib/                search, suggestions, calendar export, formatting
   scripts/            client-side search UI
   components/, pages/ Astro components and the page; /calendar/<id>.ics files
-  ingest/             source adapters for real events (not used by the site yet)
   styles/global.css
+ingest/               Python crawlers (Scrapy) that load real events into Postgres
 db/init/              Postgres schema, applied when the local database is created
 docs/system-design.md event sources, integrations, architecture and deployment
+.github/workflows/     crawler tests, and the scheduled crawl
 ```
 
 ## Collecting real events
 
-Each adapter turns one site's pages into the same record shape (`SourceEvent` in `src/ingest/types.ts`). There is one record per showtime, with times in Tbilisi time and titles in Georgian and English.
+The crawlers live in `ingest/`, a separate Python 3.13 project managed with [uv](https://docs.astral.sh/uv/). There is one Scrapy spider per site. Each spider turns pages into one record per showtime, with times in Tbilisi time. A pipeline then merges each session's Georgian and English pages, drops sessions that have already started and upserts the rest into Postgres.
 
-| Source | Adapter | How it reads the site |
+| Source | Spider | How it reads the site |
 | --- | --- | --- |
-| [biletebi.ge](https://biletebi.ge) | `src/ingest/biletebi.ts` | Plain HTTP. Category sitemaps list the event pages, and each page embeds its data in its Next.js payload. |
-| [tkt.ge](https://tkt.ge) | `src/ingest/tkt.ts` | Show pages are filled in by JavaScript, so they go through a headless browser (Cloudflare Browser Run by default). The adapter reads the page's public schema.org data and never calls tkt.ge's private API. |
+| [biletebi.ge](https://biletebi.ge) | `biletebi` | Plain HTTP. Category sitemaps list the event pages, and each page embeds its data in its Next.js payload. |
+| [tkt.ge](https://tkt.ge) | `tkt` | Show pages are filled in by JavaScript, so they are rendered in headless Chromium (Playwright). The spider reads the page's public schema.org data and never calls tkt.ge's private API. |
 
-```ts
-import { crawlBiletebi } from './src/ingest/biletebi.ts';
-import { browserRunRenderer, crawlTkt } from './src/ingest/tkt.ts';
-
-const biletebi = await crawlBiletebi({ categories: ['concerts'], maxPages: 10 });
-
-const tkt = await crawlTkt({
-  render: browserRunRenderer({ accountId: '<cloudflare account id>', apiToken: '<token>' }),
-  categories: ['opera', 'theatre'],
-});
+```sh
+npm run db:up                         # local Postgres on port 5433
+cd ingest
+uv sync
+uv run playwright install chromium    # once, for tkt.ge
+uv run scrapy crawl biletebi          # writes to the local database
+uv run scrapy crawl tkt -a categories=opera -s CLOSESPIDER_PAGECOUNT=10 -s DRY_RUN=1   # a trial run that writes nothing
+uv run pytest                         # add DATABASE_URL=... to include the database tests
 ```
 
-The crawlers wait a second between requests by default and skip pages that fail rather than stopping. They use only `fetch`, so the same code runs in Node and in Cloudflare Workers. Before running them on a schedule, check the open questions in the design doc. The most important is whether the sites' terms allow automated collection or whether a partner feed is needed.
+`DATABASE_URL` picks another database; without it the spiders write to the local one. The crawlers make one request at a time, about a second apart, and obey robots.txt. A failed page is logged and skipped.
+
+On GitHub, `.github/workflows/crawl.yml` runs both spiders every six hours, and you can also start it from the Actions tab. It writes to the database in the `DATABASE_URL` repository secret and does nothing until that secret is set. Before turning it on, check the open questions in the design doc. The most important is whether the sites' terms allow automated collection or whether a partner feed is needed.
 
 ## Status
 
 - The site uses invented events only. Venues are real Tbilisi places, but the events, lineups and prices are made up.
 - The language menu (EN / KA / RU) and the "Tip me" links are placeholders.
-- Planned: crawlers and the site on Cloudflare Workers, events in a cloud Postgres searched with its full-text search, Gemini to turn search phrases into filters, and Sanity for curated events. Today's rule-based search stays as the fallback. See [docs/system-design.md](docs/system-design.md).
+- Planned: the site on Cloudflare Workers, built from the events in a cloud Postgres; a small TypeScript Worker that uses Gemini to turn unusual search phrases into filters; Sanity for curated events. Today's rule-based search stays as the fallback. See [docs/system-design.md](docs/system-design.md).
 
 ## License
 

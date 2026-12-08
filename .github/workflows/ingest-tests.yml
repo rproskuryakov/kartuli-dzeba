@@ -1,0 +1,35 @@
+# Tests for the Python crawlers, on every push that touches them.
+name: ingest tests
+
+on:
+  push:
+    paths: ["ingest/**", "db/**", ".github/workflows/ingest-tests.yml"]
+  workflow_dispatch:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: ingest
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: kartuli
+          POSTGRES_PASSWORD: kartuli
+          POSTGRES_DB: kartuli_dzeba
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U kartuli -d kartuli_dzeba"
+          --health-interval 2s --health-timeout 3s --health-retries 30
+    env:
+      DATABASE_URL: postgresql://kartuli:kartuli@localhost:5432/kartuli_dzeba
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v7
+      - run: uv sync --frozen
+      - name: Create the schema
+        run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f ../db/init/001_schema.sql
+      - run: uv run pytest -q

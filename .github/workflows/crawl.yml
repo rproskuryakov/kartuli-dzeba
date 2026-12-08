@@ -1,0 +1,64 @@
+# Crawls the ticketing sites into the cloud Postgres, every six hours and on demand.
+#
+# Needs the DATABASE_URL repository secret. Until it is set, runs only print a notice.
+# GitHub turns scheduled workflows off after 60 days without commits in a public repository,
+# so re-enable this one in the Actions tab if that happens.
+name: crawl
+
+on:
+  schedule:
+    - cron: "17 */6 * * *" # UTC; off the hour, when GitHub's scheduler is less busy
+  workflow_dispatch:
+    inputs:
+      spiders:
+        description: "Spiders to run, space-separated"
+        default: "biletebi tkt"
+      max_pages:
+        description: "Stop each spider after this many pages (0 = no limit)"
+        default: "0"
+
+concurrency:
+  group: crawl
+  cancel-in-progress: false
+
+jobs:
+  crawl:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    defaults:
+      run:
+        working-directory: ingest
+    env:
+      DATABASE_URL: ${{ secrets.DATABASE_URL }}
+    steps:
+      - name: Check configuration
+        id: config
+        working-directory: .
+        run: |
+          if [ -z "$DATABASE_URL" ]; then
+            echo "::notice::The DATABASE_URL secret is not set, so there is nowhere to write; skipping the crawl."
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/checkout@v7
+        if: steps.config.outputs.skip != 'true'
+      - uses: astral-sh/setup-uv@v7
+        if: steps.config.outputs.skip != 'true'
+      - if: steps.config.outputs.skip != 'true'
+        run: uv sync --frozen --no-dev
+      - name: Install Chromium for tkt.ge
+        if: steps.config.outputs.skip != 'true'
+        run: uv run playwright install --with-deps chromium
+      - name: Crawl
+        if: steps.config.outputs.skip != 'true'
+        env:
+          SPIDERS: ${{ inputs.spiders || 'biletebi tkt' }}
+          MAX_PAGES: ${{ inputs.max_pages || '0' }}
+        # Each spider runs even if another fails; the job fails if any did.
+        run: |
+          status=0
+          for spider in $SPIDERS; do
+            echo "::group::$spider"
+            uv run scrapy crawl "$spider" -s CLOSESPIDER_PAGECOUNT="$MAX_PAGES" || status=1
+            echo "::endgroup::"
+          done
+          exit $status

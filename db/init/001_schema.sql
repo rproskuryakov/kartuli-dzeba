@@ -21,7 +21,7 @@ CREATE TABLE events (
   CHECK (coalesce(title_en, title_ka, title_ru) IS NOT NULL),
 
   source_category text,                          -- the source's own slug, such as 'concerts'
-  category        text,                          -- ours, from CATEGORIES in src/data/events.ts
+  categories      text[] NOT NULL DEFAULT '{}',  -- ours, from CATEGORIES in src/data/events.ts; first is primary
   starts_at       timestamptz NOT NULL,
   ends_at         timestamptz,
 
@@ -43,14 +43,14 @@ CREATE TABLE events (
   first_seen_at   timestamptz NOT NULL DEFAULT now(),
   last_seen_at    timestamptz NOT NULL DEFAULT now(),
 
-  -- Weighted full-text document: titles (A) outrank venue names (B), which outrank the category (C).
+  -- Weighted full-text document: titles (A) outrank venue names (B). Categories are filters, not
+  -- search text: array_to_string() is not immutable, so a generated column can't use it.
   search tsvector GENERATED ALWAYS AS (
     setweight(to_tsvector('english'::regconfig, coalesce(title_en, '')), 'A') ||
     setweight(to_tsvector('simple'::regconfig,  coalesce(title_ka, '')), 'A') ||
     setweight(to_tsvector('russian'::regconfig, coalesce(title_ru, '')), 'A') ||
     setweight(to_tsvector('simple'::regconfig,
-      coalesce(venue_en, '') || ' ' || coalesce(venue_ka, '') || ' ' || coalesce(venue_ru, '')), 'B') ||
-    setweight(to_tsvector('simple'::regconfig, coalesce(category, '')), 'C')
+      coalesce(venue_en, '') || ' ' || coalesce(venue_ka, '') || ' ' || coalesce(venue_ru, '')), 'B')
   ) STORED,
 
   UNIQUE (source, source_id)
@@ -64,5 +64,5 @@ CREATE INDEX events_title_trgm_idx ON events USING gin (
 );
 
 CREATE INDEX events_starts_at_idx ON events (starts_at);
-CREATE INDEX events_category_starts_at_idx ON events (category, starts_at);
+CREATE INDEX events_categories_idx ON events USING gin (categories);
 CREATE INDEX events_district_starts_at_idx ON events (district, starts_at);
