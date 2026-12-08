@@ -28,6 +28,10 @@ export interface SourceEvent {
   end?: string;
   /** The venue name exactly as the source writes it; matching it to our venue list happens later. */
   venue: LocalizedText;
+  /** The venue's street address, when the source gives one; it tells Tbilisi from other cities. */
+  venueAddress?: LocalizedText;
+  /** The venue's coordinates, when the source gives them. */
+  geo?: { lat: number; lng: number };
   priceMinGel?: number;
   priceMaxGel?: number;
   soldOut: boolean;

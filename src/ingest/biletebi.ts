@@ -18,7 +18,21 @@
  * code runs in a Cloudflare Worker, in Node and in tests. It uses no Node-only APIs.
  */
 
-import type { EventStatus, LocalizedText, SourceEvent } from './types.ts';
+import {
+  getText,
+  isObj,
+  num,
+  schemaStatus,
+  sitemapLocs,
+  sleep,
+  str,
+  toTbilisiTime,
+  type Obj,
+  mergeLanguages,
+} from './common.ts';
+import type { EventStatus, SourceEvent } from './types.ts';
+
+export { mergeLanguages, toTbilisiTime };
 
 export const SOURCE = 'biletebi.ge';
 const ORIGIN = 'https://biletebi.ge';
@@ -39,25 +53,15 @@ export interface EventPageRef {
   slug: string;
 }
 
-const XML_ENTITIES: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'" };
-
-function xmlText(s: string): string {
-  return s.trim().replace(/&(amp|lt|gt|quot|apos);/g, (_, name: string) => XML_ENTITIES[name] ?? '');
-}
-
-function locs(xml: string): string[] {
-  return [...xml.matchAll(/<loc>([\s\S]*?)<\/loc>/g)].map((m) => xmlText(m[1] ?? ''));
-}
-
 /** The child sitemap URLs listed in a sitemap index. */
 export function parseSitemapIndex(xml: string): string[] {
-  return locs(xml);
+  return sitemapLocs(xml);
 }
 
 /** The event pages in a category sitemap. Category index pages such as /en/concerts are skipped. */
 export function parseEventSitemap(xml: string): EventPageRef[] {
   const refs: EventPageRef[] = [];
-  for (const loc of locs(xml)) {
+  for (const loc of sitemapLocs(xml)) {
     const ref = eventPageRef(loc);
     if (ref) refs.push(ref);
   }
@@ -216,38 +220,6 @@ interface PageEvent {
   sessions: Session[];
 }
 
-type Obj = Record<string, unknown>;
-
-const isObj = (v: unknown): v is Obj => typeof v === 'object' && v !== null && !Array.isArray(v);
-const str = (v: unknown): string | undefined => (typeof v === 'string' && v.trim() ? v.trim() : undefined);
-
-function num(v: unknown): number | undefined {
-  const n = typeof v === 'string' && v.trim() ? Number(v) : v;
-  return typeof n === 'number' && Number.isFinite(n) ? n : undefined;
-}
-
-/** `2026-12-08T18:00:00Z` → `2026-12-08T22:00:00+04:00`; undefined if it is not a date. */
-export function toTbilisiTime(value: unknown): string | undefined {
-  const s = str(value);
-  if (!s) return undefined;
-  const ms = Date.parse(s);
-  if (Number.isNaN(ms)) return undefined;
-  return new Date(ms + 4 * 3_600_000).toISOString().slice(0, 19) + '+04:00';
-}
-
-const STATUS: Record<string, EventStatus> = {
-  EventScheduled: 'scheduled',
-  EventCancelled: 'cancelled',
-  EventPostponed: 'postponed',
-  EventRescheduled: 'rescheduled',
-  EventMovedOnline: 'scheduled',
-};
-
-function statusOf(ld: Obj | undefined): EventStatus {
-  const raw = str(ld?.['eventStatus']);
-  return (raw && STATUS[raw.replace(/^https?:\/\/schema\.org\//, '')]) || 'scheduled';
-}
-
 /** The schema.org Event: from the RSC payload, or from a plain script tag if the site switches. */
 export function findJsonLdEvent(html: string, rows: Map<string, string>, flight: string): Obj | undefined {
   const candidates: string[] = [];
@@ -314,7 +286,7 @@ function fromEventData(data: Obj, ld: Obj | undefined): PageEvent | undefined {
     imageUrl: str(data['coverUrl']),
     // Only a single-session event's end belongs to that session.
     end: sessions.length === 1 && end && end > sessions[0]!.start ? end : undefined,
-    status: statusOf(ld),
+    status: schemaStatus(ld?.['eventStatus']),
     sessions,
   };
 }
@@ -334,7 +306,7 @@ function fromJsonLd(ld: Obj): PageEvent | undefined {
     venue: isObj(location) ? str(location['name']) : str(location),
     imageUrl: str(image),
     end: end && end > start ? end : undefined,
-    status: statusOf(ld),
+    status: schemaStatus(ld?.['eventStatus']),
     sessions: [
       {
         start,
@@ -383,29 +355,6 @@ export function parseEventPage(html: string, url: string): SourceEvent[] {
   });
 }
 
-function mergeText(a: LocalizedText, b: LocalizedText): LocalizedText {
-  return { ...b, ...a };
-}
-
-/** Joins records of the same session from different language pages; the first one seen wins on conflicts. */
-export function mergeLanguages(records: SourceEvent[]): SourceEvent[] {
-  const byId = new Map<string, SourceEvent>();
-  for (const r of records) {
-    const seen = byId.get(r.sourceId);
-    if (!seen) {
-      byId.set(r.sourceId, { ...r, title: { ...r.title }, venue: { ...r.venue } });
-      continue;
-    }
-    seen.title = mergeText(seen.title, r.title);
-    seen.venue = mergeText(seen.venue, r.venue);
-    seen.end ??= r.end;
-    seen.priceMinGel ??= r.priceMinGel;
-    seen.priceMaxGel ??= r.priceMaxGel;
-    seen.imageUrl ??= r.imageUrl;
-  }
-  return [...byId.values()];
-}
-
 // ---------------------------------------------------------------------------------------------
 // Network
 
@@ -424,16 +373,6 @@ export interface CrawlOptions {
   onError?: (url: string, error: unknown) => void;
   /** The clock, to drop sessions that have already started. */
   now?: Date;
-}
-
-const USER_AGENT = 'kartuli-dzeba-crawler/0.1';
-
-const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
-
-async function getText(fetchFn: typeof fetch, url: string): Promise<string> {
-  const res = await fetchFn(url, { headers: { 'user-agent': USER_AGENT, accept: 'text/html,application/xml' } });
-  if (!res.ok) throw new Error(`HTTP ${res.status} for ${url}`);
-  return res.text();
 }
 
 /** Crawls the chosen category sitemaps and returns upcoming sessions, merged across languages. */
