@@ -1,51 +1,52 @@
+/*
+ * Visual style follows AstroPaper's light theme (github.com/satnaing/astro-paper, MIT):
+ * one accent colour, a monospace typeface, dashed links and focus outlines, flat borders.
+ * The page layout is this project's own.
+ */
 :root {
-  --paper: #f3ebdd;
-  --paper-deep: #e9dcc6;
-  --card: #fbf7f0;
-  --ink: #221813;
-  --ink-soft: #6a5a4f;
-  --line: #d9c9b0;
-  --saperavi: #6e1530;
-  --saperavi-deep: #4a0c1f;
-  --amber: #c27a1e;
+  --background: #fdfdfd;
+  --foreground: #282728;
+  --accent: #006cac;
+  --accent-foreground: #ffffff;
+  --muted: #e6e6e6;
+  --muted-foreground: #6b7280;
+  --border: #ece9e9;
 
-  --serif: 'Iowan Old Style', 'Palatino Linotype', Palatino, 'Noto Serif Georgian', 'BPG Nino Mtavruli',
-    Georgia, serif;
-  --sans: ui-sans-serif, system-ui, -apple-system, 'Segoe UI', 'Noto Sans Georgian', sans-serif;
-
-  /* One hue per category, used on the card's date block and badges. */
-  --c-nightlife: #3b2a6b;
-  --c-music: #1f4e79;
-  --c-theatre: #8a2232;
-  --c-art: #a3471b;
-  --c-drinks: #6e1530;
-  --c-food: #8b5a12;
-  --c-market: #5b6a1f;
-  --c-outdoors: #2f6b4f;
-  --c-family: #b04e6f;
-  --c-film: #34495e;
-  --c-comedy: #a86a00;
-  --c-talks: #4d5b6b;
+  /* Georgian first: its faces cover only Georgian characters, so all other text uses the code font. */
+  --font: var(--font-georgian), var(--font-code), ui-monospace, monospace;
 }
 
 *,
 *::before,
 *::after {
   box-sizing: border-box;
+  border-color: var(--border);
 }
 
 html {
-  background: var(--paper);
-  color: var(--ink);
-  font-family: var(--sans);
+  overflow-y: scroll;
+  background: var(--background);
+  color: var(--foreground);
+  font-family: var(--font);
+  scrollbar-color: var(--muted) transparent;
   -webkit-font-smoothing: antialiased;
 }
 
+@media (prefers-reduced-motion: no-preference) {
+  html {
+    scroll-behavior: smooth;
+  }
+}
+
 body {
+  display: flex;
+  flex-direction: column;
   margin: 0;
   min-height: 100vh;
-  background-image: radial-gradient(circle at 1px 1px, rgb(110 21 48 / 0.07) 1px, transparent 0);
-  background-size: 22px 22px;
+}
+
+::selection {
+  background: color-mix(in srgb, var(--accent) 20%, transparent);
 }
 
 [hidden] {
@@ -61,9 +62,19 @@ body {
   white-space: nowrap;
 }
 
+a,
+button,
+input {
+  outline-color: var(--accent);
+  outline-offset: 1px;
+}
+
 :focus-visible {
-  outline: 2px solid var(--amber);
-  outline-offset: 2px;
+  outline: 2px dashed var(--accent);
+}
+
+button {
+  cursor: pointer;
 }
 
 /* Masthead ---------------------------------------------------------------- */
@@ -75,31 +86,30 @@ body {
   justify-content: space-between;
   align-items: baseline;
   padding: 1rem clamp(1rem, 4vw, 3rem);
-  border-bottom: 1px solid var(--line);
+  border-bottom: 1px solid var(--border);
   font-size: 0.85rem;
 }
 
 .brand {
   margin: 0;
-  font-family: var(--serif);
-  font-size: 1.1rem;
-  font-weight: 700;
-  letter-spacing: 0.02em;
-  color: var(--saperavi);
+  font-size: 1.4rem;
+  font-weight: 600;
 }
 
 .brand span {
-  margin-left: 0.4rem;
+  margin-left: 0.5rem;
+  font-size: 1rem;
   font-weight: 400;
-  color: var(--ink-soft);
+  color: var(--muted-foreground);
 }
 
 .clock {
   margin: 0;
-  color: var(--ink-soft);
+  color: var(--muted-foreground);
 }
 
 main {
+  width: 100%;
   max-width: 1180px;
   margin: 0 auto;
   padding: 0 clamp(1rem, 4vw, 3rem);
@@ -114,20 +124,19 @@ main {
 h1 {
   position: relative;
   margin: 0 0 1.75rem;
-  font-family: var(--serif);
-  font-size: clamp(2.4rem, 6vw, 4.6rem);
+  font-size: clamp(2.25rem, 5.5vw, 3.75rem);
   font-weight: 700;
-  line-height: 1;
+  line-height: 1.1;
   letter-spacing: -0.02em;
 }
 
 .hero-ka {
   display: block;
-  margin-bottom: 0.15em;
-  font-size: 0.55em;
+  margin-bottom: 0.25em;
+  font-size: 0.5em;
   font-weight: 400;
-  letter-spacing: 0.04em;
-  color: var(--saperavi);
+  letter-spacing: 0.02em;
+  color: var(--accent);
 }
 
 .search {
@@ -135,43 +144,52 @@ h1 {
   display: flex;
   align-items: center;
   max-width: 760px;
-  background: var(--card);
-  border: 2px solid var(--ink);
-  border-radius: 14px;
-  box-shadow: 6px 6px 0 var(--saperavi);
-  transition: box-shadow 0.15s ease, transform 0.15s ease;
+  background: var(--background);
+  border: 1px solid var(--muted-foreground);
+  border-radius: 4px;
+  transition: border-color 0.15s ease;
+}
+
+.search:hover,
+.search:focus-within {
+  border-color: var(--accent);
 }
 
 .search:focus-within {
-  transform: translate(-2px, -2px);
-  box-shadow: 8px 8px 0 var(--saperavi);
+  outline: 2px dashed var(--accent);
+  outline-offset: 3px;
 }
 
 .search-icon {
   flex: none;
-  width: 1.5rem;
-  height: 1.5rem;
-  margin-left: 1.1rem;
+  width: 1.4rem;
+  height: 1.4rem;
+  margin-left: 1rem;
   fill: none;
-  stroke: var(--ink);
-  stroke-width: 2.2;
+  stroke: var(--muted-foreground);
+  stroke-width: 2;
   stroke-linecap: round;
+}
+
+.search:focus-within .search-icon {
+  stroke: var(--accent);
 }
 
 .search input {
   flex: 1;
   min-width: 0;
-  padding: 1.1rem 0.9rem;
+  padding: 1rem 0.85rem;
   border: 0;
   background: transparent;
   font: inherit;
-  font-size: clamp(1rem, 2.2vw, 1.25rem);
-  color: var(--ink);
+  font-size: clamp(0.95rem, 2vw, 1.1rem);
+  color: var(--foreground);
   outline: none;
 }
 
 .search input::placeholder {
-  color: #9a8a7c;
+  color: var(--muted-foreground);
+  opacity: 0.8;
 }
 
 .search input::-webkit-search-cancel-button {
@@ -181,12 +199,12 @@ h1 {
 .search-kbd {
   flex: none;
   margin-right: 1rem;
-  padding: 0.1rem 0.5rem;
-  border: 1px solid var(--line);
-  border-radius: 6px;
-  font-family: var(--sans);
+  padding: 0.05rem 0.45rem;
+  border: 1px solid var(--muted);
+  border-radius: 4px;
+  font-family: inherit;
   font-size: 0.8rem;
-  color: var(--ink-soft);
+  color: var(--muted-foreground);
 }
 
 .search:focus-within .search-kbd {
@@ -197,14 +215,14 @@ h1 {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 0.5rem;
+  gap: 0.5rem 0.75rem;
   min-height: 2.25rem;
   margin-top: 1.25rem;
 }
 
 .understood-label {
   font-size: 0.85rem;
-  color: var(--ink-soft);
+  color: var(--muted-foreground);
 }
 
 .chips {
@@ -212,60 +230,56 @@ h1 {
   list-style: none;
 }
 
+/* Chips read like AstroPaper's tags: a dashed underline that turns accent on hover. */
 .chip {
   display: inline-flex;
   align-items: center;
-  gap: 0.25rem;
-  padding: 0.25rem 0.3rem 0.25rem 0.75rem;
-  border-radius: 999px;
-  background: var(--ink);
-  color: var(--paper);
-  font-size: 0.85rem;
+  gap: 0.15rem;
+  padding-bottom: 0.1rem;
+  border-bottom: 2px dashed var(--foreground);
+  font-size: 0.9rem;
   animation: pop 0.18s ease-out;
 }
 
-.chip[data-kind='when'],
-.chip[data-kind='time'] {
-  background: var(--saperavi);
+.chip::before {
+  margin-right: 0.15rem;
+  color: var(--muted-foreground);
 }
 
-.chip[data-kind='price'] {
-  background: var(--c-market);
-}
+.chip[data-kind='when']::before { content: 'when:'; }
+.chip[data-kind='time']::before { content: 'time:'; }
+.chip[data-kind='price']::before { content: 'price:'; }
+.chip[data-kind='district']::before { content: 'where:'; }
+.chip[data-kind='category']::before { content: '#'; }
+.chip[data-kind='term']::before { content: 'text:'; }
 
-.chip[data-kind='district'] {
-  background: var(--c-music);
-}
-
-.chip[data-kind='term'] {
-  background: transparent;
-  color: var(--ink);
-  box-shadow: inset 0 0 0 1.5px var(--ink);
+.chip:hover {
+  border-color: var(--accent);
+  color: var(--accent);
 }
 
 .chip button {
   display: grid;
   place-items: center;
-  width: 1.4rem;
-  height: 1.4rem;
+  width: 1.3rem;
+  height: 1.3rem;
+  padding: 0;
   border: 0;
-  border-radius: 50%;
+  border-radius: 2px;
   background: transparent;
-  color: inherit;
+  color: var(--muted-foreground);
+  font: inherit;
   font-size: 1rem;
   line-height: 1;
-  cursor: pointer;
-  opacity: 0.7;
 }
 
 .chip button:hover {
-  opacity: 1;
-  background: rgb(255 255 255 / 0.18);
+  color: var(--accent);
 }
 
 @keyframes pop {
   from {
-    transform: scale(0.85);
+    transform: translateY(2px);
     opacity: 0;
   }
 }
@@ -274,30 +288,24 @@ h1 {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 0.4rem;
+  gap: 0.35rem 1rem;
   margin-top: 0.75rem;
   font-size: 0.85rem;
-  color: var(--ink-soft);
-}
-
-.examples span {
-  margin-right: 0.25rem;
+  color: var(--muted-foreground);
 }
 
 .example {
-  padding: 0.3rem 0.7rem;
-  border: 1px dashed var(--ink-soft);
-  border-radius: 999px;
+  padding: 0.15rem 0;
+  border: 0;
   background: transparent;
-  color: var(--ink);
+  color: var(--accent);
   font: inherit;
-  cursor: pointer;
+  text-decoration: underline dashed transparent;
+  text-underline-offset: 4px;
 }
 
 .example:hover {
-  border-style: solid;
-  border-color: var(--saperavi);
-  color: var(--saperavi);
+  text-decoration-color: currentColor;
 }
 
 /* Results ---------------------------------------------------------------- */
@@ -312,26 +320,26 @@ h1 {
   align-items: baseline;
   padding-bottom: 0.75rem;
   margin-bottom: 1.25rem;
-  border-bottom: 2px solid var(--ink);
+  border-bottom: 1px solid var(--border);
 }
 
 .results-head h2 {
   margin: 0;
-  font-family: var(--serif);
   font-size: 1.5rem;
+  font-weight: 600;
 }
 
 .results-sort {
   margin: 0;
   font-size: 0.85rem;
-  color: var(--ink-soft);
+  color: var(--muted-foreground);
 }
 
 .notice {
   margin: 0 0 1rem;
-  padding: 0.6rem 0.9rem;
-  border-left: 3px solid var(--amber);
-  background: var(--paper-deep);
+  padding: 0.75rem 1rem;
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--muted) 75%, transparent);
   font-size: 0.9rem;
 }
 
@@ -342,20 +350,18 @@ h1 {
 }
 
 .card {
-  --cat: var(--c-talks);
   position: relative;
   display: grid;
   grid-template-columns: 4.25rem 1fr;
-  background: var(--card);
-  border: 1px solid var(--line);
-  border-radius: 12px;
+  background: var(--background);
+  border: 1px solid var(--border);
+  border-radius: 4px;
   overflow: hidden;
-  transition: transform 0.15s ease, box-shadow 0.15s ease;
+  transition: border-color 0.15s ease;
 }
 
 .card:hover {
-  transform: translateY(-2px);
-  box-shadow: 0 10px 24px -14px rgb(34 24 19 / 0.45);
+  border-color: var(--muted-foreground);
 }
 
 .card-date {
@@ -364,32 +370,33 @@ h1 {
   align-items: center;
   justify-content: flex-start;
   padding: 1rem 0.25rem;
-  background: var(--cat);
-  color: #fff;
+  border-right: 1px solid var(--border);
+  color: var(--muted-foreground);
   text-align: center;
 }
 
 .card-dow,
 .card-month {
   font-size: 0.72rem;
-  letter-spacing: 0.1em;
+  letter-spacing: 0.08em;
   text-transform: uppercase;
-  opacity: 0.85;
 }
 
 .card-day {
-  font-family: var(--serif);
-  font-size: 2rem;
+  font-size: 1.85rem;
   font-weight: 700;
-  line-height: 1.1;
+  line-height: 1.15;
+  color: var(--accent);
 }
 
 .card-ongoing {
   writing-mode: vertical-rl;
   transform: rotate(180deg);
   font-size: 0.75rem;
-  letter-spacing: 0.15em;
+  font-weight: 600;
+  letter-spacing: 0.12em;
   text-transform: uppercase;
+  color: var(--accent);
 }
 
 .card-body {
@@ -398,52 +405,59 @@ h1 {
 
 .card-meta {
   margin: 0 0 0.35rem;
-  font-size: 0.8rem;
-  color: var(--ink-soft);
+  font-size: 0.78rem;
+  color: var(--muted-foreground);
 }
 
 .card-meta time {
   font-weight: 600;
-  color: var(--ink);
+  color: var(--foreground);
 }
 
 .card-title {
+  display: inline;
   margin: 0;
-  font-family: var(--serif);
-  font-size: 1.2rem;
-  line-height: 1.2;
+  font-size: 1.1rem;
+  font-weight: 500;
+  line-height: 1.35;
+  color: var(--accent);
+  text-decoration: underline dashed transparent;
+  text-underline-offset: 4px;
+}
+
+.card:hover .card-title {
+  text-decoration-color: currentColor;
 }
 
 .card-ka {
-  margin: 0.15rem 0 0;
-  font-family: var(--serif);
-  font-size: 0.9rem;
-  color: var(--saperavi);
+  margin: 0.2rem 0 0;
+  font-size: 0.85rem;
+  color: var(--muted-foreground);
 }
 
 .card-desc {
   margin: 0.5rem 0 0.75rem;
-  font-size: 0.88rem;
-  line-height: 1.45;
-  color: #4a3c33;
+  font-size: 0.85rem;
+  line-height: 1.55;
 }
 
 .card-cats {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.3rem;
+  gap: 0.35rem 0.8rem;
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
 .card-cats li {
-  padding: 0.1rem 0.5rem;
-  border-radius: 4px;
-  background: color-mix(in srgb, var(--cat) 12%, transparent);
-  color: var(--cat);
-  font-size: 0.72rem;
-  font-weight: 600;
+  border-bottom: 2px dashed var(--foreground);
+  font-size: 0.78rem;
+}
+
+.card-cats li::before {
+  content: '#';
+  opacity: 0.6;
 }
 
 .card-price {
@@ -451,50 +465,38 @@ h1 {
   top: 0.9rem;
   right: 0.9rem;
   margin: 0;
-  padding: 0.2rem 0.55rem;
-  border: 1.5px solid var(--ink);
-  border-radius: 6px;
-  font-weight: 700;
-  font-size: 0.85rem;
+  padding: 0.1rem 0.45rem;
+  border: 1px solid var(--muted-foreground);
+  border-radius: 4px;
+  font-weight: 600;
+  font-size: 0.8rem;
 }
 
 .card-price.free {
-  border-color: var(--c-market);
-  background: var(--c-market);
-  color: #fff;
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--accent-foreground);
 }
-
-[data-cat='nightlife'] { --cat: var(--c-nightlife); }
-[data-cat='music'] { --cat: var(--c-music); }
-[data-cat='theatre'] { --cat: var(--c-theatre); }
-[data-cat='art'] { --cat: var(--c-art); }
-[data-cat='drinks'] { --cat: var(--c-drinks); }
-[data-cat='food'] { --cat: var(--c-food); }
-[data-cat='market'] { --cat: var(--c-market); }
-[data-cat='outdoors'] { --cat: var(--c-outdoors); }
-[data-cat='family'] { --cat: var(--c-family); }
-[data-cat='film'] { --cat: var(--c-film); }
-[data-cat='comedy'] { --cat: var(--c-comedy); }
-[data-cat='talks'] { --cat: var(--c-talks); }
 
 .empty {
   padding: 3rem 1rem;
   text-align: center;
-  color: var(--ink-soft);
+  color: var(--muted-foreground);
 }
 
 .empty-title {
   margin: 0 0 0.25rem;
-  font-family: var(--serif);
-  font-size: 1.4rem;
-  color: var(--ink);
+  font-size: 1.3rem;
+  font-weight: 600;
+  color: var(--foreground);
 }
 
 .foot {
+  margin-top: auto;
   padding: 1.5rem clamp(1rem, 4vw, 3rem);
-  border-top: 1px solid var(--line);
+  border-top: 1px solid var(--border);
   font-size: 0.8rem;
-  color: var(--ink-soft);
+  color: var(--muted-foreground);
   text-align: center;
 }
 

@@ -1,4 +1,5 @@
 ---
+import { Font } from 'astro:assets';
 import EventCard from '../components/EventCard.astro';
 import { EVENTS, MOCK_NOW } from '../data/events.ts';
 import { parseQuery, searchEvents } from '../lib/search.ts';
@@ -33,6 +34,8 @@ const examples = [
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>What's on in Tbilisi</title>
     <meta name="description" content="A mockup of an events listing for Tbilisi with natural-language search." />
+    <Font cssVariable="--font-code" preload />
+    <Font cssVariable="--font-georgian" />
   </head>
   <body>
     <header class="masthead">
