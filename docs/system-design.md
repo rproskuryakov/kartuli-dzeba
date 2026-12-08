@@ -41,7 +41,32 @@ Open questions:
 
 - [ ] Do the terms of service of tkt.ge and biletebi.ge permit automated collection, or is a partnership or affiliate feed needed?
 - [ ] Which Telegram channels and Facebook groups are active enough to curate?
-- [ ] Does Tbilisi City Hall publish its events in a machine-readable form?
+- [ ] Is a news keyword watcher enough for City Hall events, or do they need manual curation?
+
+## Official and news sources
+
+Tbilisi City Hall publishes no feed: /rss and /feed on [tbilisi.gov.ge](https://tbilisi.gov.ge) return 404. Its events reach people through the news. The realistic approach is a keyword watcher over news feeds and pages, with each hit confirmed on the City Hall site. Starting keywords: "Christmas tree", "New Year Village", "First Republic Square", "Tbilisoba".
+
+| Source | Feed (checked 2026-12-08) | Use |
+| --- | --- | --- |
+| [Tbilisi City Hall](https://tbilisi.gov.ge) | None; /rss and /feed return 404 | Page watch; source of truth for confirmation |
+| [Georgia Today](https://georgiatoday.ge) | /feed/ returns HTTP 500 | Covers City Hall events such as the tree lighting and Tbilisoba; parse tag pages |
+| [1tv.ge](https://1tv.ge) | Not checked; homepage loads | Public broadcaster; reports City Hall events in English |
+| [Interpressnews](https://www.interpressnews.ge/en/) | /en/feed returns HTML, not RSS | Georgian and English news; page parse |
+| [Business Insider Georgia](https://www.businessinsider.ge) | None found | Carries City Hall announcements |
+| [newsgeorgia.ge](https://newsgeorgia.ge/feed/) | RSS | Russian-language general news; event coverage unchecked |
+| [Civil.ge](https://civil.ge/feed) | RSS | Politics and civil society; weak event source |
+| [georgia.travel](https://georgia.travel) | /feed returns 404 | National tourism site; festival dates |
+| agenda.ge | Did not respond | Retry before deciding |
+
+For example, the 2025 tree lighting (12 December, 20:00, First Republic Square) was reported by [1tv.ge](https://1tv.ge/lang/en/news/tbilisi-lights-main-christmas-tree-and-opens-new-year-village-on-december-12/). No source checked on 2026-12-08 confirmed the 2026 date.
+
+## Holiday calendar
+
+Georgian holidays live in a static table in the app, not a scraped calendar. Most are fixed dates. Orthodox Easter moves and is computed (2 May 2027); Tbilisoba is set by City Hall each year (3–4 October in 2026, per [Georgia Today](https://georgiatoday.ge/tbilisoba-2026-to-bring-two-days-of-concerts-food-and-cultural-events-across-tbilisi/)).
+
+- **Base list:** the public holidays in Georgia's Labour Code.
+- **Cross-checks only:** [timeanddate.com](https://www.timeanddate.com/holidays/georgia/), [visit-tbilisi.com](https://visit-tbilisi.com) (month-by-month festivals) and [yell.ge](https://yell.ge) (Georgian-language feast calendar). Perplexity reported that timeanddate's early-January entries conflict with other sources.
 
 ## Sources
 
