@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project
 
-A mockup of an events listing for Tbilisi with a natural-language search bar. Astro 7 + TypeScript (strict), one static page. There is no backend: all data comes from fixtures.
+A mockup of an events listing for Tbilisi with a natural-language search bar. Astro 7 + TypeScript (strict), one static page. The site has no backend yet: all its data comes from fixtures. `src/ingest/` holds source adapters for real events that the site doesn't use yet.
 
 ## Commands
 
@@ -27,10 +27,11 @@ Because the tests run under Node's type stripping, code under `src/lib` and `src
 - Event images: `image.file` in the fixtures names a file in `src/assets/events/`. `src/lib/images.ts` resolves it with `import.meta.glob`, because the data module has to stay importable by Node, so it can't import images. The build fails if a named file is missing. Current images are generated placeholders, and their `alt` is empty because they're decorative. A real photo needs a real `alt`.
 - Booking: `booking` on an event (`tickets`, `booking` or `registration`, plus a URL) becomes the main button on its card, and the link also goes into the calendar exports. Events without it show "No booking needed" (free) or "Pay at the door" (paid). Fixture links use example.com because the events are invented. Don't put made-up paths on real ticket sites.
 - `src/config.ts` holds site settings. `SUPPORT_LINKS` feeds the "Tip me" menu in the header (`TipMenu.astro`, a native `<details>`); it points at the platforms' home pages until real Boosty and Patreon page addresses are set. `LangMenu.astro` beside it is a mockup: it remembers EN / KA / RU in localStorage but doesn't translate anything, so the document stays `lang="en"`. Both header menus share the `.hdr-menu` styles.
+- `src/ingest/`: one adapter per source (`biletebi.ts`, `tkt.ts`), each turning pages into `SourceEvent` records (`types.ts`) with times in Tbilisi time, one record per session, Georgian and English pages merged by `sourceId`. Shared helpers are in `common.ts`. Adapters use only `fetch` and no Node APIs, so they run in Cloudflare Workers; network access is injected (`fetch`, and a `Renderer` for tkt.ge, whose pages need a headless browser). Tests use synthetic pages, not copies of the real sites. tkt.ge adapters must read only the rendered page's public JSON-LD, never its private `gateway.tkt.ge` API.
 - Design mobile-first: phones matter more than desktop. Keep tap targets at least 40–44px, keep the search input at 16px or more (iOS zooms into smaller inputs), and check at 390px wide with touch emulation, not only with a narrow desktop window (headless Chrome won't go below about 500px).
 - Styles are in `src/styles/global.css` (global, not scoped, because the script creates the chip elements). The look follows AstroPaper's light theme (one accent colour, Google Sans Code, dashed links); keep it light-only. Fonts load through Astro's Fonts API (`astro.config.mjs`): Noto Sans Georgian comes first in the font stack because it covers only Georgian characters and has no fallbacks, so all other text uses Google Sans Code.
 
 ## Git workflow
 
 - Commit directly to `main` and push; don't create feature branches or open pull requests for now.
-- `docs/system-design.md` is the system design doc (event sources and ingestion notes so far).
+- `docs/system-design.md` is the system design doc (sources, integrations, search, architecture, deployment). It mirrors a Claude Doc; keep the two in step when changing either.

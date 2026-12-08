@@ -7,23 +7,23 @@ The two national ticketing platforms, [biletebi.ge](https://biletebi.ge/en) and 
 | Source | Type | Coverage | Languages | Access notes |
 | --- | --- | --- | --- | --- |
 | [biletebi.ge](https://biletebi.ge/en) | Ticketing platform | Concerts, theatre, cinema, circus, sport, museums, kids, transport | KA, EN | robots.txt allows event pages; sitemap at /sitemaps/sitemaps.xml; iOS and Android apps |
-| [tkt.ge](https://tkt.ge/en) | Ticketing platform | Concerts, theatre, opera, sport, festivals, kids, cinema, conferences, museums, transport | KA, EN | robots.txt allows event pages; sitemap at /sitemap.xml; event list renders client-side, so it may need a headless browser or its internal JSON |
+| [tkt.ge](https://tkt.ge/en) | Ticketing platform | Concerts, theatre, opera, sport, festivals, kids, cinema, conferences, museums, transport | KA, EN | robots.txt allows event pages; sitemap at /sitemap.xml; show pages render client-side and need a headless browser |
 | [yolo.ge](https://yolo.ge/en) | Curated listings + gift store | Weekly top 10 across concerts, nightlife, theatre, festivals, sport | EN, KA, RU | Links out to tkt.ge and biletebi.ge for tickets; sitemap at /sitemap.xml |
 | [allevents.in/tbilisi](https://allevents.in/tbilisi) | Aggregator | Page claims about 210 events across music, parties, business, festivals, tech, kids | Mostly KA, some EN | Numeric event IDs; robots.txt sets a 10 s crawl delay for ClaudeBot |
-| [Songkick](https://www.songkick.com/metro-areas/28943-georgia-tbilisi) | Concert aggregator | International touring acts; 4 upcoming listed | EN and others | API needs a paid partnership and licence fee, per [JamBase](https://data.jambase.com/compare/songkick); not open to hobbyist use |
+| [Songkick](https://www.songkick.com/metro-areas/28943-georgia-tbilisi) | Concert aggregator | International touring acts; 4 upcoming listed | EN and others | API needs a partnership agreement and licence fee, per Songkick's [developer page](https://www.songkick.com/developer) and [JamBase](https://data.jambase.com/compare/songkick) |
 | [Yandex Afisha](https://afisha.yandex.ru/tbilisi) | Aggregator | Large concerts | RU | Useful for the Russian-speaking audience |
 | [Meetup](https://www.meetup.com/find/?location=ge--Tbilisi) | Community platform | Expat socials, language clubs, brunches | EN | Free events missing from ticketing sites; some listings are online or elsewhere |
 | [Tbilisi Opera and Ballet Theatre](https://opera.ge) | Venue site | Opera, ballet, orchestra, choir | KA, EN | Full season playbill; tickets via tkt.ge |
 | [Bachtrack](https://bachtrack.com/city/tbilisi) | Classical aggregator | Classical, opera, dance | EN and others | No upcoming Tbilisi events seen on 2026-12-08 |
 | [Resident Advisor](https://ra.co/events/ge/tbilisi) | Club listings | Techno and club nights (Bassiani, KHIDI) | EN | Returned HTTP 403; robots.txt blocks ClaudeBot, GPTBot and CCBot by name |
-| Tbilisi City Hall (tbilisi.gov.ge) | Municipal | City festivals: Tbilisoba, New Year programme, public concerts | KA, EN | Unverified; [Georgia Today](https://georgiatoday.ge/tbilisoba-2026-to-bring-two-days-of-concerts-food-and-cultural-events-across-tbilisi/) reports the Tbilisoba programme is published there |
+| Tbilisi City Hall (tbilisi.gov.ge) | Municipal | City festivals: Tbilisoba, New Year programme, public concerts | KA, EN | Unverified; [Georgia Today](https://georgiatoday.ge/tbilisoba-2026-to-bring-two-days-of-concerts-food-and-cultural-events-across-tbilisi/) says City Hall publishes the Tbilisoba programme on "its official website", without naming the address |
 | Telegram, Facebook, Instagram | Social channels | Underground parties, pop-ups, expat events | KA, RU, EN | Unverified; no stable channel list found, and channels come and go |
 
 Two candidates were checked and dropped: [cbw.ge](https://cbw.ge/category/events) publishes business news rather than a calendar, and [In Your Pocket](https://www.inyourpocket.com/tbilisi) is a city guide with no event listings.
 
 ## Ingestion notes
 
-Start with biletebi.ge and tkt.ge. Both publish sitemaps that robots.txt allows, and together they cover most paid events. The sitemaps returned HTTP 200 to a plain client on 2026-12-08, but an outside checker got 403, so test from the pipeline's own IP before relying on them. Add the other sources in tiers once the pipeline handles merging events that appear on more than one site.
+Start with biletebi.ge and tkt.ge. Both publish sitemaps that robots.txt allows, and together they cover most paid events. Access depends on the client. On 2026-12-08 both sitemaps returned 200 from a home connection, while a cloud sandbox got Cloudflare 403s from biletebi.ge, and tkt.ge refused bare curl but served a browser User-Agent. Test from the pipeline's own IP before relying on them. Add the other sources in tiers once the pipeline handles merging events that appear on more than one site.
 
 | Tier | Sources | Method | Main risk |
 | --- | --- | --- | --- |
@@ -50,38 +50,38 @@ Tbilisi City Hall publishes no feed: /rss and /feed on [tbilisi.gov.ge](https://
 | Source | Feed (checked 2026-12-08) | Use |
 | --- | --- | --- |
 | [Tbilisi City Hall](https://tbilisi.gov.ge) | None; /rss and /feed return 404 | Page watch; source of truth for confirmation |
-| [Georgia Today](https://georgiatoday.ge) | /feed/ returns HTTP 500 | Covers City Hall events such as the tree lighting and Tbilisoba; parse tag pages |
-| [1tv.ge](https://1tv.ge) | Not checked; homepage loads | Public broadcaster; reports City Hall events in English |
+| [Georgia Today](https://georgiatoday.ge) | /feed/ returns HTTP 500; unstable, not usable yet | Covers City Hall events such as the tree lighting and Tbilisoba; parse tag pages |
+| [1tv.ge](https://1tv.ge) | Not checked; access varies by client (200 from a home connection, a Cloudflare challenge from a cloud sandbox) | Public broadcaster; reports City Hall events in English |
 | [Interpressnews](https://www.interpressnews.ge/en/) | /en/feed returns HTML, not RSS | Georgian and English news; page parse |
 | [Business Insider Georgia](https://www.businessinsider.ge) | None found | Carries City Hall announcements |
 | [newsgeorgia.ge](https://newsgeorgia.ge/feed/) | RSS | Russian-language general news; event coverage unchecked |
 | [Civil.ge](https://civil.ge/feed) | RSS | Politics and civil society; weak event source |
 | [georgia.travel](https://georgia.travel) | /feed returns 404 | National tourism site; festival dates |
-| agenda.ge | Did not respond | Retry before deciding |
+| agenda.ge | No response or HTTP 502; unstable, not usable yet | Retry before deciding |
 
-For example, the 2025 tree lighting (12 December, 20:00, First Republic Square) was reported by [1tv.ge](https://1tv.ge/lang/en/news/tbilisi-lights-main-christmas-tree-and-opens-new-year-village-on-december-12/). No source checked on 2026-12-08 confirmed the 2026 date.
+For example, the 2025 tree lighting (12 December, 20:00, First Republic Square) was reported by [1tv.ge](https://1tv.ge/lang/en/news/tbilisi-lights-main-christmas-tree-and-opens-new-year-village-on-december-12/). As of 2 December 2026 the 2026 date was still unannounced, per [Business Insider Georgia](https://www.businessinsider.ge/Society/capital-s-main-christmas-tree-to-be-lit-on-first-republic-square-45619?lng=eng).
 
 ## Holiday calendar
 
 Georgian holidays live in a static table in the app, not a scraped calendar. Most are fixed dates. Orthodox Easter moves and is computed (2 May 2027); Tbilisoba is set by City Hall each year (3–4 October in 2026, per [Georgia Today](https://georgiatoday.ge/tbilisoba-2026-to-bring-two-days-of-concerts-food-and-cultural-events-across-tbilisi/)).
 
-- **Base list:** the public holidays in Georgia's Labour Code.
-- **Cross-checks only:** [timeanddate.com](https://www.timeanddate.com/holidays/georgia/), [visit-tbilisi.com](https://visit-tbilisi.com) (month-by-month festivals) and [yell.ge](https://yell.ge) (Georgian-language feast calendar). Perplexity reported that timeanddate's early-January entries conflict with other sources.
+- **Base list:** the public holidays in Georgia's Labour Code (not yet checked against its text), plus extra days off the government declares for a single year. timeanddate lists 5 and 6 January as holidays in 2026 but not in 2027, which looks like such a one-off.
+- **Cross-checks only:** [timeanddate.com](https://www.timeanddate.com/holidays/georgia/), [visit-tbilisi.com](https://visit-tbilisi.com) (month-by-month festivals) and [yell.ge](https://yell.ge) (Georgian-language feast calendar).
 
 ## Integrations
 
-biletebi.ge can be integrated with plain HTTP today: its event pages embed schema.org `Event` data. tkt.ge cannot. Its event pages arrive empty and load their data in the browser from a private API, so it needs either a headless browser or a partner feed. Both findings come from fetching live pages on 2026-12-08.
+biletebi.ge works with plain HTTP: its event data is embedded in the page's Next.js payload, not in a `<script type="application/ld+json">` tag, so a search for JSON-LD tags finds nothing. tkt.ge needs a headless browser: its show pages arrive empty, and schema.org events appear only after its scripts run. Both adapters are written, in `src/ingest/`, and were checked against live pages on 2026-12-08.
 
 ### Ticket platforms and aggregators
 
 | Source | Discovery | Event data | Notes |
 | --- | --- | --- | --- |
-| [biletebi.ge](https://biletebi.ge/sitemaps/sitemaps.xml) | One sitemap per category, such as `/sitemaps/concerts.xml` (188 URLs, Georgian and English, `lastmod` updated daily) | schema.org `Event` in the page: name, `startDate` in UTC, venue name, price in GEL, availability, `eventStatus` | No browser needed. Convert UTC to Tbilisi time (UTC+4). |
-| [tkt.ge](https://tkt.ge/sitemap.xml) | One sitemap per category and language, such as `/en/concerts/sitemap.xml`, listing `/en/show/<id>/<slug>` | None in the HTML: no title, no JSON-LD. The app fetches it from `gateway.tkt.ge`, which returns 403 to direct requests. | Use Cloudflare Browser Rendering and read the rendered page, or get a partner feed. Don't call the private gateway without permission. |
+| [biletebi.ge](https://biletebi.ge/sitemaps/sitemaps.xml) | One sitemap per category, such as `/sitemaps/concerts.xml` (188 URLs, Georgian and English, `lastmod` updated daily) | In the page's Next.js payload: the app's `eventData` (every session, price range, sold-out flag) and a schema.org `Event` (first session only, missing on some pages). Times in UTC. | Adapter: `src/ingest/biletebi.ts`. No browser needed; reads `eventData` first, schema.org as fallback, and converts UTC to Tbilisi time. |
+| [tkt.ge](https://tkt.ge/sitemap.xml) | One sitemap per category and language, such as `/en/concerts/sitemap.xml`, listing `/en/show/<id>/<slug>` | None in the raw HTML. After rendering: one schema.org `Event` per session, with a stable session ID in `@id`, venue address, coordinates and price. | Adapter: `src/ingest/tkt.ts`, rendering through Cloudflare Browser Run. It never calls the private `gateway.tkt.ge` API that the page itself uses. |
 | [allevents.in](https://allevents.in/tbilisi) | City listing page, event URLs end in a numeric ID | schema.org `Event` with `startDate` already at +04:00 | Respect the 10 s crawl delay. |
 | [opera.ge](https://opera.ge) | Playbill page | HTML only, no structured data | Ticket links point to `tkt.ge/show/<id>`, an exact join key to tkt.ge records. |
 | [Meetup](https://www.meetup.com/find/?location=ge--Tbilisi) | Search page | Page parse | API access terms not checked. |
-| Songkick | Not integrated | — | API needs a paid partnership. |
+| Songkick | Not integrated | — | API needs a partnership agreement and licence fee. |
 
 ### News and calendars
 
@@ -121,38 +121,74 @@ The system needs a CMS for the content that no crawler produces. The CMS is not 
 
 Open questions:
 
-- [ ] Are crawled events stored in Sanity alongside curated ones, or kept in a separate store with only overrides in Sanity?
+- [ ] Crawled events live in Postgres. How do curated events and overrides from Sanity reach it: a webhook on each publish, or a sync during each crawl?
 - [ ] Is Sanity enough for the three uses above, and does it fit the Cloudflare Workers build (webhook to deploy hook, read token at build time)?
 
 ## Architecture
 
-Crawled events and curated content come together only at build time, so the live site is static files plus client-side search.
+Events live in a cloud Postgres, and search runs on the server. A Search Worker asks Gemini to turn the phrase into filters and expanded terms, then runs the query against the search index.
 
 ```mermaid
 flowchart LR
     subgraph CF[Cloudflare Workers]
         crawl[Crawler Workers<br/>one per source, Cron Triggers]
         merge[Merge and dedup<br/>transliterate, match venues]
-        store[(Event store<br/>D1, if needed)]
         site[Site Worker<br/>static assets]
+        search[Search Worker<br/>Gemini, then SQL;<br/>rules as fallback]
     end
-    sources[Event sources<br/>ticketing sites, aggregators, news] --> crawl --> merge --> store
+    sources[Event sources<br/>ticketing sites, aggregators, news] --> crawl --> merge --> store[(Postgres<br/>full-text + trigram)]
     sanity[Sanity CMS<br/>curated events, overrides, venues] --> build[Astro build<br/>run by deploy hook]
-    store -- read at build time --> build
-    build --> site --> browser[Browser<br/>rule-based search over all events]
+    store -- first page rendered at build time --> build
+    build --> site --> browser[Browser]
+    browser -- search phrase --> search
+    search --> gemini[Gemini<br/>phrase to filters and expanded terms]
+    search --> store
 ```
 
-Crawler Workers write merged events to the store. Each crawl that changes something, and each Sanity publish, calls a deploy hook that rebuilds the site. The browser runs the existing rule-based search (`src/lib/search.ts`) over the events shipped in the page. Today the site reads fixtures from `src/data/events.ts`; the build-time fetch replaces them.
+Crawler Workers write merged events to Postgres. Each crawl that changes something, and each Sanity publish, triggers a rebuild, so the first page of events shows without waiting for a search. The browser sends each search phrase to the Search Worker. The diagram shows Postgres full-text search as the index; Algolia is the alternative (see Search). The site still reads fixtures from `src/data/events.ts` until this is built.
+
+## Search
+
+A search phrase becomes a query in two steps: Gemini reads the phrase, and the search index runs it.
+
+1. The browser sends the phrase to the Search Worker.
+2. The Worker asks Gemini for JSON in a fixed schema: when (as a token such as `tonight` or `this_weekend`), time of day, price limit, districts, categories, free-text terms, and expanded terms (synonyms and translations, such as "jazz" → "ჯაზი", "джаз").
+3. The Worker resolves the `when` token against the current Tbilisi time itself, so the model never does date arithmetic. It drops any district or category outside our vocabularies.
+4. The index applies the filters and ranks the remaining events by text match.
+5. If Gemini fails or is too slow, the Worker uses today's rule-based parser (`src/lib/search.ts`) instead. The chips under the search box come from the structured query either way.
+
+Repeated phrases are cached by their normalised text, so popular searches call Gemini once. Search phrases go to Google, so the privacy notice has to say so.
+
+### Search index: Postgres or Algolia
+
+| | Postgres full-text search | [Algolia Free plan](https://www.algolia.com/pricing/free-plan) |
+| --- | --- | --- |
+| Cost | No per-search fee; the Postgres host's plan | Free up to 10,000 searches a month and 50,000 records |
+| Data | Searches the event store directly | A second copy of the events, synced after each crawl and each Sanity publish |
+| Georgian | No built-in Georgian configuration: `simple` (no stemming) plus `pg_trgm` for typos and transliteration | Typo tolerance and prefix search out of the box |
+| Search as you type | Fine; each keystroke is a database query | Each keystroke counts toward the 10,000 a month |
+| Work to build | Ranking and typo handling written in SQL | Less: ranking, facets and highlighting are built in |
+
+Recommendation: start with Postgres. The events must live there anyway, so it needs no sync, and it has no monthly search cap. 10,000 searches a month is about 330 a day, which a public site with search-as-you-type would pass quickly. Algolia becomes the better choice if search quality in Postgres falls short and the paid plan is affordable. Algolia moved from 1 million to 50,000 free records in August 2026, per [a pricing tracker](https://www.usagepricing.com/blueprint/activity/algolia-2026-08-12-free-plan-records-cut); both limits are far above our event count.
+
+Open questions:
+
+- [ ] Postgres or Algolia for the index?
+- [ ] Which Gemini model, and how long does the Worker wait before falling back to the rule-based parser?
+- [ ] How is Gemini's output tested? A set of phrases with expected filters, like `src/lib/search.test.ts`, run against the real model.
+- [ ] Gemini API paid or free tier? Google's terms differ on whether prompts may be used to improve its products.
+- [ ] Does Gemini run on every keystroke, or only when the user submits, with the rule-based parser driving suggestions while typing?
 
 ## Deployment
 
-Frontend and backend both run as Cloudflare Workers. The site is a static Astro build served as Worker static assets and rebuilt whenever events change; the crawlers are Workers on Cron Triggers.
+Frontend and backend both run as Cloudflare Workers. The site is a static Astro build served as Worker static assets and rebuilt whenever events change; the crawlers are Workers on Cron Triggers, and a Search Worker answers searches. Events live in a cloud Postgres.
 
 | Part | Runs on | Trigger | Secrets |
 | --- | --- | --- | --- |
-| Astro site | Cloudflare | Push to `main`; deploy hook from a crawl run or a Sanity publish | None at runtime |
-| Crawlers + merge | Cloudflare Workers with Cron Triggers | Cron: daily for tier 1, weekly for tier 3 | Event store credentials, Sanity write token, deploy hook URL |
-| Event store | Likely Cloudflare D1, if a store is needed | Written by the merge step | Connection string |
+| Astro site | Cloudflare Workers (static assets) | Push to `main`; deploy hook from a crawl run or a Sanity publish | None at runtime |
+| Search Worker | Cloudflare Workers | A search request from the browser | Postgres connection, Gemini API key; Algolia search key if chosen |
+| Crawlers + merge | Cloudflare Workers with Cron Triggers | Cron: daily for tier 1, weekly for tier 3 | Postgres connection, Sanity write token, deploy hook URL |
+| Event store | Cloud Postgres (provider to be chosen), reached from Workers through Cloudflare Hyperdrive | Written by the merge step; read by the build and the Search Worker | Connection string |
 | Sanity Studio + Content Lake | Sanity hosting | Editors publish; a webhook calls the deploy hook | Sanity read token for the build |
 
 Release flow:
@@ -166,9 +202,9 @@ Open questions:
 
 - [ ] Is Cloudflare Browser Rendering enough for tkt.ge's client-rendered pages, and what does it cost at a daily crawl?
 - [ ] Do the ticketing sites accept requests from Cloudflare Workers' IPs? If not, the crawl needs another runtime, such as GitHub Actions cron.
-- [ ] Is a separate event store needed, or do crawled events go straight into Sanity? This is the same question as in Content management.
+- [ ] Which Postgres provider? Hyperdrive works with any Postgres reachable over the internet.
 - [ ] How often should the site rebuild? A static build goes stale between runs, so "tonight" listings depend on the last build.
-- [ ] When does the event list get too big to ship to the browser for client-side search, and what replaces it then: a search API or server rendering?
+- [ ] How many events does the build put on the first page, now that search runs on the server?
 - [ ] Who gets alerted when a crawler breaks because a site changed its markup, and how?
 - [ ] Do we need a staging environment, or are preview builds enough?
 
@@ -176,4 +212,4 @@ Open questions:
 
 Pages opened on 2026-12-08: [biletebi.ge](https://biletebi.ge/en) · [tkt.ge](https://tkt.ge/en) · [yolo.ge](https://yolo.ge/en) · [allevents.in](https://allevents.in/tbilisi) · [Songkick](https://www.songkick.com/metro-areas/28943-georgia-tbilisi) · [Yandex Afisha](https://afisha.yandex.ru/tbilisi) · [Meetup](https://www.meetup.com/find/?location=ge--Tbilisi) · [opera.ge](https://opera.ge) · [Bachtrack](https://bachtrack.com/city/tbilisi) · [cbw.ge](https://cbw.ge/category/events) · [In Your Pocket](https://www.inyourpocket.com/tbilisi) · robots.txt of [tkt.ge](https://tkt.ge/robots.txt), [biletebi.ge](https://biletebi.ge/robots.txt), [yolo.ge](https://yolo.ge/robots.txt), [allevents.in](https://allevents.in/robots.txt), [ra.co](https://ra.co/robots.txt).
 
-Songkick API terms: [JamBase comparison](https://data.jambase.com/compare/songkick). Songkick's own [developer page](https://www.songkick.com/developer) refused automated requests (HTTP 406).
+Songkick API terms: [JamBase comparison](https://data.jambase.com/compare/songkick). Songkick's own [developer page](https://www.songkick.com/developer) says the same.
