@@ -1,0 +1,34 @@
+# Local Postgres for development. Production uses a cloud Postgres (see docs/system-design.md).
+#
+#   npm run db:up     start it and wait until it accepts connections
+#   npm run db:psql   open a psql shell
+#   npm run db:down   stop it (data is kept in the volume; add -v to drop it)
+#
+# Scripts in db/init run once, when the volume is first created. After changing them, recreate
+# the database with `docker compose down -v && npm run db:up`.
+
+name: kartuli-dzeba
+
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: kartuli
+      POSTGRES_PASSWORD: kartuli
+      POSTGRES_DB: kartuli_dzeba
+      TZ: Asia/Tbilisi
+      PGTZ: Asia/Tbilisi
+    ports:
+      # 5433 on the host, so it doesn't clash with another local Postgres on 5432.
+      - "${POSTGRES_PORT:-5433}:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./db/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U kartuli -d kartuli_dzeba"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+volumes:
+  pgdata:

@@ -145,7 +145,7 @@ flowchart LR
     search --> store
 ```
 
-Crawler Workers write merged events to Postgres. Each crawl that changes something, and each Sanity publish, triggers a rebuild, so the first page of events shows without waiting for a search. The browser sends each search phrase to the Search Worker. The diagram shows Postgres full-text search as the index; Algolia is the alternative (see Search). The site still reads fixtures from `src/data/events.ts` until this is built.
+Crawler Workers write merged events to Postgres. Each crawl that changes something, and each Sanity publish, triggers a rebuild, so the first page of events shows without waiting for a search. The browser sends each search phrase to the Search Worker. Search uses Postgres full-text search; Algolia was considered and not chosen (see Search). The site still reads fixtures from `src/data/events.ts` until this is built.
 
 ## Search
 
@@ -169,11 +169,11 @@ Repeated phrases are cached by their normalised text, so popular searches call G
 | Search as you type | Fine; each keystroke is a database query | Each keystroke counts toward the 10,000 a month |
 | Work to build | Ranking and typo handling written in SQL | Less: ranking, facets and highlighting are built in |
 
-Recommendation: start with Postgres. The events must live there anyway, so it needs no sync, and it has no monthly search cap. 10,000 searches a month is about 330 a day, which a public site with search-as-you-type would pass quickly. Algolia becomes the better choice if search quality in Postgres falls short and the paid plan is affordable. Algolia moved from 1 million to 50,000 free records in August 2026, per [a pricing tracker](https://www.usagepricing.com/blueprint/activity/algolia-2026-08-12-free-plan-records-cut); both limits are far above our event count.
+Decision: Postgres. The events must live there anyway, so it needs no sync, and it has no monthly search cap. 10,000 searches a month is about 330 a day, which a public site with search-as-you-type would pass quickly. Algolia becomes the better choice if search quality in Postgres falls short and the paid plan is affordable. Algolia moved from 1 million to 50,000 free records in August 2026, per [a pricing tracker](https://www.usagepricing.com/blueprint/activity/algolia-2026-08-12-free-plan-records-cut); both limits are far above our event count.
 
 Open questions:
 
-- [ ] Postgres or Algolia for the index?
+- [ ] If Postgres search quality falls short in testing, is Algolia's paid plan affordable?
 - [ ] Which Gemini model, and how long does the Worker wait before falling back to the rule-based parser?
 - [ ] How is Gemini's output tested? A set of phrases with expected filters, like `src/lib/search.test.ts`, run against the real model.
 - [ ] Gemini API paid or free tier? Google's terms differ on whether prompts may be used to improve its products.
@@ -190,6 +190,8 @@ Frontend and backend both run as Cloudflare Workers. The site is a static Astro 
 | Crawlers + merge | Cloudflare Workers with Cron Triggers | Cron: daily for tier 1, weekly for tier 3 | Postgres connection, Sanity write token, deploy hook URL |
 | Event store | Cloud Postgres (provider to be chosen), reached from Workers through Cloudflare Hyperdrive | Written by the merge step; read by the build and the Search Worker | Connection string |
 | Sanity Studio + Content Lake | Sanity hosting | Editors publish; a webhook calls the deploy hook | Sanity read token for the build |
+
+Local development uses the same schema: `docker-compose.yml` runs Postgres 17 on port 5433, and `db/init/001_schema.sql` creates the `events` table with a weighted full-text column (English and Russian stemming, `simple` for Georgian) and trigram indexes on titles.
 
 Release flow:
 

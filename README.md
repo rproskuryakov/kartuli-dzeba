@@ -32,8 +32,21 @@ The dev server prints its URL, usually <http://localhost:4321>. It runs in the b
 | `npm test` | Run all tests (`src/**/*.test.ts`) with Node's test runner |
 | `npm run check` | Type-check, including `.astro` files |
 | `npm run images:placeholders` | Draw placeholder images for events whose image file is missing |
+| `npm run db:up` | Start the local Postgres in Docker and wait until it is ready |
+| `npm run db:psql` | Open a psql shell on it |
+| `npm run db:down` | Stop it; the data stays in a Docker volume |
 
 The app's clock is fixed at `MOCK_NOW` in `src/data/events.ts`, so "tonight" and "this weekend" always find fixture events, whatever today's date is.
+
+## Local database
+
+The event store is Postgres. `docker-compose.yml` runs Postgres 17 for development on port 5433, so it doesn't clash with another Postgres on 5432 (set `POSTGRES_PORT` to change it):
+
+```text
+postgres://kartuli:kartuli@localhost:5433/kartuli_dzeba
+```
+
+`db/init/001_schema.sql` creates the `events` table the first time the container starts: one row per showtime, with a weighted full-text search column and trigram indexes for typo-tolerant title matching. After changing the schema, recreate the database with `docker compose down -v && npm run db:up`. The site doesn't read from the database yet.
 
 ## Project layout
 
@@ -45,6 +58,7 @@ src/
   components/, pages/ Astro components and the page; /calendar/<id>.ics files
   ingest/             source adapters for real events (not used by the site yet)
   styles/global.css
+db/init/              Postgres schema, applied when the local database is created
 docs/system-design.md event sources, integrations, architecture and deployment
 ```
 
@@ -75,7 +89,7 @@ The crawlers wait a second between requests by default and skip pages that fail 
 
 - The site uses invented events only. Venues are real Tbilisi places, but the events, lineups and prices are made up.
 - The language menu (EN / KA / RU) and the "Tip me" links are placeholders.
-- Planned: crawlers and the site on Cloudflare Workers, events in a cloud Postgres with full-text search, Gemini to turn search phrases into filters, and Sanity for curated events. Today's rule-based search stays as the fallback. See [docs/system-design.md](docs/system-design.md).
+- Planned: crawlers and the site on Cloudflare Workers, events in a cloud Postgres searched with its full-text search, Gemini to turn search phrases into filters, and Sanity for curated events. Today's rule-based search stays as the fallback. See [docs/system-design.md](docs/system-design.md).
 
 ## License
 

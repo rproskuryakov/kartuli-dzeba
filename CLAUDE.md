@@ -12,6 +12,7 @@ A mockup of an events listing for Tbilisi with a natural-language search bar. As
 - `npm run build` / `npm run preview`: static build to `dist/`.
 - `npm run check`: type-check (`astro check`), including `.astro` files.
 - `npm run images:placeholders`: draws placeholder art for events that name an image file that doesn't exist yet, into `src/assets/events/`. It never overwrites existing files unless you pass `-- --force`, so real photos are safe.
+- `npm run db:up` / `db:down` / `db:psql`: local Postgres 17 in Docker (`docker-compose.yml`), on host port 5433 because 5432 may belong to another project. `db/init/*.sql` runs only when the volume is first created; after changing it, run `docker compose down -v && npm run db:up`.
 - `npm test`: runs `src/**/*.test.ts` with Node's built-in test runner and native TypeScript type stripping, with no bundler or test framework. Run one test with `node --test --test-name-pattern="weekend" src/lib/search.test.ts`.
 
 Because the tests run under Node's type stripping, code under `src/lib` and `src/data` must use only erasable TypeScript (no enums, namespaces or constructor parameter properties) and import with explicit `.ts` extensions.

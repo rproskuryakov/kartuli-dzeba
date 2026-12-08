@@ -1,0 +1,68 @@
+-- Event store schema. Runs once, when the database volume is first created.
+--
+-- One row per session (showtime), matching SourceEvent in src/ingest/types.ts. Rows are keyed
+-- by (source, source_id), so a crawl can upsert what it saw.
+--
+-- Search: Postgres has no Georgian text search configuration, so Georgian text uses `simple`
+-- (lowercasing, no stemming). English and Russian titles get their own stemming configs.
+-- pg_trgm adds typo- and transliteration-tolerant matching on titles.
+
+CREATE EXTENSION IF NOT EXISTS pg_trgm;
+
+CREATE TABLE events (
+  id              bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  source          text NOT NULL,                 -- 'biletebi.ge', 'tkt.ge', 'sanity', …
+  source_id       text NOT NULL,                 -- stable per session within the source
+  url             text NOT NULL,
+
+  title_en        text,
+  title_ka        text,
+  title_ru        text,
+  CHECK (coalesce(title_en, title_ka, title_ru) IS NOT NULL),
+
+  source_category text,                          -- the source's own slug, such as 'concerts'
+  category        text,                          -- ours, from CATEGORIES in src/data/events.ts
+  starts_at       timestamptz NOT NULL,
+  ends_at         timestamptz,
+
+  venue_en        text,
+  venue_ka        text,
+  venue_ru        text,
+  venue_address   text,
+  lat             double precision,
+  lng             double precision,
+  district        text,                          -- ours, from DISTRICTS; set by venue matching
+
+  price_min_gel   numeric(10, 2),
+  price_max_gel   numeric(10, 2),
+  sold_out        boolean NOT NULL DEFAULT false,
+  status          text NOT NULL DEFAULT 'scheduled'
+                  CHECK (status IN ('scheduled', 'cancelled', 'postponed', 'rescheduled')),
+  image_url       text,
+
+  first_seen_at   timestamptz NOT NULL DEFAULT now(),
+  last_seen_at    timestamptz NOT NULL DEFAULT now(),
+
+  -- Weighted full-text document: titles (A) outrank venue names (B), which outrank the category (C).
+  search tsvector GENERATED ALWAYS AS (
+    setweight(to_tsvector('english'::regconfig, coalesce(title_en, '')), 'A') ||
+    setweight(to_tsvector('simple'::regconfig,  coalesce(title_ka, '')), 'A') ||
+    setweight(to_tsvector('russian'::regconfig, coalesce(title_ru, '')), 'A') ||
+    setweight(to_tsvector('simple'::regconfig,
+      coalesce(venue_en, '') || ' ' || coalesce(venue_ka, '') || ' ' || coalesce(venue_ru, '')), 'B') ||
+    setweight(to_tsvector('simple'::regconfig, coalesce(category, '')), 'C')
+  ) STORED,
+
+  UNIQUE (source, source_id)
+);
+
+CREATE INDEX events_search_idx ON events USING gin (search);
+
+-- Fuzzy title matching: similarity() and the % operator.
+CREATE INDEX events_title_trgm_idx ON events USING gin (
+  (coalesce(title_en, '') || ' ' || coalesce(title_ka, '') || ' ' || coalesce(title_ru, '')) gin_trgm_ops
+);
+
+CREATE INDEX events_starts_at_idx ON events (starts_at);
+CREATE INDEX events_category_starts_at_idx ON events (category, starts_at);
+CREATE INDEX events_district_starts_at_idx ON events (district, starts_at);

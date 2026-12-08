@@ -9,7 +9,10 @@
     "preview": "astro preview",
     "check": "astro check",
     "test": "node --test 'src/**/*.test.ts'",
-    "images:placeholders": "node scripts/make-placeholder-images.ts"
+    "images:placeholders": "node scripts/make-placeholder-images.ts",
+    "db:up": "docker compose up -d --wait",
+    "db:down": "docker compose down",
+    "db:psql": "docker compose exec db psql -U kartuli -d kartuli_dzeba"
   },
   "dependencies": {
     "astro": "^7.4.14"
