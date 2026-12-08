@@ -68,6 +68,18 @@ Georgian holidays live in a static table in the app, not a scraped calendar. Mos
 - **Base list:** the public holidays in Georgia's Labour Code.
 - **Cross-checks only:** [timeanddate.com](https://www.timeanddate.com/holidays/georgia/), [visit-tbilisi.com](https://visit-tbilisi.com) (month-by-month festivals) and [yell.ge](https://yell.ge) (Georgian-language feast calendar). Perplexity reported that timeanddate's early-January entries conflict with other sources.
 
+## Content management
+
+The system needs a CMS for the content that no crawler produces, and the likely choice is Sanity. Editors use it for:
+
+- **Curated events:** tier 4 items from Telegram, Facebook, Instagram and City Hall announcements, entered by hand.
+- **Corrections:** overriding a crawled event's title, venue, time or category when the source is wrong.
+- **Reference data:** the canonical venue list, the category vocabulary and the holiday calendar.
+
+Open question:
+
+- [ ] Are crawled events stored in Sanity alongside curated ones, or kept in a separate store with only overrides in Sanity?
+
 ## Sources
 
 Pages opened on 2026-12-08: [biletebi.ge](https://biletebi.ge/en) · [tkt.ge](https://tkt.ge/en) · [yolo.ge](https://yolo.ge/en) · [allevents.in](https://allevents.in/tbilisi) · [Songkick](https://www.songkick.com/metro-areas/28943-georgia-tbilisi) · [Yandex Afisha](https://afisha.yandex.ru/tbilisi) · [Meetup](https://www.meetup.com/find/?location=ge--Tbilisi) · [opera.ge](https://opera.ge) · [Bachtrack](https://bachtrack.com/city/tbilisi) · [cbw.ge](https://cbw.ge/category/events) · [In Your Pocket](https://www.inyourpocket.com/tbilisi) · robots.txt of [tkt.ge](https://tkt.ge/robots.txt), [biletebi.ge](https://biletebi.ge/robots.txt), [yolo.ge](https://yolo.ge/robots.txt), [allevents.in](https://allevents.in/robots.txt), [ra.co](https://ra.co/robots.txt).
