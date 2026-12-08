@@ -52,6 +52,46 @@ export interface TbilisiEvent {
   /** Lowest ticket price in lari; 0 means free. */
   priceGel: number;
   description: string;
+  /** Shown in the "Featured" carousel under the search bar. */
+  featured?: boolean;
+  /**
+   * A file in `src/assets/events/`, kept as a name rather than an import so this module stays
+   * plain TypeScript that Node can run in tests. `alt` is empty for decorative placeholder art;
+   * a real photo needs a description.
+   */
+  image?: { file: string; alt: string };
+  /**
+   * Where to buy tickets, book or register. Leave it out for walk-in events: the card then says
+   * "No booking needed" (free) or "Pay at the door" (paid).
+   */
+  booking?: Booking;
+}
+
+export type BookingKind = 'tickets' | 'booking' | 'registration';
+
+export interface Booking {
+  kind: BookingKind;
+  /** The organiser's or ticket seller's page. Must be https. */
+  url: string;
+}
+
+export const BOOKING_LABELS: Record<BookingKind, string> = {
+  tickets: 'Buy tickets',
+  booking: 'Book a place',
+  registration: 'Register',
+};
+
+/**
+ * Fixture links point at the reserved example.com domain: the events are invented, so there is
+ * no real page to sell them. Real links come from the event sources (see docs/system-design.md).
+ */
+const fixtureLink = (kind: BookingKind, id: string): Booking => ({ kind, url: `https://example.com/${kind}/${id}` });
+
+const DEFAULT_DURATION_MS = 3 * 3_600_000;
+
+/** When the event ends: its `end`, or three hours after the start if it has none. */
+export function eventEnd(e: TbilisiEvent): Date {
+  return new Date(e.end ? Date.parse(e.end) : Date.parse(e.start) + DEFAULT_DURATION_MS);
 }
 
 /**
@@ -63,6 +103,8 @@ export const MOCK_NOW = '2026-12-08T18:00:00+04:00';
 export const EVENTS: TbilisiEvent[] = [
   {
     id: 'saperavi-after-dark',
+    featured: true,
+    image: { file: 'saperavi-after-dark.jpg', alt: '' },
     title: 'Saperavi After Dark: natural wine night',
     titleKa: 'საფერავი ღამით',
     categories: ['drinks', 'food'],
@@ -71,11 +113,13 @@ export const EVENTS: TbilisiEvent[] = [
     district: 'Vera',
     start: '2026-12-08T19:30:00+04:00',
     priceGel: 35,
+    booking: fixtureLink('tickets', 'saperavi-after-dark'),
     description:
       'Six small producers pour amber and red qvevri wines in the old factory courtyard, with cheese from Tusheti.',
   },
   {
     id: 'trio-mtkvari',
+    image: { file: 'trio-mtkvari.jpg', alt: '' },
     title: 'Late jazz with Trio Mtkvari',
     categories: ['music', 'nightlife'],
     tags: ['jazz', 'live', 'piano', 'bar'],
@@ -83,11 +127,13 @@ export const EVENTS: TbilisiEvent[] = [
     district: 'Sololaki',
     start: '2026-12-08T21:00:00+04:00',
     priceGel: 25,
+    booking: fixtureLink('tickets', 'trio-mtkvari'),
     description:
       'Piano, double bass and drums in a candle-lit Sololaki basement. Standards first, Georgian folk tunes after midnight.',
   },
   {
     id: 'standup-english',
+    image: { file: 'standup-english.jpg', alt: '' },
     title: 'Stand-up in English: Open Mic',
     categories: ['comedy'],
     tags: ['standup', 'english', 'open mic', 'expats'],
@@ -95,11 +141,13 @@ export const EVENTS: TbilisiEvent[] = [
     district: 'Chugureti',
     start: '2026-12-09T20:30:00+04:00',
     priceGel: 15,
+    booking: fixtureLink('tickets', 'standup-english'),
     description:
       'Locals and newcomers try out ten-minute sets about marshrutkas, supras and learning the Georgian alphabet.',
   },
   {
     id: 'khinkali-masterclass',
+    image: { file: 'khinkali-masterclass.jpg', alt: '' },
     title: 'Khinkali masterclass',
     titleKa: 'ხინკლის მასტერკლასი',
     categories: ['food'],
@@ -108,11 +156,14 @@ export const EVENTS: TbilisiEvent[] = [
     district: 'Vake',
     start: '2026-12-09T18:00:00+04:00',
     priceGel: 60,
+    booking: fixtureLink('booking', 'khinkali-masterclass'),
     description:
       'Learn to pleat eighteen folds, then eat what you made with a glass of rkatsiteli. Ingredients included.',
   },
   {
     id: 'polyphony-night',
+    featured: true,
+    image: { file: 'polyphony-night.jpg', alt: '' },
     title: 'Polyphony Night: Georgian choir',
     titleKa: 'მრავალხმიანობის საღამო',
     categories: ['music'],
@@ -121,11 +172,13 @@ export const EVENTS: TbilisiEvent[] = [
     district: 'Mtatsminda',
     start: '2026-12-10T19:00:00+04:00',
     priceGel: 20,
+    booking: fixtureLink('tickets', 'polyphony-night'),
     description:
       'A twelve-voice men’s choir sings table songs and work songs from Guria, Svaneti and Kakheti.',
   },
   {
     id: 'pirosmani-screening',
+    image: { file: 'pirosmani-screening.jpg', alt: '' },
     title: 'Soviet Georgian classics: Pirosmani (1969)',
     categories: ['film', 'art'],
     tags: ['cinema', 'classic', 'subtitles', 'english'],
@@ -133,11 +186,13 @@ export const EVENTS: TbilisiEvent[] = [
     district: 'Vera',
     start: '2026-12-10T20:00:00+04:00',
     priceGel: 12,
+    booking: fixtureLink('tickets', 'pirosmani-screening'),
     description:
       'Giorgi Shengelaia’s portrait of the self-taught painter, restored print with English subtitles and a short introduction.',
   },
   {
     id: 'chacha-cheese',
+    image: { file: 'chacha-cheese.jpg', alt: '' },
     title: 'Chacha and cheese tasting',
     categories: ['drinks', 'food'],
     tags: ['chacha', 'cheese', 'tasting', 'spirits'],
@@ -145,11 +200,13 @@ export const EVENTS: TbilisiEvent[] = [
     district: 'Avlabari',
     start: '2026-12-11T19:00:00+04:00',
     priceGel: 40,
+    booking: fixtureLink('booking', 'chacha-cheese'),
     description:
       'Five grape brandies from family distilleries, paired with sulguni, guda and smoked Svan cheese.',
   },
   {
     id: 'bassiani-friday',
+    image: { file: 'bassiani-friday.jpg', alt: '' },
     title: 'Bassiani: Friday resident night',
     categories: ['nightlife', 'music'],
     tags: ['techno', 'club', 'rave', 'electronic', 'dj'],
@@ -158,11 +215,14 @@ export const EVENTS: TbilisiEvent[] = [
     start: '2026-12-11T23:59:00+04:00',
     end: '2026-12-12T10:00:00+04:00',
     priceGel: 50,
+    booking: fixtureLink('tickets', 'bassiani-friday'),
     description:
       'All-night techno in the drained pool under Dinamo Arena. Residents play until late morning. Door policy applies.',
   },
   {
     id: 'dry-bridge-flea',
+    featured: true,
+    image: { file: 'dry-bridge-flea.jpg', alt: '' },
     title: 'Dry Bridge flea market',
     titleKa: 'მშრალი ხიდის ბაზრობა',
     categories: ['market'],
@@ -177,6 +237,7 @@ export const EVENTS: TbilisiEvent[] = [
   },
   {
     id: 'art-nouveau-walk',
+    image: { file: 'art-nouveau-walk.jpg', alt: '' },
     title: 'Walking talk: Sololaki’s art nouveau entrances',
     categories: ['talks', 'art', 'outdoors'],
     tags: ['walking tour', 'architecture', 'history', 'english', 'outdoor'],
@@ -184,11 +245,13 @@ export const EVENTS: TbilisiEvent[] = [
     district: 'Sololaki',
     start: '2026-12-12T11:00:00+04:00',
     priceGel: 0,
+    booking: fixtureLink('registration', 'art-nouveau-walk'),
     description:
       'An architectural historian opens the painted entrance halls of 19th-century merchant houses. Two hours, free, in English.',
   },
   {
     id: 'little-prince-puppets',
+    image: { file: 'little-prince-puppets.jpg', alt: '' },
     title: 'Puppet show: The Little Prince',
     titleKa: 'პატარა უფლისწული',
     categories: ['theatre', 'family'],
@@ -197,11 +260,14 @@ export const EVENTS: TbilisiEvent[] = [
     district: 'Old Tbilisi',
     start: '2026-12-12T12:00:00+04:00',
     priceGel: 10,
+    booking: fixtureLink('tickets', 'little-prince-puppets'),
     description:
       'A one-hour marionette show for children aged five and up, with almost no words, so no Georgian needed.',
   },
   {
     id: 'swan-lake',
+    featured: true,
+    image: { file: 'swan-lake.jpg', alt: '' },
     title: 'Swan Lake',
     titleKa: 'გედების ტბა',
     categories: ['theatre', 'music'],
@@ -210,11 +276,13 @@ export const EVENTS: TbilisiEvent[] = [
     district: 'Mtatsminda',
     start: '2026-12-12T19:00:00+04:00',
     priceGel: 30,
+    booking: fixtureLink('tickets', 'swan-lake'),
     description:
       'The State Ballet’s winter run of Tchaikovsky’s classic, with a live orchestra on Rustaveli Avenue.',
   },
   {
     id: 'lisi-winter-run',
+    image: { file: 'lisi-winter-run.jpg', alt: '' },
     title: 'Lisi Lake winter 5K',
     categories: ['outdoors', 'family'],
     tags: ['running', 'sport', 'race', 'kids', 'outdoor'],
@@ -222,11 +290,13 @@ export const EVENTS: TbilisiEvent[] = [
     district: 'Saburtalo',
     start: '2026-12-13T09:00:00+04:00',
     priceGel: 0,
+    booking: fixtureLink('registration', 'lisi-winter-run'),
     description:
       'One lap of the lake for runners and walkers, with a 1K for children and hot tea at the finish.',
   },
   {
     id: 'fabrika-winter-market',
+    image: { file: 'fabrika-winter-market.jpg', alt: '' },
     title: 'Fabrika winter courtyard market',
     categories: ['market', 'food', 'family'],
     tags: ['design', 'gifts', 'street food', 'mulled wine', 'kids'],
@@ -240,6 +310,7 @@ export const EVENTS: TbilisiEvent[] = [
   },
   {
     id: 'mtatsminda-sunset-hike',
+    image: { file: 'mtatsminda-sunset-hike.jpg', alt: '' },
     title: 'Sunset hike up Mtatsminda',
     categories: ['outdoors'],
     tags: ['hiking', 'views', 'sunset', 'outdoor', 'nature'],
@@ -247,11 +318,13 @@ export const EVENTS: TbilisiEvent[] = [
     district: 'Mtatsminda',
     start: '2026-12-13T15:00:00+04:00',
     priceGel: 0,
+    booking: fixtureLink('registration', 'mtatsminda-sunset-hike'),
     description:
       'A steady ninety-minute climb past the Pantheon to the TV tower, timed for sunset over the old town.',
   },
   {
     id: 'hamlet-rustaveli',
+    image: { file: 'hamlet-rustaveli.jpg', alt: '' },
     title: 'Hamlet',
     titleKa: 'ჰამლეტი',
     categories: ['theatre'],
@@ -260,11 +333,14 @@ export const EVENTS: TbilisiEvent[] = [
     district: 'Mtatsminda',
     start: '2026-12-15T19:00:00+04:00',
     priceGel: 25,
+    booking: fixtureLink('tickets', 'hamlet-rustaveli'),
     description:
       'A stark, modern-dress staging in Georgian with English surtitles. Three hours with one interval.',
   },
   {
     id: 'new-year-bazaar',
+    featured: true,
+    image: { file: 'new-year-bazaar.jpg', alt: '' },
     title: 'New Year bazaar on Rustaveli',
     titleKa: 'საახალწლო ბაზრობა',
     categories: ['market', 'food', 'family'],
@@ -279,6 +355,7 @@ export const EVENTS: TbilisiEvent[] = [
   },
   {
     id: 'basement-noise',
+    image: { file: 'basement-noise.jpg', alt: '' },
     title: 'Basement session: industrial and noise',
     categories: ['nightlife', 'music'],
     tags: ['techno', 'industrial', 'experimental', 'electronic', 'club'],
@@ -287,11 +364,13 @@ export const EVENTS: TbilisiEvent[] = [
     start: '2026-12-19T23:00:00+04:00',
     end: '2026-12-20T08:00:00+04:00',
     priceGel: 30,
+    booking: fixtureLink('tickets', 'basement-noise'),
     description:
       'Hard, loud and dark: three live acts and two DJs in a former printing house basement by the river.',
   },
   {
     id: 'contemporary-painting',
+    image: { file: 'contemporary-painting.jpg', alt: '' },
     title: 'Exhibition: New Georgian painting',
     categories: ['art'],
     tags: ['exhibition', 'gallery', 'painting', 'museum', 'contemporary'],
@@ -300,6 +379,7 @@ export const EVENTS: TbilisiEvent[] = [
     start: '2026-11-20T11:00:00+04:00',
     end: '2027-01-10T19:00:00+04:00',
     priceGel: 15,
+    booking: fixtureLink('tickets', 'contemporary-painting'),
     description:
       'Forty painters born after 1985, from large canvases to small icons-turned-pop. Open daily except Monday.',
   },

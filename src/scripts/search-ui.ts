@@ -1,0 +1,276 @@
+/**
+ * Client side of the page: runs the search as you type, shows and hides the server-rendered
+ * cards, renders the "Understood" chips, and drives the suggestion list (ARIA combobox pattern).
+ */
+import { EVENTS, MOCK_NOW, type TbilisiEvent } from '../data/events.ts';
+import { parseQuery, removeChip, searchEvents, type Chip, type SearchResult } from '../lib/search.ts';
+import { acceptPhrase, suggestEvents, suggestPhrases, type PhraseSuggestion } from '../lib/suggest.ts';
+
+const now = new Date(MOCK_NOW);
+const $ = <T extends Element>(selector: string) => document.querySelector<T>(selector)!;
+
+const input = $<HTMLInputElement>('#q');
+const grid = $<HTMLElement>('.grid');
+const chipList = $<HTMLUListElement>('.chips');
+const chipLabel = $<HTMLElement>('.understood-label');
+const count = $<HTMLElement>('.count');
+const resultsTitle = $<HTMLElement>('.results-title');
+const sortNote = $<HTMLElement>('.results-sort');
+const notice = $<HTMLElement>('.notice');
+const empty = $<HTMLElement>('.empty');
+const featured = document.querySelector<HTMLElement>('.featured');
+const list = $<HTMLUListElement>('#suggestions');
+const status = $<HTMLElement>('#suggest-status');
+const cards = new Map([...grid.querySelectorAll<HTMLElement>('.card')].map((el) => [el.dataset.id!, el] as const));
+
+const coarsePointer = matchMedia('(pointer: coarse)');
+const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+const dayFormat = new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Tbilisi', weekday: 'short', day: 'numeric', month: 'short' });
+
+// --- Search -----------------------------------------------------------------
+
+let lastResults: SearchResult[] = [];
+
+function renderChip(chip: Chip): HTMLLIElement {
+  const li = document.createElement('li');
+  li.className = 'chip';
+  li.dataset.kind = chip.kind;
+  const text = document.createElement('span');
+  text.textContent = chip.label;
+  const remove = document.createElement('button');
+  remove.type = 'button';
+  remove.textContent = '×';
+  remove.setAttribute('aria-label', `Remove ${chip.label}`);
+  remove.addEventListener('click', () => {
+    input.value = removeChip(input.value, chip);
+    update();
+    if (!coarsePointer.matches) input.focus();
+  });
+  li.append(text, remove);
+  return li;
+}
+
+function update() {
+  const raw = input.value;
+  const query = parseQuery(raw, now);
+  const { results, relaxed } = searchEvents(EVENTS, query, now);
+  lastResults = results;
+
+  chipList.replaceChildren(...query.chips.map(renderChip));
+  chipLabel.hidden = query.chips.length === 0;
+
+  const shown = new Set(results.map((r) => r.event.id));
+  for (const [id, el] of cards) el.hidden = !shown.has(id);
+  for (const r of results) grid.append(cards.get(r.event.id)!);
+
+  const searching = raw.trim() !== '';
+  resultsTitle.textContent = searching ? 'Matches' : 'All events';
+  count.textContent = String(results.length);
+  sortNote.textContent = query.terms.length ? 'Best match first' : 'Soonest first';
+  notice.hidden = !relaxed;
+  empty.hidden = results.length > 0;
+  // Featured is for browsing; while searching it steps aside so results sit right under the search.
+  if (featured) featured.hidden = searching;
+
+  const url = new URL(location.href);
+  if (searching) url.searchParams.set('q', raw);
+  else url.searchParams.delete('q');
+  url.hash = '';
+  history.replaceState(null, '', url);
+}
+
+function showCard(id: string) {
+  const card = cards.get(id);
+  if (!card) return;
+  card.scrollIntoView({ behavior: reducedMotion.matches ? 'auto' : 'smooth', block: 'start' });
+  card.focus({ preventScroll: true });
+  card.classList.remove('flash');
+  void card.offsetWidth; // restart the animation
+  card.classList.add('flash');
+}
+
+// --- Suggestions ------------------------------------------------------------------
+
+type Option = { type: 'phrase'; suggestion: PhraseSuggestion } | { type: 'event'; event: TbilisiEvent };
+let options: Option[] = [];
+let active = -1;
+
+function closeSuggestions() {
+  list.hidden = true;
+  list.replaceChildren();
+  options = [];
+  active = -1;
+  input.setAttribute('aria-expanded', 'false');
+  input.removeAttribute('aria-activedescendant');
+}
+
+function openSuggestions() {
+  const caret = input.selectionStart ?? input.value.length;
+  const phrases = suggestPhrases(input.value, caret, now);
+  const events = suggestEvents(input.value, caret, lastResults);
+  options = [
+    ...phrases.map((suggestion): Option => ({ type: 'phrase', suggestion })),
+    ...events.map((event): Option => ({ type: 'event', event })),
+  ];
+  active = -1;
+  if (options.length === 0) {
+    closeSuggestions();
+    status.textContent = '';
+    return;
+  }
+  renderSuggestions();
+  status.textContent = `${options.length} suggestion${options.length === 1 ? '' : 's'}. Use the up and down arrows to choose.`;
+}
+
+function optionElement(option: Option, i: number): HTMLLIElement {
+  const li = document.createElement('li');
+  li.id = `suggestion-${i}`;
+  li.className = 'suggestion';
+  li.setAttribute('role', 'option');
+  li.setAttribute('aria-selected', String(i === active));
+  li.dataset.type = option.type;
+
+  const main = document.createElement('span');
+  main.className = 'suggestion-text';
+  const hint = document.createElement('span');
+  hint.className = 'suggestion-hint';
+
+  if (option.type === 'phrase') {
+    const { text, typed } = option.suggestion;
+    const done = document.createElement('span');
+    done.textContent = text.slice(0, typed);
+    const rest = document.createElement('strong');
+    rest.textContent = text.slice(typed);
+    main.append(done, rest);
+    hint.textContent = option.suggestion.hint;
+  } else {
+    main.textContent = option.event.title;
+    hint.textContent = `event · ${dayFormat.format(new Date(option.event.start))}`;
+  }
+  li.append(main, hint);
+  // pointerdown + preventDefault keeps focus (and the phone keyboard) on the input.
+  li.addEventListener('pointerdown', (e) => {
+    e.preventDefault();
+    choose(i);
+  });
+  return li;
+}
+
+function renderSuggestions() {
+  const items = options.map(optionElement);
+  const firstEvent = options.findIndex((o) => o.type === 'event');
+  if (firstEvent > 0) {
+    const sep = document.createElement('li');
+    sep.className = 'suggestion-group';
+    sep.setAttribute('role', 'presentation');
+    sep.textContent = 'Events';
+    items.splice(firstEvent, 0, sep);
+  }
+  list.replaceChildren(...items);
+  list.hidden = false;
+  input.setAttribute('aria-expanded', 'true');
+  setActive(active);
+}
+
+function setActive(i: number) {
+  active = i;
+  list.querySelectorAll('[role="option"]').forEach((el) => {
+    el.setAttribute('aria-selected', String(el.id === `suggestion-${i}`));
+  });
+  if (i >= 0) {
+    input.setAttribute('aria-activedescendant', `suggestion-${i}`);
+    document.getElementById(`suggestion-${i}`)?.scrollIntoView({ block: 'nearest' });
+  } else {
+    input.removeAttribute('aria-activedescendant');
+  }
+}
+
+function choose(i: number) {
+  const option = options[i];
+  if (!option) return;
+  if (option.type === 'phrase') {
+    const { value, caret } = acceptPhrase(input.value, option.suggestion);
+    input.value = value;
+    input.setSelectionRange(caret, caret);
+    update();
+    closeSuggestions();
+  } else {
+    closeSuggestions();
+    input.blur();
+    showCard(option.event.id);
+  }
+}
+
+// --- Wiring --------------------------------------------------------------------
+
+input.addEventListener('input', () => {
+  update();
+  openSuggestions();
+});
+input.addEventListener('click', openSuggestions);
+input.addEventListener('blur', closeSuggestions);
+
+input.addEventListener('keydown', (e) => {
+  const open = !list.hidden && options.length > 0;
+  switch (e.key) {
+    case 'ArrowDown':
+      e.preventDefault();
+      if (!open) openSuggestions();
+      else setActive((active + 1) % options.length);
+      break;
+    case 'ArrowUp':
+      if (!open) return;
+      e.preventDefault();
+      setActive(active <= 0 ? options.length - 1 : active - 1);
+      break;
+    case 'Enter':
+      if (open && active >= 0) {
+        e.preventDefault();
+        choose(active);
+      } else {
+        closeSuggestions();
+        // On phones, Enter ("Search" on the keyboard) puts the keyboard away to show results.
+        if (coarsePointer.matches) input.blur();
+      }
+      break;
+    case 'Tab':
+      if (open && active >= 0) {
+        e.preventDefault();
+        choose(active);
+      }
+      break;
+    case 'Escape':
+      if (open) closeSuggestions();
+      else {
+        input.value = '';
+        update();
+      }
+      break;
+  }
+});
+
+document.addEventListener('keydown', (e) => {
+  const target = e.target as HTMLElement;
+  if (e.key === '/' && !['INPUT', 'TEXTAREA'].includes(target.tagName)) {
+    e.preventDefault();
+    input.focus();
+  }
+});
+
+for (const button of document.querySelectorAll<HTMLButtonElement>('.example')) {
+  button.addEventListener('click', () => {
+    input.value = button.dataset.q!;
+    update();
+    closeSuggestions();
+  });
+}
+
+for (const link of document.querySelectorAll<HTMLAnchorElement>('.slide-link')) {
+  link.addEventListener('click', (e) => {
+    e.preventDefault();
+    showCard(link.dataset.event!);
+  });
+}
+
+input.value = new URLSearchParams(location.search).get('q') ?? '';
+if (input.value) update();

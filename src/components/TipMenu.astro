@@ -1,0 +1,46 @@
+---
+/**
+ * "Tip me" in the header: a disclosure (native <details>, so it opens without script) with
+ * links to the support platforms. The script only closes it on Escape or an outside click.
+ */
+import { SUPPORT_LINKS } from '../config.ts';
+---
+
+<details class="tip">
+  <summary>
+    <svg viewBox="0 0 24 24" aria-hidden="true">
+      <path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10Z"></path>
+    </svg>
+    <span class="tip-label">Tip me</span>
+  </summary>
+  <div class="tip-panel">
+    <p>Like the site? Support it on:</p>
+    <ul>
+      {
+        SUPPORT_LINKS.map((link) => (
+          <li>
+            <a href={link.url} target="_blank" rel="noopener" aria-label={`Support on ${link.name} (opens in a new tab)`}>
+              {link.name}
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17 17 7M9 7h8v8"></path></svg>
+            </a>
+          </li>
+        ))
+      }
+    </ul>
+  </div>
+</details>
+
+<script>
+  const tip = document.querySelector<HTMLDetailsElement>('.tip');
+  if (tip) {
+    document.addEventListener('click', (e) => {
+      if (tip.open && !tip.contains(e.target as Node)) tip.open = false;
+    });
+    tip.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && tip.open) {
+        tip.open = false;
+        tip.querySelector('summary')?.focus();
+      }
+    });
+  }
+</script>

@@ -5,7 +5,7 @@
  * event text, with synonyms and typo tolerance. English, Georgian and Russian
  * keywords are understood.
  */
-import { CATEGORIES, type Category, type District, type TbilisiEvent } from '../data/events.ts';
+import { CATEGORIES, eventEnd, type Category, type District, type TbilisiEvent } from '../data/events.ts';
 
 const HOUR = 3_600_000;
 const DAY = 24 * HOUR;
@@ -13,7 +13,6 @@ const DAY = 24 * HOUR;
 const TZ_OFFSET = 4 * HOUR;
 /** A day's events run on past midnight: "Friday" covers Friday 00:00 to Saturday 05:00. */
 const NIGHT_TAIL = 5 * HOUR;
-const DEFAULT_DURATION = 3 * HOUR;
 
 export type Span = [start: number, end: number];
 export type ChipKind = 'when' | 'time' | 'price' | 'category' | 'district' | 'term';
@@ -87,10 +86,15 @@ const dayLabel = new Intl.DateTimeFormat('en-GB', {
   month: 'short',
 });
 
+const dayNoMonth = new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Tbilisi', weekday: 'short', day: 'numeric' });
+const monthOf = new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Tbilisi', month: 'numeric' });
+
+/** "Wed 9 Dec", or a range: "Sat 12 – Sun 13 Dec", "Mon 28 Dec – Sun 3 Jan". */
 function rangeLabel(from: Date, days: number): string {
-  const first = dayLabel.format(from);
-  if (days === 1) return first;
-  return `${first} – ${dayLabel.format(new Date(from.getTime() + (days - 1) * DAY))}`;
+  if (days === 1) return dayLabel.format(from);
+  const to = new Date(from.getTime() + (days - 1) * DAY);
+  const sameMonth = monthOf.format(from) === monthOf.format(to);
+  return `${sameMonth ? dayNoMonth.format(from) : dayLabel.format(from)} – ${dayLabel.format(to)}`;
 }
 
 // ---------------------------------------------------------------------------
@@ -414,13 +418,9 @@ function termScore(e: TbilisiEvent, variants: string[]): number {
   return best;
 }
 
-function eventEnd(e: TbilisiEvent): number {
-  return e.end ? Date.parse(e.end) : Date.parse(e.start) + DEFAULT_DURATION;
-}
-
 function passesFilters(e: TbilisiEvent, q: ParsedQuery): boolean {
   const start = Date.parse(e.start);
-  const end = eventEnd(e);
+  const end = eventEnd(e).getTime();
   if (q.range && !(start < q.range.to.getTime() && end > q.range.from.getTime())) return false;
   if (q.hours && end - start <= 12 * HOUR) {
     let h = tbilisiParts(new Date(start)).hour;
@@ -435,7 +435,7 @@ function passesFilters(e: TbilisiEvent, q: ParsedQuery): boolean {
 
 export function searchEvents(events: TbilisiEvent[], q: ParsedQuery, now: Date): SearchOutcome {
   const nowMs = now.getTime();
-  const candidates = events.filter((e) => eventEnd(e) > nowMs && passesFilters(e, q));
+  const candidates = events.filter((e) => eventEnd(e).getTime() > nowMs && passesFilters(e, q));
 
   const scored = candidates.map((event) => {
     const perTerm = q.terms.map((t) => termScore(event, t.variants));

@@ -22,7 +22,7 @@ test('tonight keeps evening events on the mock day', () => {
 test('weekend resolves to Saturday and Sunday', () => {
   const q = parseQuery('free things this weekend', now);
   assert.equal(q.maxPrice, 0);
-  assert.match(q.chips.find((c) => c.kind === 'when')!.label, /Sat 12 Dec – Sun 13 Dec/);
+  assert.match(q.chips.find((c) => c.kind === 'when')!.label, /Sat 12 – Sun 13 Dec/);
   assert.deepEqual(
     ids('free things this weekend').sort(),
     ['art-nouveau-walk', 'dry-bridge-flea', 'fabrika-winter-market', 'lisi-winter-run', 'mtatsminda-sunset-hike'].sort(),
@@ -61,4 +61,12 @@ test('removing a chip cuts its words out of the query', () => {
   const q = parseQuery('free jazz in Vake tomorrow', now);
   const district = q.chips.find((c) => c.kind === 'district')!;
   assert.equal(removeChip(q.raw, district), 'free jazz tomorrow');
+});
+
+test('booking links are https, and free events are never sold as tickets', () => {
+  for (const e of EVENTS) {
+    if (!e.booking) continue;
+    assert.ok(e.booking.url.startsWith('https://'), e.id);
+    if (e.priceGel === 0) assert.notEqual(e.booking.kind, 'tickets', e.id);
+  }
 });
