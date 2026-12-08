@@ -68,17 +68,109 @@ Georgian holidays live in a static table in the app, not a scraped calendar. Mos
 - **Base list:** the public holidays in Georgia's Labour Code.
 - **Cross-checks only:** [timeanddate.com](https://www.timeanddate.com/holidays/georgia/), [visit-tbilisi.com](https://visit-tbilisi.com) (month-by-month festivals) and [yell.ge](https://yell.ge) (Georgian-language feast calendar). Perplexity reported that timeanddate's early-January entries conflict with other sources.
 
+## Integrations
+
+biletebi.ge can be integrated with plain HTTP today: its event pages embed schema.org `Event` data. tkt.ge cannot. Its event pages arrive empty and load their data in the browser from a private API, so it needs either a headless browser or a partner feed. Both findings come from fetching live pages on 2026-12-08.
+
+### Ticket platforms and aggregators
+
+| Source | Discovery | Event data | Notes |
+| --- | --- | --- | --- |
+| [biletebi.ge](https://biletebi.ge/sitemaps/sitemaps.xml) | One sitemap per category, such as `/sitemaps/concerts.xml` (188 URLs, Georgian and English, `lastmod` updated daily) | schema.org `Event` in the page: name, `startDate` in UTC, venue name, price in GEL, availability, `eventStatus` | No browser needed. Convert UTC to Tbilisi time (UTC+4). |
+| [tkt.ge](https://tkt.ge/sitemap.xml) | One sitemap per category and language, such as `/en/concerts/sitemap.xml`, listing `/en/show/<id>/<slug>` | None in the HTML: no title, no JSON-LD. The app fetches it from `gateway.tkt.ge`, which returns 403 to direct requests. | Use Cloudflare Browser Rendering and read the rendered page, or get a partner feed. Don't call the private gateway without permission. |
+| [allevents.in](https://allevents.in/tbilisi) | City listing page, event URLs end in a numeric ID | schema.org `Event` with `startDate` already at +04:00 | Respect the 10 s crawl delay. |
+| [opera.ge](https://opera.ge) | Playbill page | HTML only, no structured data | Ticket links point to `tkt.ge/show/<id>`, an exact join key to tkt.ge records. |
+| [Meetup](https://www.meetup.com/find/?location=ge--Tbilisi) | Search page | Page parse | API access terms not checked. |
+| Songkick | Not integrated | — | API needs a paid partnership. |
+
+### News and calendars
+
+| Source | Integration | Output |
+| --- | --- | --- |
+| Civil.ge, newsgeorgia.ge | Poll RSS | Items matching the City Hall keywords become draft events in Sanity |
+| Georgia Today, 1tv.ge, Interpressnews, Business Insider Georgia | Parse news listing pages | Same keyword filter and drafts |
+| Tbilisi City Hall | Watch the news page for changes | An editor confirms or rejects each draft |
+| Holidays | No external feed: a static table in Sanity, with Orthodox Easter computed | Holiday labels and date filters in search |
+
+News never publishes an event by itself. It creates a draft that an editor completes in Sanity, because articles rarely give an exact time and venue.
+
+### Adapter contract
+
+Every adapter returns the same record, so the merge step never knows where an event came from:
+
+- **Identity:** source, the source's own ID, canonical URL.
+- **Content:** title per language (KA, EN, RU when present), category.
+- **Time and place:** start and end as ISO 8601 with offset, raw venue name.
+- **Tickets:** minimum and maximum price in GEL, availability, cancelled or scheduled.
+
+Deduplication uses exact keys first (a tkt.ge show ID found on opera.ge or yolo.ge), then venue + start time + normalised title. Descriptions are not copied; the site links to the source page for details and tickets.
+
+Open questions:
+
+- [ ] Will tkt.ge and biletebi.ge provide a partner or affiliate feed? It would replace page parsing and could carry referral revenue.
+- [ ] What request rate is acceptable to each ticketing site for a daily crawl?
+- [ ] Is Browser Rendering's cost acceptable for rendering every tkt.ge event page daily, or only new and changed ones?
+
 ## Content management
 
-The system needs a CMS for the content that no crawler produces, and the likely choice is Sanity. Editors use it for:
+The system needs a CMS for the content that no crawler produces. The CMS is not chosen yet; Sanity is the leading candidate. Editors use it for:
 
 - **Curated events:** tier 4 items from Telegram, Facebook, Instagram and City Hall announcements, entered by hand.
 - **Corrections:** overriding a crawled event's title, venue, time or category when the source is wrong.
 - **Reference data:** the canonical venue list, the category vocabulary and the holiday calendar.
 
-Open question:
+Open questions:
 
 - [ ] Are crawled events stored in Sanity alongside curated ones, or kept in a separate store with only overrides in Sanity?
+- [ ] Is Sanity enough for the three uses above, and does it fit the Cloudflare Workers build (webhook to deploy hook, read token at build time)?
+
+## Architecture
+
+Crawled events and curated content come together only at build time, so the live site is static files plus client-side search.
+
+```mermaid
+flowchart LR
+    subgraph CF[Cloudflare Workers]
+        crawl[Crawler Workers<br/>one per source, Cron Triggers]
+        merge[Merge and dedup<br/>transliterate, match venues]
+        store[(Event store<br/>D1, if needed)]
+        site[Site Worker<br/>static assets]
+    end
+    sources[Event sources<br/>ticketing sites, aggregators, news] --> crawl --> merge --> store
+    sanity[Sanity CMS<br/>curated events, overrides, venues] --> build[Astro build<br/>run by deploy hook]
+    store -- read at build time --> build
+    build --> site --> browser[Browser<br/>rule-based search over all events]
+```
+
+Crawler Workers write merged events to the store. Each crawl that changes something, and each Sanity publish, calls a deploy hook that rebuilds the site. The browser runs the existing rule-based search (`src/lib/search.ts`) over the events shipped in the page. Today the site reads fixtures from `src/data/events.ts`; the build-time fetch replaces them.
+
+## Deployment
+
+Frontend and backend both run as Cloudflare Workers. The site is a static Astro build served as Worker static assets and rebuilt whenever events change; the crawlers are Workers on Cron Triggers.
+
+| Part | Runs on | Trigger | Secrets |
+| --- | --- | --- | --- |
+| Astro site | Cloudflare | Push to `main`; deploy hook from a crawl run or a Sanity publish | None at runtime |
+| Crawlers + merge | Cloudflare Workers with Cron Triggers | Cron: daily for tier 1, weekly for tier 3 | Event store credentials, Sanity write token, deploy hook URL |
+| Event store | Likely Cloudflare D1, if a store is needed | Written by the merge step | Connection string |
+| Sanity Studio + Content Lake | Sanity hosting | Editors publish; a webhook calls the deploy hook | Sanity read token for the build |
+
+Release flow:
+
+1. A commit to `main` builds and deploys the site to production. There is no staging environment yet.
+2. A crawl run writes merged events, then calls the deploy hook only if something changed.
+3. A Sanity publish fires a webhook that calls the same deploy hook.
+4. The build fetches events from the store and Sanity, and fails without deploying if either is unreachable, so the live site keeps its last good version.
+
+Open questions:
+
+- [ ] Is Cloudflare Browser Rendering enough for tkt.ge's client-rendered pages, and what does it cost at a daily crawl?
+- [ ] Do the ticketing sites accept requests from Cloudflare Workers' IPs? If not, the crawl needs another runtime, such as GitHub Actions cron.
+- [ ] Is a separate event store needed, or do crawled events go straight into Sanity? This is the same question as in Content management.
+- [ ] How often should the site rebuild? A static build goes stale between runs, so "tonight" listings depend on the last build.
+- [ ] When does the event list get too big to ship to the browser for client-side search, and what replaces it then: a search API or server rendering?
+- [ ] Who gets alerted when a crawler breaks because a site changed its markup, and how?
+- [ ] Do we need a staging environment, or are preview builds enough?
 
 ## Sources
 
