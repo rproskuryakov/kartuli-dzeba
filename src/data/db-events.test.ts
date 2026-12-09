@@ -68,7 +68,7 @@ test('a multi-day run keeps its end; an event running now is still listed', () =
 
 test('ids are URL-safe and unique', () => {
   const events = rowsToEvents(
-    [row({ id: 1, url: 'https://biletebi.ge/en/concerts/Opera Lela?x=1' }), row({ id: 2, source: 'b', url: 'https://biletebi.ge/en/concerts/Opera Lela?x=2' })],
+    [row({ id: 1, url: 'https://biletebi.ge/en/concerts/Opera Lela?x=1' }), row({ id: 2, source: 'b', title_en: 'Other', url: 'https://biletebi.ge/en/concerts/Opera Lela?x=2' })],
     now,
   );
   assert.equal(new Set(events.map((e) => e.id)).size, 2);
@@ -83,6 +83,29 @@ test('featured picks the soonest events with pictures, one per title', () => {
     2,
   );
   assert.deepEqual(events.filter((e) => e.featured).map((e) => e.title), ['Show 2', 'Show 5']);
+});
+
+test('one event sold by two sellers is one card, with the better listing and what the other adds', () => {
+  const tkt = row({ id: 1, title_en: 'Brazilian Night at NILO', title_ka: null, price_min_gel: null, image_url: 'https://static.example/t.jpg' });
+  const biletebi = row({
+    id: 2, source: 'biletebi.ge', url: 'https://biletebi.ge/en/concerts/cleo-at-nilo',
+    title_en: 'Brazilian night — at NILO!', title_ka: 'ბრაზილიური ღამე', price_min_gel: '40', image_url: null,
+  });
+  const events = rowsToEvents([tkt, biletebi], now);
+  assert.equal(events.length, 1);
+  const [e] = events;
+  assert.equal(e!.booking!.url, 'https://biletebi.ge/en/concerts/cleo-at-nilo'); // has the price
+  assert.equal(e!.priceGel, 40);
+  assert.deepEqual(e!.image, { url: 'https://static.example/t.jpg', alt: '' }); // from the other listing
+  assert.equal(e!.titleKa, 'ბრაზილიური ღამე');
+});
+
+test('same title and time from the same seller, or different times, are not merged', () => {
+  const a = row({ id: 1 });
+  const b = row({ id: 2, url: 'https://tkt.ge/en/show/9/other' });
+  assert.equal(rowsToEvents([a, b], now).length, 2);
+  const c = row({ id: 3, source: 'biletebi.ge', url: 'https://biletebi.ge/en/x', starts_at: '2026-12-13T15:00:00Z' });
+  assert.equal(rowsToEvents([a, c], now).length, 2);
 });
 
 test('tbilisiIso formats in UTC+4', () => {

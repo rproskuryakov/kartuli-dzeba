@@ -64,9 +64,50 @@ function isDistrict(x: string | null): x is District {
   return x !== null && (DISTRICTS as readonly string[]).includes(x);
 }
 
+/** Lower-case letters and digits only, so "Brazilian Night — at NILO!" and "brazilian night at nilo" match. */
+function titleKey(title: string): string {
+  return title.normalize('NFKD').replace(/\p{M}/gu, '').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+}
+
+/** Which of two listings of the same event to keep: one with tickets left, then a price, then a picture. */
+function better(a: TbilisiEvent, b: TbilisiEvent): TbilisiEvent {
+  const rank = (e: TbilisiEvent) => [!e.soldOut, e.priceGel !== null, Boolean(e.image)].reduce((n, ok) => n * 2 + Number(ok), 0);
+  return rank(b) > rank(a) ? b : a;
+}
+
+/**
+ * The same event listed by two sellers (same start, same title in English or Georgian) becomes one
+ * card, with the better listing's link and whatever the other one adds. Listings from the same
+ * seller are never merged: two showtimes of one title are two sessions, not duplicates.
+ */
+function mergeSellers(events: { event: TbilisiEvent; source: string }[]): TbilisiEvent[] {
+  const byKey = new Map<string, { event: TbilisiEvent; source: string }>();
+  const out: { event: TbilisiEvent; source: string }[] = [];
+  for (const item of events) {
+    const keys = [item.event.title, item.event.titleKa]
+      .filter((t): t is string => Boolean(t))
+      .map((t) => `${item.event.start}|${titleKey(t)}`);
+    const twin = keys.map((k) => byKey.get(k)).find((t) => t && t.source !== item.source);
+    if (!twin) {
+      for (const k of keys) byKey.set(k, item);
+      out.push(item);
+      continue;
+    }
+    const winner = better(twin.event, item.event);
+    const loser = winner === twin.event ? item.event : twin.event;
+    twin.event = { ...winner };
+    if (!twin.event.titleKa && loser.titleKa) twin.event.titleKa = loser.titleKa;
+    if (twin.event.priceGel === null) twin.event.priceGel = loser.priceGel;
+    if (!twin.event.image && loser.image) twin.event.image = loser.image;
+    if (!twin.event.district && loser.district) twin.event.district = loser.district;
+  }
+  return out.map((i) => i.event);
+}
+
 /**
  * One event per page URL. `start` is the next session at or after `now`; sessions that have
- * ended are dropped, and so is an event with none left. Sorted by that start.
+ * ended are dropped, and so is an event with none left. Listings of one event by two sellers are
+ * merged. Sorted by that start.
  */
 export function rowsToEvents(rows: EventRow[], now: Date): TbilisiEvent[] {
   const groups = new Map<string, EventRow[]>();
@@ -78,7 +119,7 @@ export function rowsToEvents(rows: EventRow[], now: Date): TbilisiEvent[] {
   }
 
   const taken = new Set<string>();
-  const events: TbilisiEvent[] = [];
+  const events: { event: TbilisiEvent; source: string }[] = [];
   for (const group of groups.values()) {
     const sessions = group
       .map((r) => ({ row: r, start: new Date(r.starts_at), end: r.ends_at ? new Date(r.ends_at) : null }))
@@ -115,9 +156,9 @@ export function rowsToEvents(rows: EventRow[], now: Date): TbilisiEvent[] {
     if (sessions.length > 1) event.moreStarts = sessions.slice(1).map((s) => tbilisiIso(s.start));
     if (sessions.every((s) => s.row.sold_out)) event.soldOut = true;
     if (r.image_url) event.image = { url: r.image_url, alt: '' };
-    events.push(event);
+    events.push({ event, source: r.source });
   }
-  return events.sort((a, b) => Date.parse(a.start) - Date.parse(b.start));
+  return mergeSellers(events).sort((a, b) => Date.parse(a.start) - Date.parse(b.start));
 }
 
 /**
