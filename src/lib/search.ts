@@ -97,6 +97,55 @@ function rangeLabel(from: Date, days: number): string {
   return `${sameMonth ? dayNoMonth.format(from) : dayLabel.format(from)} – ${dayLabel.format(to)}`;
 }
 
+export type WhenSpec =
+  | { kind: 'today' | 'tonight' | 'tomorrow' | 'this_week' | 'next_week' | 'this_weekend' }
+  | { kind: 'weekday'; weekday: number }
+  /** `month` counts from 0. A date already past this year means next year. */
+  | { kind: 'date'; month: number; day: number };
+
+export interface ResolvedWhen {
+  range: { from: Date; to: Date };
+  label: string;
+  /** Tonight also narrows the start hours. */
+  hours?: [number, number];
+}
+
+/** Turns a date phrase, however it was recognised, into a time range against Tbilisi time. */
+export function resolveWhen(spec: WhenSpec, now: Date): ResolvedWhen {
+  const today = tbilisiParts(now);
+  switch (spec.kind) {
+    case 'tonight':
+      return { range: dayRange(now, 0), label: 'Tonight', hours: [17, 29] };
+    case 'today':
+      return { range: dayRange(now, 0), label: 'Today' };
+    case 'tomorrow':
+      return { range: dayRange(now, 1), label: `Tomorrow · ${rangeLabel(midnight(now, 1), 1)}` };
+    case 'next_week': {
+      const toMonday = today.dow === 0 ? 1 : 8 - today.dow;
+      return { range: dayRange(now, toMonday, 7), label: `Next week · ${rangeLabel(midnight(now, toMonday), 7)}` };
+    }
+    case 'this_week': {
+      const days = today.dow === 0 ? 1 : 8 - today.dow;
+      return { range: dayRange(now, 0, days), label: `This week · ${rangeLabel(midnight(now), days)}` };
+    }
+    case 'this_weekend': {
+      const offset = today.dow === 6 || today.dow === 0 ? 0 : 6 - today.dow;
+      const days = today.dow === 0 ? 1 : 2;
+      return { range: dayRange(now, offset, days), label: `Weekend · ${rangeLabel(midnight(now, offset), days)}` };
+    }
+    case 'weekday': {
+      const offset = (spec.weekday - today.dow + 7) % 7;
+      return { range: dayRange(now, offset), label: rangeLabel(midnight(now, offset), 1) };
+    }
+    case 'date': {
+      let year = today.y;
+      if (Date.UTC(year, spec.month, spec.day) < Date.UTC(today.y, today.m, today.d)) year++;
+      const offset = Math.round((Date.UTC(year, spec.month, spec.day) - Date.UTC(today.y, today.m, today.d)) / DAY);
+      return { range: dayRange(now, offset), label: rangeLabel(midnight(now, offset), 1) };
+    }
+  }
+}
+
 // ---------------------------------------------------------------------------
 // Vocabulary
 
@@ -225,42 +274,29 @@ export function parseQuery(raw: string, now: Date): ParsedQuery {
   const q: ParsedQuery = { raw, categories: [], districts: [], terms: [], chips: [] };
   // Lower-casing keeps indices aligned with `raw` for these scripts, so spans can edit the input.
   const text = new Masked(raw.toLowerCase());
-  const today = tbilisiParts(now);
-
-  const setRange = (range: { from: Date; to: Date }, label: string, span: Span) => {
-    q.range ??= range;
-    q.chips.push({ kind: 'when', label, spans: [span] });
-  };
 
   // When ---------------------------------------------------------------
-  text.take(phrase(['tonight', 'tonite', 'this evening', 'сегодня вечером', 'ამაღამ']), (_m, span) => {
-    setRange(dayRange(now, 0), 'Tonight', span);
-    q.hours ??= [17, 29];
-  });
-  text.take(phrase(['today', 'сегодня', 'დღეს']), (_m, span) => setRange(dayRange(now, 0), 'Today', span));
-  text.take(phrase(['tomorrow', 'завтра', 'ხვალ']), (_m, span) =>
-    setRange(dayRange(now, 1), `Tomorrow · ${rangeLabel(midnight(now, 1), 1)}`, span),
+  const setWhen = (spec: WhenSpec, span: Span) => {
+    const w = resolveWhen(spec, now);
+    q.range ??= w.range;
+    if (w.hours) q.hours ??= w.hours;
+    q.chips.push({ kind: 'when', label: w.label, spans: [span] });
+  };
+
+  text.take(phrase(['tonight', 'tonite', 'this evening', 'сегодня вечером', 'ამაღამ']), (_m, span) =>
+    setWhen({ kind: 'tonight' }, span),
   );
-  text.take(phrase(['next week', 'на следующей неделе']), (_m, span) => {
-    const toMonday = today.dow === 0 ? 1 : 8 - today.dow;
-    setRange(dayRange(now, toMonday, 7), `Next week · ${rangeLabel(midnight(now, toMonday), 7)}`, span);
-  });
-  text.take(phrase(['this week', 'на этой неделе', 'ამ კვირაში']), (_m, span) => {
-    const days = today.dow === 0 ? 1 : 8 - today.dow;
-    setRange(dayRange(now, 0, days), `This week · ${rangeLabel(midnight(now), days)}`, span);
-  });
+  text.take(phrase(['today', 'сегодня', 'დღეს']), (_m, span) => setWhen({ kind: 'today' }, span));
+  text.take(phrase(['tomorrow', 'завтра', 'ხვალ']), (_m, span) => setWhen({ kind: 'tomorrow' }, span));
+  text.take(phrase(['next week', 'на следующей неделе']), (_m, span) => setWhen({ kind: 'next_week' }, span));
+  text.take(phrase(['this week', 'на этой неделе', 'ამ კვირაში']), (_m, span) => setWhen({ kind: 'this_week' }, span));
   text.take(
     phrase(['this weekend', 'the weekend', 'weekend', 'на выходных', 'выходные', 'შაბათ-კვირას'], ['on', 'at']),
-    (_m, span) => {
-      const offset = today.dow === 6 || today.dow === 0 ? 0 : 6 - today.dow;
-      const days = today.dow === 0 ? 1 : 2;
-      setRange(dayRange(now, offset, days), `Weekend · ${rangeLabel(midnight(now, offset), days)}`, span);
-    },
+    (_m, span) => setWhen({ kind: 'this_weekend' }, span),
   );
   text.take(phrase(Object.keys(WEEKDAYS), ['on', 'this', 'next', 'в']), (m, span) => {
     const word = m[0].split(/\s+/).pop()!;
-    const offset = (WEEKDAYS[word]! - today.dow + 7) % 7;
-    setRange(dayRange(now, offset), rangeLabel(midnight(now, offset), 1), span);
+    setWhen({ kind: 'weekday', weekday: WEEKDAYS[word]! }, span);
   });
   const monthAlt = Object.keys(MONTHS).sort((a, b) => b.length - a.length).join('|');
   const dateRes = [
@@ -271,10 +307,7 @@ export function parseQuery(raw: string, now: Date): ParsedQuery {
     text.take(re, (m, span) => {
       const day = Number(i === 0 ? m[1] : m[2]);
       const month = MONTHS[(i === 0 ? m[2] : m[1])!]!;
-      let year = today.y;
-      if (Date.UTC(year, month, day) < Date.UTC(today.y, today.m, today.d)) year++;
-      const offset = Math.round((Date.UTC(year, month, day) - Date.UTC(today.y, today.m, today.d)) / DAY);
-      setRange(dayRange(now, offset), rangeLabel(midnight(now, offset), 1), span);
+      setWhen({ kind: 'date', month, day }, span);
     });
   }
 
