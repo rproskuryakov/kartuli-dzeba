@@ -4,12 +4,17 @@ import EventCard from '../components/EventCard.astro';
 import FeaturedCarousel from '../components/FeaturedCarousel.astro';
 import LangMenu from '../components/LangMenu.astro';
 import TipMenu from '../components/TipMenu.astro';
-import { EVENTS, MOCK_NOW } from '../data/events.ts';
+import { feed } from '../data/feed.ts';
 import { parseQuery, searchEvents } from '../lib/search.ts';
 import '../styles/global.css';
 
-const now = new Date(MOCK_NOW);
-const initial = searchEvents(EVENTS, parseQuery('', now), now).results.map((r) => r.event);
+const { events, now: nowIso, live } = await feed();
+const now = new Date(nowIso);
+const initial = searchEvents(events, parseQuery('', now), now).results.map((r) => r.event);
+// What the search script needs; cards, images and links are already in the page.
+const searchable = events.map(({ image, booking, featured, ...rest }) => rest);
+// `<` is escaped so no event text can close the script element.
+const feedJson = JSON.stringify({ now: nowIso, live, events: searchable }).replace(/</g, '\\u003c');
 const featured = initial.filter((e) => e.featured);
 const clock = new Intl.DateTimeFormat('en-GB', {
   timeZone: 'Asia/Tbilisi',
@@ -37,7 +42,7 @@ const examples = [
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>What's on in Tbilisi</title>
-    <meta name="description" content="A mockup of an events listing for Tbilisi with natural-language search." />
+    <meta name="description" content="What's on in Tbilisi: concerts, theatre, nightlife and more, with plain-language search." />
     <meta name="theme-color" content="#fdfdfd" />
     <Font cssVariable="--font-code" preload />
     <Font cssVariable="--font-georgian" />
@@ -46,7 +51,7 @@ const examples = [
     <header class="masthead">
       <div class="masthead-id">
         <p class="brand">kartuli dzeba <span lang="ka">ქართული ძებნა</span></p>
-        <p class="clock">Demo data · clock set to {clock}</p>
+        <p class="clock">{live ? `Listings updated ${clock}` : `Demo data · clock set to ${clock}`}</p>
       </div>
       <div class="header-actions">
         <LangMenu />
@@ -118,9 +123,16 @@ const examples = [
     </main>
 
     <footer class="foot">
-      Fixture data for a design mockup. Venues are real or invented; the events are not real. Images are
-      generated placeholders.
+      {
+        live ? (
+          <>Listings are collected from the public pages of Georgian ticket sellers. Times are Tbilisi time; prices, details and tickets are on the seller's page.</>
+        ) : (
+          <>Fixture data for a design mockup. Venues are real or invented; the events are not real. Images are generated placeholders.</>
+        )
+      }
     </footer>
+
+    <script id="feed-data" type="application/json" set:html={feedJson} />
 
     <script>
       import '../scripts/search-ui.ts';

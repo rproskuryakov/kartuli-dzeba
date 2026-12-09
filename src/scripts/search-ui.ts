@@ -2,11 +2,18 @@
  * Client side of the page: runs the search as you type, shows and hides the server-rendered
  * cards, renders the "Understood" chips, and drives the suggestion list (ARIA combobox pattern).
  */
-import { EVENTS, MOCK_NOW, type TbilisiEvent } from '../data/events.ts';
+import type { TbilisiEvent } from '../data/events.ts';
 import { parseQuery, removeChip, searchEvents, type Chip, type SearchResult } from '../lib/search.ts';
 import { acceptPhrase, suggestEvents, suggestPhrases, type PhraseSuggestion } from '../lib/suggest.ts';
 
-const now = new Date(MOCK_NOW);
+// The page embeds the events it was built from. Fixtures run on a fixed clock; live data on the visitor's.
+const feed = JSON.parse(document.getElementById('feed-data')!.textContent!) as {
+  now: string;
+  live: boolean;
+  events: TbilisiEvent[];
+};
+const EVENTS = feed.events;
+const now = feed.live ? new Date() : new Date(feed.now);
 const $ = <T extends Element>(selector: string) => document.querySelector<T>(selector)!;
 
 const input = $<HTMLInputElement>('#q');
@@ -276,4 +283,5 @@ for (const link of document.querySelectorAll<HTMLAnchorElement>('.slide-link')) 
 }
 
 input.value = new URLSearchParams(location.search).get('q') ?? '';
-if (input.value) update();
+// Live pages were built earlier: hide what has ended since.
+if (input.value || feed.live) update();
