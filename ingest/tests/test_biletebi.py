@@ -205,3 +205,31 @@ def test_event_page_carries_the_venue_coordinates():
     flight = json_row("4b", ["$", "$L4c", None, {"eventData": data}])
     records = parse_event_page(page(flight), EN_URL)
     assert records and all(r.geo and round(r.geo.lat, 2) == 41.66 for r in records)
+
+
+def test_a_zero_price_means_free_only_when_tickets_are_on_sale():
+    def parse(**over):
+        data = event_data("Show", "Hall") | over
+        for session in data["events"]:
+            session.update(minPrice=0, maxPrice=0, isSoldOut=False)
+        return parse_event_page(page(json_row("4b", ["$", "$L4c", None, {"eventData": data}])), EN_URL)
+
+    assert {r.price_min_gel for r in parse()} == {0}  # free, on sale
+    assert {r.price_min_gel for r in parse(saleIsNotStarted=True)} == {None}
+    sold = event_data("Show", "Hall")
+    for session in sold["events"]:
+        session.update(minPrice=0, maxPrice=0, isSoldOut=True)
+    records = parse_event_page(page(json_row("4b", ["$", "$L4c", None, {"eventData": sold}])), EN_URL)
+    assert {r.price_min_gel for r in records} == {None}
+
+
+def test_sales_not_open_yet_with_no_session_list_has_no_price():
+    # The real page for such an event has an empty `events` list, so only the JSON-LD describes it.
+    data = event_data("Keinemusik", "Mono Hall") | {"events": [], "saleIsNotStarted": True}
+    ld = {**JSON_LD, "offers": [{"@type": "Offer", "price": "0", "availability": "https://schema.org/InStock"}]}
+    flight = (
+        text_row("49", json.dumps(ld)) + json_ld_row("4a")
+        + json_row("4b", ["$", "$L4c", None, {"eventData": data}])
+    )
+    records = parse_event_page(page(flight), EN_URL)
+    assert records and all(r.price_min_gel is None for r in records)

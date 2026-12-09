@@ -226,6 +226,8 @@ class _PageEvent:
     image_url: str | None = None
     end: datetime | None = None
     geo: Geo | None = None
+    #: Tickets are not on sale yet. The site then reports a minimum price of 0.
+    sale_not_started: bool = False
 
 
 _INLINE_LD_RE = re.compile(r'"id":"event-jsonld"[^{]*"dangerouslySetInnerHTML":\{"__html":("(?:[^"\\]|\\.)*")')
@@ -294,6 +296,7 @@ def _from_event_data(data: dict[str, Any], ld: dict[str, Any] | None) -> _PageEv
         category=text(data.get("mainCategorySlug")),
         image_url=text(data.get("coverUrl")),
         geo=geo_from_maps_url(data.get("locationExternalUrl")),
+        sale_not_started=data.get("saleIsNotStarted") is True,
         # Only a single-session event's end belongs to that session.
         end=end if len(sessions) == 1 and end and end > sessions[0].start else None,
         status=schema_status((ld or {}).get("eventStatus")),
@@ -343,6 +346,13 @@ def parse_event_page(page: str, url: str) -> list[SourceEvent]:
     event = (_from_event_data(data, ld) if isinstance(data, dict) else None) or (_from_json_ld(ld) if ld else None)
     if not event:
         return []
+    if isinstance(data, dict) and data.get("saleIsNotStarted") is True:
+        event.sale_not_started = True
+
+    def price(value: float | None, session: _Session) -> float | None:
+        # biletebi reports 0 for an event with nothing on sale (sold out, or sales not open yet),
+        # which is not the same as free. A free event with tickets available keeps its 0.
+        return None if value == 0 and (session.sold_out or event.sale_not_started) else value
 
     canonical = f"{ORIGIN}/en/{ref.category}/{ref.slug}"
     return [
@@ -358,8 +368,8 @@ def parse_event_page(page: str, url: str) -> list[SourceEvent]:
             venue={ref.lang: event.venue} if event.venue else {},
             sold_out=s.sold_out,
             status=event.status,
-            price_min_gel=s.price_min,
-            price_max_gel=s.price_max,
+            price_min_gel=price(s.price_min, s),
+            price_max_gel=price(s.price_max, s),
             image_url=event.image_url,
             geo=event.geo,
         )
