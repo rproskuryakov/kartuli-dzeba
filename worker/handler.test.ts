@@ -12,8 +12,7 @@ const jazzTonight = {
 function setup(over: Partial<SearchDeps> & { geminiReply?: () => Response } = {}) {
   let calls = 0;
   const handler = createSearchHandler({
-    events: async () => EVENTS,
-    now: () => new Date(MOCK_NOW),
+    load: async () => ({ events: EVENTS, now: new Date(MOCK_NOW) }),
     gemini: {
       apiKey: 'k',
       fetch: async () => {

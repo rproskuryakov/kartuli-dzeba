@@ -11,9 +11,8 @@ import { askGemini, GeminiError, MAX_PHRASE_LENGTH, type GeminiOptions } from '.
 import { toParsedQuery, type StructuredQuery } from './structured-query.ts';
 
 export interface SearchDeps {
-  /** Upcoming and current events. Called per request, so a store can cache or refresh. */
-  events: () => Promise<TbilisiEvent[]>;
-  now: () => Date;
+  /** The events and the clock to search them on. Called per request, so a store can cache or refresh. */
+  load: () => Promise<{ events: TbilisiEvent[]; now: Date }>;
   /** Without a key every search uses the rule-based parser. */
   gemini?: Pick<GeminiOptions, 'apiKey' | 'model' | 'timeoutMs' | 'fetch'>;
   /** Browser origin allowed to call this Worker; omit for same-origin only. */
@@ -130,9 +129,9 @@ export function createSearchHandler(deps: SearchDeps): (req: Request) => Promise
     if (typeof phrase !== 'string') return json({ error: '"q" must be a string' }, 400);
     phrase = phrase.slice(0, MAX_PHRASE_LENGTH);
 
-    const now = deps.now();
+    const { events, now } = await deps.load();
     const { query, source } = await toQuery(phrase as string, now);
-    const { results, relaxed } = searchEvents(await deps.events(), query, now);
+    const { results, relaxed } = searchEvents(events, query, now);
     const body: SearchResponse = {
       source,
       relaxed,

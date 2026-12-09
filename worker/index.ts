@@ -1,8 +1,9 @@
 /**
- * Cloudflare Worker entry. Until events move into Postgres (see docs/system-design.md) it
- * searches the fixtures, against the mock clock the site uses.
+ * Cloudflare Worker entry. It searches the fixtures against the mock clock the site uses, unless
+ * given another `feed` (the Node dev server passes the Postgres one). Reading Postgres from a
+ * Worker (Hyperdrive) is not built yet.
  */
-import { EVENTS, MOCK_NOW } from '../src/data/events.ts';
+import { loadFeed, type Feed } from '../src/data/feed.ts';
 import { createSearchHandler, PhraseCache } from './handler.ts';
 
 export interface Env {
@@ -17,11 +18,14 @@ export interface Env {
 // Kept across requests while this isolate lives.
 const cache = new PhraseCache();
 
-export function handlerFor(env: Env) {
+export function handlerFor(env: Env, feed: () => Promise<Feed> = () => loadFeed({})) {
   const timeout = Number(env.GEMINI_TIMEOUT_MS);
   return createSearchHandler({
-    events: async () => EVENTS,
-    now: () => new Date(MOCK_NOW),
+    load: async () => {
+      const f = await feed();
+      // Fixtures keep their fixed clock; live data is searched against the real one.
+      return { events: f.events, now: f.live ? new Date() : new Date(f.now) };
+    },
     gemini: env.GEMINI_API_KEY
       ? {
           apiKey: env.GEMINI_API_KEY,
