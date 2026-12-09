@@ -165,11 +165,19 @@ const MONTHS: Record<string, number> = {
   сентября: 8, октября: 9, ноября: 10, декабря: 11,
 };
 
-const PARTS_OF_DAY: [string[], [number, number], string][] = [
-  [['in the morning', 'morning', 'утром', 'დილით'], [5, 12], 'Morning'],
-  [['in the afternoon', 'afternoon', 'днём', 'днем', 'შუადღით'], [12, 17], 'Afternoon'],
-  [['in the evening', 'evening', 'вечером', 'საღამოს'], [17, 23], 'Evening'],
-  [['late night', 'late', 'night', 'ночью', 'ღამით'], [21, 29], 'Late night'],
+/** Start-hour windows on the 0–29 scale; 24–29 is after midnight. */
+export const TIME_OF_DAY = {
+  morning: { hours: [5, 12], label: 'Morning' },
+  afternoon: { hours: [12, 17], label: 'Afternoon' },
+  evening: { hours: [17, 23], label: 'Evening' },
+  late_night: { hours: [21, 29], label: 'Late night' },
+} as const satisfies Record<string, { hours: [number, number]; label: string }>;
+
+const PARTS_OF_DAY: [string[], keyof typeof TIME_OF_DAY][] = [
+  [['in the morning', 'morning', 'утром', 'დილით'], 'morning'],
+  [['in the afternoon', 'afternoon', 'днём', 'днем', 'შუადღით'], 'afternoon'],
+  [['in the evening', 'evening', 'вечером', 'საღამოს'], 'evening'],
+  [['late night', 'late', 'night', 'ночью', 'ღამით'], 'late_night'],
 ];
 
 const CATEGORY_WORDS: Record<Category, string[]> = {
@@ -241,7 +249,7 @@ function phrase(alts: string[], prefix?: string[]): RegExp {
 }
 
 /** For matching only: it can change string length, so never use it for span indices. */
-function normalize(s: string): string {
+export function normalize(s: string): string {
   return s.toLowerCase().normalize('NFD').replace(/\p{M}/gu, '');
 }
 
@@ -312,10 +320,10 @@ export function parseQuery(raw: string, now: Date): ParsedQuery {
   }
 
   // Time of day ----------------------------------------------------------
-  for (const [words, hours, label] of PARTS_OF_DAY) {
+  for (const [words, key] of PARTS_OF_DAY) {
     text.take(phrase(words), (_m, span) => {
-      q.hours ??= hours;
-      q.chips.push({ kind: 'time', label, spans: [span] });
+      q.hours ??= [...TIME_OF_DAY[key].hours];
+      q.chips.push({ kind: 'time', label: TIME_OF_DAY[key].label, spans: [span] });
     });
   }
 
