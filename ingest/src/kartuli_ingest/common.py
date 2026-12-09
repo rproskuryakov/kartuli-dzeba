@@ -10,7 +10,7 @@ from dataclasses import replace
 from datetime import datetime, timedelta, timezone
 from typing import Any
 
-from .models import EventStatus, LocalizedText, SourceEvent
+from .models import EventStatus, Geo, LocalizedText, SourceEvent
 
 #: Tbilisi is UTC+4 all year: Georgia has no daylight saving time.
 TBILISI = timezone(timedelta(hours=4), "Asia/Tbilisi")
@@ -162,3 +162,30 @@ _LOC_RE = re.compile(r"<loc>(.*?)</loc>", re.DOTALL)
 def sitemap_locs(xml: str) -> list[str]:
     """The `<loc>` URLs of a sitemap or sitemap index, entities decoded."""
     return [html.unescape(m.group(1).strip()) for m in _LOC_RE.finditer(xml)]
+
+
+_MAPS_COORDS = (
+    # The place pin of a Google Maps link: !3d<lat>!4d<lng>.
+    re.compile(r"!3d(-?\d{1,2}(?:\.\d+)?)!4d(-?\d{1,3}(?:\.\d+)?)"),
+    # The map centre: @<lat>,<lng>,<zoom>z.
+    re.compile(r"@(-?\d{1,2}(?:\.\d+)?),(-?\d{1,3}(?:\.\d+)?)[,/]"),
+    # Query forms: ?q=<lat>,<lng>, ?ll=<lat>,<lng>, ?query=<lat>,<lng>.
+    re.compile(r"[?&](?:q|ll|query)=(-?\d{1,2}(?:\.\d+)?)(?:,|%2C)(-?\d{1,3}(?:\.\d+)?)(?:[&#]|$)"),
+)
+
+
+def geo_from_maps_url(url: Any) -> Geo | None:
+    """Coordinates written into a Google Maps link, or None for short links and named places.
+
+    The place pin (`!3d…!4d…`) is preferred over the map centre, which can be panned away from it.
+    """
+    s = text(url)
+    if not s or "google" not in s and "goo.gl" not in s and "maps" not in s:
+        return None
+    for pattern in _MAPS_COORDS:
+        m = pattern.search(s)
+        if m:
+            lat, lng = float(m.group(1)), float(m.group(2))
+            if -90 <= lat <= 90 and -180 <= lng <= 180 and (lat, lng) != (0.0, 0.0):
+                return Geo(lat, lng)
+    return None

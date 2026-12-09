@@ -10,7 +10,7 @@ from kartuli_ingest.biletebi import (
     parse_event_page,
     parse_event_sitemap,
 )
-from kartuli_ingest.common import iso, merge_languages, to_tbilisi
+from kartuli_ingest.common import geo_from_maps_url, iso, merge_languages, to_tbilisi
 
 
 def text_row(row_id: str, text: str) -> str:
@@ -177,3 +177,31 @@ def test_sitemaps_list_event_pages_and_skip_category_pages():
         EventPageRef("https://biletebi.ge/concerts/taemin", "ka", "concerts", "taemin"),
         EventPageRef("https://biletebi.ge/en/concerts/rock&roll", "en", "concerts", "rock&roll"),
     ]
+
+
+MAPS_URL = (
+    "https://www.google.com/maps/place/Batumi+Art+%26+Musical+Centre/@41.6603455,41.676739,17z/"
+    "data=!3m1!4b1!4m6!3m5!1s0x406787da85ce6589:0xc71d5bf56808a115!8m2!3d41.6603415!4d41.6793139"
+    "!16s%2Fg%2F1pp2x70g8?entry=ttu"
+)
+
+
+def test_coordinates_come_from_the_venues_map_link():
+    # The place pin wins over the map centre.
+    geo = geo_from_maps_url(MAPS_URL)
+    assert (geo.lat, geo.lng) == (41.6603415, 41.6793139)
+    assert geo_from_maps_url("https://maps.google.com/?q=41.7,44.8").lat == 41.7
+    assert geo_from_maps_url("https://www.google.com/maps/@41.69,44.80,15z").lng == 44.80
+
+
+def test_map_links_without_usable_coordinates_give_nothing():
+    for url in (None, "", 5, "https://goo.gl/maps/AbCdEf", "https://www.google.com/maps/place/Opera+House",
+                "https://www.google.com/maps/@0,0,3z", "https://www.google.com/maps/@95.0,44.8,3z"):
+        assert geo_from_maps_url(url) is None, url
+
+
+def test_event_page_carries_the_venue_coordinates():
+    data = event_data("Opera Lela", "Batumi music centre") | {"locationExternalUrl": MAPS_URL}
+    flight = json_row("4b", ["$", "$L4c", None, {"eventData": data}])
+    records = parse_event_page(page(flight), EN_URL)
+    assert records and all(r.geo and round(r.geo.lat, 2) == 41.66 for r in records)

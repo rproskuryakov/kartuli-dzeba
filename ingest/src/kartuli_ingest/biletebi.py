@@ -29,6 +29,7 @@ from .common import (
     all_sold_out,
     as_list,
     first,
+    geo_from_maps_url,
     iso,
     num,
     offers_of,
@@ -37,7 +38,7 @@ from .common import (
     text,
     to_tbilisi,
 )
-from .models import EventStatus, SourceEvent
+from .models import EventStatus, Geo, SourceEvent
 
 SOURCE = "biletebi.ge"
 ORIGIN = "https://biletebi.ge"
@@ -224,6 +225,7 @@ class _PageEvent:
     category: str | None = None
     image_url: str | None = None
     end: datetime | None = None
+    geo: Geo | None = None
 
 
 _INLINE_LD_RE = re.compile(r'"id":"event-jsonld"[^{]*"dangerouslySetInnerHTML":\{"__html":("(?:[^"\\]|\\.)*")')
@@ -291,6 +293,7 @@ def _from_event_data(data: dict[str, Any], ld: dict[str, Any] | None) -> _PageEv
         venue=text(data.get("locationTitle")),
         category=text(data.get("mainCategorySlug")),
         image_url=text(data.get("coverUrl")),
+        geo=geo_from_maps_url(data.get("locationExternalUrl")),
         # Only a single-session event's end belongs to that session.
         end=end if len(sessions) == 1 and end and end > sessions[0].start else None,
         status=schema_status((ld or {}).get("eventStatus")),
@@ -358,6 +361,7 @@ def parse_event_page(page: str, url: str) -> list[SourceEvent]:
             price_min_gel=s.price_min,
             price_max_gel=s.price_max,
             image_url=event.image_url,
+            geo=event.geo,
         )
         for s in event.sessions
     ]
