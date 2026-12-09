@@ -16,6 +16,8 @@ AUTOTHROTTLE_TARGET_CONCURRENCY = 1.0
 RETRY_TIMES = 2
 
 ITEM_PIPELINES = {"kartuli_ingest.pipelines.PostgresPipeline": 300}
+# Loaded after Scrapy's own stats extension, so it can mark a crawl that found nothing as failed.
+EXTENSIONS = {"kartuli_ingest.health.HealthCheck": 900}
 
 # tkt.ge pages are rendered in headless Chromium; requests without `playwright` in their meta
 # (sitemaps, biletebi.ge pages) still use Scrapy's own downloader.

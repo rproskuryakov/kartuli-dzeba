@@ -96,6 +96,7 @@ class TktSpider(Spider):
 
     def parse_show(self, response: Response, category: str) -> Iterable[SourceEvent]:
         records = parse_show_page(response.text, response.url, category)
+        self.crawler.stats.inc_value("kartuli/pages_ok" if records else "kartuli/pages_empty")
         if not records:
             self.logger.warning("no sessions on %s (not rendered, or nothing on sale)", response.url)
         yield from records

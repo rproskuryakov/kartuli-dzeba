@@ -39,4 +39,8 @@ class BiletebiSpider(SitemapSpider):
                 yield entry
 
     def parse(self, response: Response, **kwargs: Any) -> Iterable[SourceEvent]:
-        yield from parse_event_page(response.text, response.url)
+        records = parse_event_page(response.text, response.url)
+        self.crawler.stats.inc_value("kartuli/pages_ok" if records else "kartuli/pages_empty")
+        if not records:
+            self.logger.warning("no sessions on %s", response.url)
+        yield from records

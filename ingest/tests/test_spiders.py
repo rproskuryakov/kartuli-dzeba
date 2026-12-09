@@ -1,6 +1,7 @@
 """Spider discovery logic, driven with hand-made responses (no network)."""
 
 from scrapy.http import HtmlResponse, Request, XmlResponse
+from scrapy.utils.test import get_crawler
 
 from kartuli_ingest.spiders.biletebi import BiletebiSpider
 from kartuli_ingest.spiders.tkt import TktSpider
@@ -74,7 +75,7 @@ def test_tkt_reads_all_sitemaps_then_renders_each_show_once_per_language():
 
 
 def test_tkt_show_page_yields_sessions():
-    spider = TktSpider()
+    spider = TktSpider.from_crawler(get_crawler(TktSpider))
     html = """<script type="application/ld+json">{"@type":"Event","@id":"x#event-7","name":"Gala",
       "startDate":"2026-12-31T19:00:00Z","location":{"name":"Philharmonic"}}</script>"""
     request = Request("https://tkt.ge/en/show/2/new-year-gala")
@@ -82,3 +83,4 @@ def test_tkt_show_page_yields_sessions():
     [event] = list(spider.parse_show(response, category="newyear"))
     assert event.source_id == "show/2#7"
     assert event.source_category == "newyear"
+    assert spider.crawler.stats.get_value("kartuli/pages_ok") == 1

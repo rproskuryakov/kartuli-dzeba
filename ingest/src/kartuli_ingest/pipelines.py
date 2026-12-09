@@ -15,13 +15,12 @@ from dataclasses import dataclass
 from datetime import datetime
 from typing import Any
 
-import psycopg
 from scrapy.crawler import Crawler
 
 from .common import merge_languages, tbilisi_now
 from .models import SourceEvent
 from .place import in_tbilisi
-from .store import database_url, unmapped_categories, upsert_events
+from .store import connect_with_retry, database_url, unmapped_categories, upsert_events
 
 logger = logging.getLogger(__name__)
 
@@ -61,6 +60,7 @@ class PostgresPipeline:
     def process_item(self, item: Any) -> Any:
         if isinstance(item, SourceEvent):
             self.records.append(item)
+            self.crawler.stats.inc_value("kartuli/records")
         return item
 
     def close_spider(self) -> None:
@@ -76,8 +76,14 @@ class PostgresPipeline:
         if self.dry_run:
             logger.info("%s: dry run, nothing written", name)
             return
-        with psycopg.connect(database_url()) as conn:
-            result = upsert_events(conn, events)
+        try:
+            with connect_with_retry(database_url()) as conn:
+                result = upsert_events(conn, events)
+        except Exception:
+            # Without this, the exception would only be logged and the run would count as a success.
+            logger.exception("%s: could not write %d sessions to the database", name, len(events))
+            self.crawler.stats.set_value("kartuli/store_failed", True)
+            return
         logger.info(
             "%s: %d new, %d updated, %d skipped (no title)",
             name,

@@ -9,8 +9,10 @@ are never overwritten.
 
 from __future__ import annotations
 
+import logging
 import os
-from collections.abc import Iterable
+import time
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 from typing import Any
 
@@ -23,8 +25,35 @@ from .models import LocalizedText, SourceEvent
 LOCAL_DATABASE_URL = "postgresql://kartuli:kartuli@localhost:5433/kartuli_dzeba"
 
 
+logger = logging.getLogger(__name__)
+
+
 def database_url() -> str:
     return os.environ.get("DATABASE_URL") or LOCAL_DATABASE_URL
+
+
+def connect_with_retry(
+    url: str,
+    attempts: int = 4,
+    delay: float = 3.0,
+    connect: Callable[[str], psycopg.Connection] = psycopg.connect,
+    sleep: Callable[[float], None] = time.sleep,
+) -> psycopg.Connection:
+    """Connects, trying again with growing pauses: a cloud database may be waking up or restarting.
+
+    Only the connection is retried. Once connected, a failure while writing is a real error, and the
+    upsert runs in one transaction that is rolled back, so there is nothing to repair.
+    """
+    for attempt in range(1, attempts + 1):
+        try:
+            return connect(url)
+        except psycopg.OperationalError as err:
+            if attempt == attempts:
+                raise
+            wait = delay * attempt
+            logger.warning("database not reachable (%s); retrying in %.0fs", str(err).strip().splitlines()[0], wait)
+            sleep(wait)
+    raise AssertionError("unreachable")
 
 
 #: Our categories (CATEGORIES in src/data/events.ts) for each source's own category slug; the
