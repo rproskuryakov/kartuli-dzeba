@@ -70,3 +70,23 @@ test('booking links are https, and free events are never sold as tickets', () =>
     if (e.priceGel === 0) assert.notEqual(e.booking.kind, 'tickets', e.id);
   }
 });
+
+test('an event with several sessions matches a date filter on any of them', () => {
+  const saturday = parseQuery('saturday', now);
+  const event = { ...EVENTS.find((e) => e.id === 'saperavi-after-dark')!, id: 'multi', moreStarts: ['2026-12-12T20:00:00+04:00'] };
+  const base = { ...event, moreStarts: undefined };
+  assert.equal(searchEvents([base], saturday, now).results.length, 0);
+  assert.equal(searchEvents([event], saturday, now).results.length, 1);
+  // The time of day applies to the session that matched: 20:00 is evening, not morning.
+  assert.equal(searchEvents([event], parseQuery('saturday morning', now), now).results.length, 0);
+  assert.equal(searchEvents([event], parseQuery('saturday evening', now), now).results.length, 1);
+});
+
+test('events with an unknown price or district are never "free", "cheap" or in a district', () => {
+  const unknown = { ...EVENTS[0]!, id: 'unknown', priceGel: null, district: undefined };
+  const out = (q: string) => searchEvents([unknown], parseQuery(q, now), now).results.length;
+  assert.equal(out('free'), 0);
+  assert.equal(out('under 50 lari'), 0);
+  assert.equal(out('in Vera'), 0);
+  assert.equal(out(''), 1);
+});

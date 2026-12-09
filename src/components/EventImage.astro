@@ -1,0 +1,28 @@
+---
+/**
+ * An event's picture. Our own files go through Astro's image optimiser; a crawled event's picture
+ * stays on the source's server and is loaded from there, so it is shown as it comes.
+ */
+import { Image } from 'astro:assets';
+import type { TbilisiEvent } from '../data/events.ts';
+import { eventImage } from '../lib/images.ts';
+
+interface Props {
+  event: TbilisiEvent;
+  class: string;
+  sizes: string;
+  loading?: 'eager' | 'lazy';
+}
+
+const { event, class: className, sizes, loading = 'lazy' } = Astro.props;
+const image = eventImage(event);
+---
+
+{
+  image &&
+    (image.remote ? (
+      <img class={className} src={image.src} alt={image.alt} loading={loading} decoding="async" referrerpolicy="no-referrer" />
+    ) : (
+      <Image class={className} src={image.src} alt={image.alt} widths={[480, 760]} sizes={sizes} loading={loading} />
+    ))
+}

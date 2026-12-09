@@ -4,10 +4,9 @@
  * trackpad without script; the script only drives the previous/next buttons. No autoplay.
  * Each slide links to its card in the list below.
  */
-import { Image } from 'astro:assets';
 import type { TbilisiEvent } from '../data/events.ts';
 import { dateBlock, priceLabel, timeLabel } from '../lib/format.ts';
-import { eventImage } from '../lib/images.ts';
+import EventImage from './EventImage.astro';
 
 interface Props {
   events: TbilisiEvent[];
@@ -31,24 +30,19 @@ const { events } = Astro.props;
   <ul class="featured-track" id="featured-track">
     {
       events.map((event, i) => {
-        const image = eventImage(event);
         const date = dateBlock(event);
         return (
           <li class="slide" aria-roledescription="slide" aria-label={`${i + 1} of ${events.length}`}>
             <a class="slide-link" href={`#event-${event.id}`} data-event={event.id}>
-              {image && (
-                <Image
-                  class="slide-image"
-                  src={image.src}
-                  alt={image.alt}
-                  widths={[480, 760]}
-                  sizes="(max-width: 720px) 85vw, 380px"
-                  loading={i < 2 ? 'eager' : 'lazy'}
-                />
-              )}
+              <EventImage
+                event={event}
+                class="slide-image"
+                sizes="(max-width: 720px) 85vw, 380px"
+                loading={i < 2 ? 'eager' : 'lazy'}
+              />
               <span class="slide-price">{priceLabel(event)}</span>
               <span class="slide-meta">
-                {date.weekday} {date.day} {date.month} · {timeLabel(event)} · {event.district}
+                {date.weekday} {date.day} {date.month} · {[timeLabel(event), event.district].filter(Boolean).join(' · ')}
               </span>
               <span class="slide-title">{event.title}</span>
             </a>

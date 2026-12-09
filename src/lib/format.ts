@@ -24,5 +24,7 @@ export function timeLabel(e: TbilisiEvent): string {
 }
 
 export function priceLabel(e: TbilisiEvent): string {
+  if (e.soldOut) return 'Sold out';
+  if (e.priceGel === null) return 'See site';
   return e.priceGel === 0 ? 'Free' : `₾${e.priceGel}`;
 }

@@ -113,7 +113,7 @@ function svg(e: TbilisiEvent): string {
 mkdirSync(OUT, { recursive: true });
 let written = 0;
 for (const e of EVENTS) {
-  if (!e.image) continue;
+  if (!e.image || !('file' in e.image)) continue;
   const file = join(OUT, e.image.file);
   if (existsSync(file) && !force) continue;
   await sharp(Buffer.from(svg(e))).jpeg({ quality: 82, mozjpeg: true }).toFile(file);

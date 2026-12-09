@@ -5,7 +5,7 @@
  * event text, with synonyms and typo tolerance. English, Georgian and Russian
  * keywords are understood.
  */
-import { CATEGORIES, eventEnd, type Category, type District, type TbilisiEvent } from '../data/events.ts';
+import { CATEGORIES, DEFAULT_DURATION_MS, eventEnd, type Category, type District, type TbilisiEvent } from '../data/events.ts';
 
 const HOUR = 3_600_000;
 const DAY = 24 * HOUR;
@@ -412,7 +412,7 @@ function tokens(e: TbilisiEvent): Record<Field, string[]> {
       title: words(`${e.title} ${e.titleKa ?? ''}`),
       tags: words(e.tags.join(' ')),
       venue: words(e.venue),
-      place: words(`${e.district} ${e.categories.map((c) => CATEGORIES[c].label).join(' ')}`),
+      place: words(`${e.district ?? ''} ${e.categories.map((c) => CATEGORIES[c].label).join(' ')}`),
       description: words(e.description),
     };
     tokenCache.set(e, t);
@@ -459,18 +459,32 @@ function termScore(e: TbilisiEvent, variants: string[]): number {
   return best;
 }
 
-function passesFilters(e: TbilisiEvent, q: ParsedQuery): boolean {
-  const start = Date.parse(e.start);
-  const end = eventEnd(e).getTime();
-  if (q.range && !(start < q.range.to.getTime() && end > q.range.from.getTime())) return false;
-  if (q.hours && end - start <= 12 * HOUR) {
-    let h = tbilisiParts(new Date(start)).hour;
+/** Does one session, from `start` to `end`, fit the date and time-of-day filters? */
+function sessionPasses(startMs: number, endMs: number, q: ParsedQuery): boolean {
+  if (q.range && !(startMs < q.range.to.getTime() && endMs > q.range.from.getTime())) return false;
+  if (q.hours && endMs - startMs <= 12 * HOUR) {
+    let h = tbilisiParts(new Date(startMs)).hour;
     if (h < 5) h += 24;
     if (h < q.hours[0] || h >= q.hours[1]) return false;
   }
-  if (q.maxPrice !== undefined && e.priceGel > q.maxPrice) return false;
+  return true;
+}
+
+function passesFilters(e: TbilisiEvent, q: ParsedQuery): boolean {
+  if (q.range || q.hours) {
+    const start = Date.parse(e.start);
+    const fits =
+      sessionPasses(start, eventEnd(e).getTime(), q) ||
+      (e.moreStarts ?? []).some((s) => {
+        const t = Date.parse(s);
+        return sessionPasses(t, t + DEFAULT_DURATION_MS, q);
+      });
+    if (!fits) return false;
+  }
+  // An event with no known price can't be said to be free or under a limit.
+  if (q.maxPrice !== undefined && (e.priceGel === null || e.priceGel > q.maxPrice)) return false;
   if (q.categories.length && !e.categories.some((c) => q.categories.includes(c))) return false;
-  if (q.districts.length && !q.districts.includes(e.district)) return false;
+  if (q.districts.length && (!e.district || !q.districts.includes(e.district))) return false;
   return true;
 }
 

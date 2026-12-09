@@ -12,13 +12,14 @@ function utcStamp(date: Date): string {
 }
 
 function location(e: TbilisiEvent): string {
-  return `${e.venue}, ${e.district}, Tbilisi, Georgia`;
+  return [e.venue, e.district, 'Tbilisi', 'Georgia'].filter(Boolean).join(', ');
 }
 
 /** The description, with the booking link on its own line when there is one. */
 function details(e: TbilisiEvent): string {
   if (!e.booking) return e.description;
-  return `${e.description}\n\n${BOOKING_LABELS[e.booking.kind]}: ${e.booking.url}`;
+  const link = `${BOOKING_LABELS[e.booking.kind]}: ${e.booking.url}`;
+  return e.description ? `${e.description}\n\n${link}` : link;
 }
 
 /** Escapes a TEXT value (RFC 5545 §3.3.11). */

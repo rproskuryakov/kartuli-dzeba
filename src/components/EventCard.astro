@@ -1,9 +1,8 @@
 ---
-import { Image } from 'astro:assets';
 import { BOOKING_LABELS, CATEGORIES, type TbilisiEvent } from '../data/events.ts';
 import { googleCalendarUrl } from '../lib/calendar.ts';
 import { dateBlock, priceLabel, timeLabel } from '../lib/format.ts';
-import { eventImage } from '../lib/images.ts';
+import EventImage from './EventImage.astro';
 
 interface Props {
   event: TbilisiEvent;
@@ -12,25 +11,14 @@ interface Props {
 const { event } = Astro.props;
 const date = dateBlock(event);
 const ongoing = Boolean(event.end) && Date.parse(event.end!) - Date.parse(event.start) > 86_400_000;
-const image = eventImage(event);
 const titleId = `title-${event.id}`;
 const booking = event.booking;
 const walkIn = event.priceGel === 0 ? 'No booking needed' : 'Pay at the door';
+const more = event.moreStarts?.length ?? 0;
 ---
 
 <article class="card" id={`event-${event.id}`} data-id={event.id} aria-labelledby={titleId} tabindex="-1">
-  {
-    image && (
-      <Image
-        class="card-image"
-        src={image.src}
-        alt={image.alt}
-        widths={[480, 760]}
-        sizes="(max-width: 720px) calc(100vw - 2rem), 380px"
-        loading="lazy"
-      />
-    )
-  }
+  <EventImage event={event} class="card-image" sizes="(max-width: 720px) calc(100vw - 2rem), 380px" />
   <div class="card-date">
     {
       ongoing ? (
@@ -46,11 +34,12 @@ const walkIn = event.priceGel === 0 ? 'No booking needed' : 'Pay at the door';
   </div>
   <div class="card-body">
     <p class="card-meta">
-      <time datetime={event.start}>{timeLabel(event)}</time>{' · '}{event.venue}, {event.district}
+      <time datetime={event.start}>{timeLabel(event)}</time>{' · '}{[event.venue, event.district].filter(Boolean).join(', ')}
+      {more > 0 && ` · +${more} more ${more === 1 ? 'date' : 'dates'}`}
     </p>
     <h3 class="card-title" id={titleId}>{event.title}</h3>
     {event.titleKa && <p class="card-ka" lang="ka">{event.titleKa}</p>}
-    <p class="card-desc">{event.description}</p>
+    {event.description && <p class="card-desc">{event.description}</p>}
     <ul class="card-cats">
       {event.categories.map((c) => <li>{CATEGORIES[c].label}</li>)}
     </ul>

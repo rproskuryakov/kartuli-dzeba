@@ -41,25 +41,34 @@ export interface TbilisiEvent {
   title: string;
   /** Georgian title, when the event has one. */
   titleKa?: string;
-  /** The first category is the primary one, used for the card's colour. */
-  categories: [Category, ...Category[]];
+  /** May be empty for crawled events whose source category we don't map. */
+  categories: Category[];
   tags: string[];
   venue: string;
-  district: District;
+  /** Left out when the venue is not matched to a district yet; such events never match a district filter. */
+  district?: District;
   start: string;
   /** Omitted for ordinary events; they are taken to last three hours. */
   end?: string;
-  /** Lowest ticket price in lari; 0 means free. */
-  priceGel: number;
+  /** Lowest ticket price in lari; 0 means free, null means the source gave no price. */
+  priceGel: number | null;
+  /** May be empty: crawled events carry no description, only a link to the source. */
   description: string;
   /** Shown in the "Featured" carousel under the search bar. */
   featured?: boolean;
   /**
-   * A file in `src/assets/events/`, kept as a name rather than an import so this module stays
-   * plain TypeScript that Node can run in tests. `alt` is empty for decorative placeholder art;
-   * a real photo needs a description.
+   * Either a file in `src/assets/events/`, kept as a name rather than an import so this module
+   * stays plain TypeScript that Node can run in tests, or the source's own picture by URL (crawled
+   * events). `alt` is empty for decorative placeholder art; a real photo needs a description.
    */
-  image?: { file: string; alt: string };
+  image?: { file: string; alt: string } | { url: string; alt: string };
+  /** Tickets are gone. The event stays listed, with its link. */
+  soldOut?: boolean;
+  /**
+   * Start times of the event's other sessions. An event with several showtimes is one card: `start`
+   * is the next session, and a date filter matches if any session falls in it.
+   */
+  moreStarts?: string[];
   /**
    * Where to buy tickets, book or register. Leave it out for walk-in events: the card then says
    * "No booking needed" (free) or "Pay at the door" (paid).
@@ -87,7 +96,7 @@ export const BOOKING_LABELS: Record<BookingKind, string> = {
  */
 const fixtureLink = (kind: BookingKind, id: string): Booking => ({ kind, url: `https://example.com/${kind}/${id}` });
 
-const DEFAULT_DURATION_MS = 3 * 3_600_000;
+export const DEFAULT_DURATION_MS = 3 * 3_600_000;
 
 /** When the event ends: its `end`, or three hours after the start if it has none. */
 export function eventEnd(e: TbilisiEvent): Date {
