@@ -15,7 +15,7 @@ import pytest
 
 from kartuli_ingest.common import to_tbilisi
 from kartuli_ingest.models import Geo, SourceEvent
-from kartuli_ingest.store import categories_for, to_row, upsert_events
+from kartuli_ingest.store import categories_for, to_row, unmapped_categories, upsert_events
 
 EVENT = SourceEvent(
     source="tkt.ge",
@@ -40,6 +40,12 @@ def test_source_categories_map_to_ours():
     assert categories_for("tkt.ge", "sport") == []
     assert categories_for("tkt.ge", None) == []
     assert categories_for("elsewhere", "concerts") == []
+
+
+def test_new_source_categories_are_reported_but_deliberate_gaps_are_not():
+    brand_new = replace(EVENT, source_category="cooking")
+    sport = replace(EVENT, source_category="sport")
+    assert unmapped_categories([EVENT, sport, brand_new, brand_new]) == {("tkt.ge", "cooking"): 2}
 
 
 def test_a_record_becomes_a_row():

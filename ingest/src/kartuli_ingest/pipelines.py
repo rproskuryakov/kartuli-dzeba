@@ -21,7 +21,7 @@ from scrapy.crawler import Crawler
 from .common import merge_languages, tbilisi_now
 from .models import SourceEvent
 from .place import in_tbilisi
-from .store import database_url, upsert_events
+from .store import database_url, unmapped_categories, upsert_events
 
 logger = logging.getLogger(__name__)
 
@@ -71,6 +71,8 @@ class PostgresPipeline:
             "%s: %d upcoming Tbilisi sessions (left out: %d already started, %d in other cities)",
             name, len(events), selection.past, selection.elsewhere,
         )
+        for (source, slug), count in sorted(unmapped_categories(events).items()):
+            logger.warning("%s: category %r has no entry in CATEGORY_MAP (%d sessions)", source, slug, count)
         if self.dry_run:
             logger.info("%s: dry run, nothing written", name)
             return

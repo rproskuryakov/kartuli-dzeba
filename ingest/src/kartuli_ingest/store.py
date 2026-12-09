@@ -28,13 +28,17 @@ def database_url() -> str:
 
 
 #: Our categories (CATEGORIES in src/data/events.ts) for each source's own category slug; the
-#: first is primary. Slugs not listed get none.
+#: first is primary. An empty list means "deliberately none" (we have no sport or festival
+#: category). A slug that is not listed at all is reported at the end of a crawl, so a new
+#: category on a site gets noticed.
 CATEGORY_MAP: dict[str, dict[str, list[str]]] = {
     "biletebi.ge": {
         "concerts": ["music"],
         "theatres": ["theatre"],
         "circus": ["family"],
         "sabavshvo": ["family"],
+        "education": ["talks"],
+        "sport": [],
     },
     "tkt.ge": {
         "concerts": ["music"],
@@ -44,6 +48,10 @@ CATEGORY_MAP: dict[str, dict[str, list[str]]] = {
         "standup": ["comedy"],
         "masterclass": ["talks"],
         "conferences": ["talks"],
+        "hobby": ["talks"],
+        "festival": [],
+        "newyear": [],
+        "sport": [],
     },
 }
 
@@ -52,6 +60,16 @@ def categories_for(source: str, source_category: str | None) -> list[str]:
     if not source_category:
         return []
     return list(CATEGORY_MAP.get(source, {}).get(source_category, []))
+
+
+def unmapped_categories(events: Iterable[SourceEvent]) -> dict[tuple[str, str], int]:
+    """Source category slugs that CATEGORY_MAP doesn't list, with how many sessions use each."""
+    counts: dict[tuple[str, str], int] = {}
+    for e in events:
+        if e.source_category and e.source_category not in CATEGORY_MAP.get(e.source, {}):
+            key = (e.source, e.source_category)
+            counts[key] = counts.get(key, 0) + 1
+    return counts
 
 
 def _any_lang(t: LocalizedText | None) -> str | None:
