@@ -5,6 +5,7 @@
  * event text, with synonyms and typo tolerance. English, Georgian and Russian
  * keywords are understood.
  */
+import { latinize } from './translit.ts';
 import { CATEGORIES, DEFAULT_DURATION_MS, eventEnd, type Category, type District, type TbilisiEvent } from '../data/events.ts';
 
 const HOUR = 3_600_000;
@@ -400,6 +401,7 @@ type Field = 'title' | 'tags' | 'venue' | 'place' | 'description';
 const FIELD_WEIGHT: Record<Field, number> = { title: 3, tags: 2.5, venue: 2, place: 1.5, description: 1 };
 
 const tokenCache = new WeakMap<TbilisiEvent, Record<Field, string[]>>();
+const latinCache = new WeakMap<TbilisiEvent, Record<Field, string[]>>();
 
 function words(s: string): string[] {
   return normalize(s).match(/[\p{L}\p{N}]+/gu) ?? [];
@@ -416,6 +418,18 @@ function tokens(e: TbilisiEvent): Record<Field, string[]> {
       description: words(e.description),
     };
     tokenCache.set(e, t);
+  }
+  return t;
+}
+
+/** The same tokens spelt in Latin letters, for matching across scripts. */
+function latinTokens(e: TbilisiEvent): Record<Field, string[]> {
+  let t = latinCache.get(e);
+  if (!t) {
+    const src = tokens(e);
+    t = {} as Record<Field, string[]>;
+    for (const field of Object.keys(src) as Field[]) t[field] = [...new Set(src[field].map(latinize))];
+    latinCache.set(e, t);
   }
   return t;
 }
@@ -444,8 +458,10 @@ function wordMatch(variant: string, token: string): number {
   return 0;
 }
 
-function termScore(e: TbilisiEvent, variants: string[]): number {
-  const fields = tokens(e);
+/** A match through transliteration counts a little less than the same word in the same script. */
+const LATIN_PENALTY = 0.9;
+
+function bestMatch(fields: Record<Field, string[]>, variants: string[]): number {
   let best = 0;
   for (const field of Object.keys(fields) as Field[]) {
     for (const token of fields[field]) {
@@ -457,6 +473,12 @@ function termScore(e: TbilisiEvent, variants: string[]): number {
     }
   }
   return best;
+}
+
+function termScore(e: TbilisiEvent, variants: string[]): number {
+  const direct = bestMatch(tokens(e), variants);
+  const latin = bestMatch(latinTokens(e), variants.map(latinize)) * LATIN_PENALTY;
+  return Math.max(direct, latin);
 }
 
 /** Does one session, from `start` to `end`, fit the date and time-of-day filters? */
