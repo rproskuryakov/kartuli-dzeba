@@ -12,10 +12,10 @@ import { parseQuery, type ChipKind, type SearchResult, type Span } from './searc
  */
 export const SUGGESTED_PHRASES: readonly string[] = [
   // when
-  'tonight', 'today', 'tomorrow', 'this weekend', 'this week', 'next week',
+  'tonight', 'today', 'tomorrow', 'this weekend', 'this week', 'next week', 'in January',
   'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday',
   // time of day
-  'morning', 'afternoon', 'evening', 'late night',
+  'morning', 'afternoon', 'evening', 'late night', 'after 9pm',
   // price
   'free', 'cheap', 'under 20 lari', 'under 50 lari',
   // where
@@ -24,7 +24,7 @@ export const SUGGESTED_PHRASES: readonly string[] = [
   // what
   'nightlife', 'music', 'concert', 'theatre', 'art', 'exhibition', 'wine', 'food', 'market',
   'outdoors', 'kids', 'family', 'film', 'comedy', 'stand-up', 'talks', 'walking tour',
-  'techno', 'jazz', 'ballet', 'polyphony', 'khinkali', 'chacha', 'vintage', 'english',
+  'techno', 'jazz', 'ballet', 'opera', 'circus', 'new year', 'polyphony', 'khinkali', 'chacha', 'vintage', 'english',
   // Georgian and Russian
   'დღეს', 'ხვალ', 'უფასო', 'ღვინო', 'თეატრი', 'კონცერტი', 'ვაკე', 'სოლოლაკი',
   'сегодня', 'завтра', 'выходные', 'бесплатно', 'вино', 'театр', 'концерт', 'джаз', 'балет',
