@@ -109,6 +109,10 @@ uv run scrapy crawl tkt -a categories=opera -s CLOSESPIDER_PAGECOUNT=10 -s DRY_R
 uv run pytest                         # add DATABASE_URL=... to include the database tests
 ```
 
+Before writing, the pipeline leaves out sessions that have already started and events in other Georgian cities (the ticket sites list the whole country): coordinates decide first, then the street address, then other city names in the venue or title. biletebi.ge gives coordinates in the venue's Google Maps link. Events with no location clue are kept. A price of 0 from biletebi.ge counts as unknown when the event is sold out or sales haven't opened, since the site reports 0 for both.
+
+A crawl that goes wrong exits with status 1, so GitHub Actions reports it: it found no events, over half the event pages gave none, over 30% of requests were refused, a parser raised, or the database write failed. The connection is retried a few times first. Trial runs with `CLOSESPIDER_PAGECOUNT` are judged only on parser and database errors. Source categories that `store.py` doesn't know are logged at the end of the crawl.
+
 `DATABASE_URL` picks another database; without it the spiders write to the local one. The crawlers make one request at a time, about a second apart, and obey robots.txt. A failed page is logged and skipped.
 
 On GitHub, `.github/workflows/crawl.yml` runs both spiders every six hours, and you can also start it from the Actions tab. It writes to the database in the `DATABASE_URL` repository secret and does nothing until that secret is set. Before turning it on, check the open questions in the design doc. The most important is whether the sites' terms allow automated collection or whether a partner feed is needed.

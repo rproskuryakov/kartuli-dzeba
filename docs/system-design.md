@@ -35,7 +35,9 @@ Start with biletebi.ge and tkt.ge. Both publish sitemaps that robots.txt allows,
 
 - **Duplicates are common.** On 2026-12-08 the TAEMIN concert (9 Dec, Tbilisi Sports Palace) appeared on biletebi.ge, yolo.ge and Yandex Afisha. Merge on venue + start time + normalised title.
 - **Titles come in three scripts.** Georgian, Latin and Cyrillic versions of the same event need transliteration before matching.
-- **Venues need a canonical list.** "Sports Palace" and "Sport Palace" are the same venue on different sites.
+- **Venues need a canonical list.** "Sports Palace" and "Sport Palace" are the same venue on different sites. Until there is one, the site merges listings from two sellers only on an identical start time and title (English or Georgian, ignoring case and punctuation), and a few venues' districts are hard-coded in `src/data/db-events.ts`.
+- **The sites list the whole country.** The pipeline drops events outside Tbilisi (coordinates, then address, then other city names in the venue or title). On 2026-12-10, about one session in five from biletebi.ge was elsewhere (Batumi, Ozurgeti, Zugdidi, Gori).
+- **Zero is not free.** biletebi.ge reports a minimum price of 0 for events that are sold out or whose sales have not opened; the crawler stores that as unknown.
 
 Open questions:
 
