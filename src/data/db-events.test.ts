@@ -68,7 +68,7 @@ test('a multi-day run keeps its end; an event running now is still listed', () =
 
 test('ids are URL-safe and unique', () => {
   const events = rowsToEvents(
-    [row({ id: 1, url: 'https://biletebi.ge/en/concerts/Opera Lela?x=1' }), row({ id: 2, source: 'b', title_en: 'Other', url: 'https://biletebi.ge/en/concerts/Opera Lela?x=2' })],
+    [row({ id: 1, url: 'https://biletebi.ge/en/concerts/Opera Lela?x=1' }), row({ id: 2, source: 'b', title_en: 'Other', title_ka: null, url: 'https://biletebi.ge/en/concerts/Opera Lela?x=2' })],
     now,
   );
   assert.equal(new Set(events.map((e) => e.id)).size, 2);
