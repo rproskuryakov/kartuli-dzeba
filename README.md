@@ -29,12 +29,14 @@ The dev server prints its URL, usually <http://localhost:4321>. It runs in the b
 | `npm run dev` | Start the dev server |
 | `npm run build` | Build the static site into `dist/` |
 | `npm run preview` | Serve the built site |
-| `npm test` | Run all tests (`src/**/*.test.ts`) with Node's test runner |
+| `npm test` | Run all tests (`src/**/*.test.ts`, `worker/**/*.test.ts`) with Node's test runner |
 | `npm run check` | Type-check, including `.astro` files |
 | `npm run images:placeholders` | Draw placeholder images for events whose image file is missing |
 | `npm run db:up` | Start the local Postgres in Docker and wait until it is ready |
 | `npm run db:psql` | Open a psql shell on it |
 | `npm run db:down` | Stop it; the data stays in a Docker volume |
+| `npm run worker:dev` | Run the Search Worker locally on port 8787, under Node |
+| `npm run eval:gemini` | Check the real Gemini model against `worker/eval-cases.ts` (needs `GEMINI_API_KEY`) |
 
 The app's clock is fixed at `MOCK_NOW` in `src/data/events.ts`, so "tonight" and "this weekend" always find fixture events, whatever today's date is.
 
@@ -57,11 +59,26 @@ src/
   scripts/            client-side search UI
   components/, pages/ Astro components and the page; /calendar/<id>.ics files
   styles/global.css
+worker/               Search Worker: Gemini turns a phrase into filters, rules are the fallback
 ingest/               Python crawlers (Scrapy) that load real events into Postgres
 db/init/              Postgres schema, applied when the local database is created
 docs/system-design.md event sources, integrations, architecture and deployment
 .github/workflows/     crawler tests, and the scheduled crawl
 ```
+
+## Search Worker
+
+`worker/` is a Cloudflare Worker, written as plain TypeScript that also runs under Node. `POST /api/search` with `{"q": "jazz tonight in Vera"}` (or `GET /api/search?q=...`) returns the matching event ids, the chips for the filters it found, and `source`: `gemini` or `rules`.
+
+Gemini fills in a fixed JSON schema: a date phrase, time of day, price limit, districts, categories and free-text terms with synonyms in English, Georgian and Russian. The model never does date arithmetic; the Worker resolves "this weekend" or "Friday" against Tbilisi time and drops any district or category outside our lists. If Gemini has no key, is slower than `GEMINI_TIMEOUT_MS` (2500 ms by default), or answers with something unusable, the rule-based parser in `src/lib/search.ts` answers instead. Repeated phrases are cached in memory for an hour, so a popular search calls Gemini once per isolate.
+
+```sh
+GEMINI_API_KEY=... npm run worker:dev   # or put the key in .env
+curl 'localhost:8787/api/search?q=jazz+tonight'
+GEMINI_API_KEY=... npm run eval:gemini  # runs the phrases in worker/eval-cases.ts against the real model
+```
+
+Settings: `GEMINI_API_KEY`, `GEMINI_MODEL` (default `gemini-flash-latest`), `GEMINI_TIMEOUT_MS`, `ALLOWED_ORIGIN` (the site's origin, for CORS). The search phrase is sent to Google, so the privacy notice has to say so. Nothing is deployed: `worker/wrangler.jsonc` is an untested starting point. For now the Worker searches the fixtures against the mock clock, and the site's own search box still runs in the browser.
 
 ## Collecting real events
 

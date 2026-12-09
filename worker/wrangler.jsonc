@@ -1,0 +1,12 @@
+// Starting point for deploying the Search Worker. Not deployed and not tested with wrangler yet.
+// Set the key with `wrangler secret put GEMINI_API_KEY`; never commit it.
+{
+  "name": "kartuli-search",
+  "main": "index.ts",
+  "compatibility_date": "2026-12-01",
+  "vars": {
+    "GEMINI_MODEL": "gemini-flash-latest",
+    "GEMINI_TIMEOUT_MS": "2500"
+    // "ALLOWED_ORIGIN": "https://your-site.example"
+  }
+}

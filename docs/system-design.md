@@ -176,8 +176,8 @@ Decision: Postgres. The events must live there anyway, so it needs no sync, and 
 Open questions:
 
 - [ ] If Postgres search quality falls short in testing, is Algolia's paid plan affordable?
-- [ ] Which Gemini model, and how long does the Worker wait before falling back to the rule-based parser?
-- [ ] How is Gemini's output tested? A set of phrases with expected filters, like `src/lib/search.test.ts`, run against the real model.
+- [ ] Which Gemini model, and how long does the Worker wait before falling back to the rule-based parser? Currently `gemini-flash-latest` and 2.5 s, both settable (`GEMINI_MODEL`, `GEMINI_TIMEOUT_MS`); neither is tuned against the real API yet.
+- [ ] How is Gemini's output tested? Unit tests stub the model. `npm run eval:gemini` runs 17 phrases (English, Georgian, Russian, one prompt injection) with expected filters against the real model; it has not been run yet because no key was available.
 - [ ] Gemini API paid or free tier? Google's terms differ on whether prompts may be used to improve its products.
 - [ ] Does Gemini run on every keystroke, or only when the user submits, with the rule-based parser driving suggestions while typing?
 
