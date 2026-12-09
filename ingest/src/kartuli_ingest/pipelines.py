@@ -10,6 +10,9 @@ With `-s DRY_RUN=1` it reports what it would write and leaves the database alone
 from __future__ import annotations
 
 import logging
+from collections.abc import Iterable
+from dataclasses import dataclass
+from datetime import datetime
 from typing import Any
 
 import psycopg
@@ -17,9 +20,32 @@ from scrapy.crawler import Crawler
 
 from .common import merge_languages, tbilisi_now
 from .models import SourceEvent
+from .place import in_tbilisi
 from .store import database_url, upsert_events
 
 logger = logging.getLogger(__name__)
+
+
+@dataclass
+class Selection:
+    events: list[SourceEvent]
+    #: Sessions that had already started.
+    past: int = 0
+    #: Sessions in another city.
+    elsewhere: int = 0
+
+
+def select_events(records: Iterable[SourceEvent], now: datetime) -> Selection:
+    """Merges languages, then keeps the upcoming sessions in (or possibly in) Tbilisi."""
+    out = Selection(events=[])
+    for e in merge_languages(records):
+        if e.start < now:
+            out.past += 1
+        elif in_tbilisi(e) is False:
+            out.elsewhere += 1
+        else:
+            out.events.append(e)
+    return out
 
 
 class PostgresPipeline:
@@ -39,17 +65,20 @@ class PostgresPipeline:
 
     def close_spider(self) -> None:
         name = self.crawler.spider.name if self.crawler.spider else "crawl"
-        now = tbilisi_now()
-        events = [e for e in merge_languages(self.records) if e.start >= now]
+        selection = select_events(self.records, tbilisi_now())
+        events = selection.events
+        logger.info(
+            "%s: %d upcoming Tbilisi sessions (left out: %d already started, %d in other cities)",
+            name, len(events), selection.past, selection.elsewhere,
+        )
         if self.dry_run:
-            logger.info("%s: %d upcoming sessions (dry run, nothing written)", name, len(events))
+            logger.info("%s: dry run, nothing written", name)
             return
         with psycopg.connect(database_url()) as conn:
             result = upsert_events(conn, events)
         logger.info(
-            "%s: %d upcoming sessions; %d new, %d updated, %d skipped (no title)",
+            "%s: %d new, %d updated, %d skipped (no title)",
             name,
-            len(events),
             result.inserted,
             result.updated,
             result.skipped,
