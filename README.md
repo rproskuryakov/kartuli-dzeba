@@ -45,10 +45,10 @@ With fixtures, the app's clock is fixed at `MOCK_NOW` in `src/data/events.ts`, s
 ```sh
 npm run db:up                                        # local Postgres
 (cd ingest && uv run scrapy crawl biletebi)          # fill it, see "Collecting real events"
-EVENTS_SOURCE=postgres npm run build                 # or npm run dev
+EVENTS_SOURCE=postgres npm run build                 # or npm run dev (restart it to pick up new crawls)
 ```
 
-`DATABASE_URL` picks another database (default: the local Docker one). The build reads the events once, with the real clock, and fails if the database is unreachable or empty, so a broken crawl can't publish an empty site. An event page with several showtimes becomes one card, showing its next date and "+N more dates"; a date search matches any of them. Sessions that a crawl hasn't seen for three days, cancelled ones and ended ones are left out. Events that the crawl couldn't place in a district never match a district search, and ones without a price never match "free" or "under 30". The soonest six events with a picture are featured. Pictures are loaded from the ticket seller's server, and each card links to the seller's page.
+`DATABASE_URL` picks another database (default: the local Docker one). Set these in the shell: a `.env` file is not read. The build reads the events once, with the real clock, and fails if the database is unreachable or empty, so a broken crawl can't publish an empty site. An event page with several showtimes becomes one card, showing its next date and "+N more dates"; a date search matches any of them. Sessions that a crawl hasn't seen for three days, cancelled ones and ended ones are left out. Events that the crawl couldn't place in a district never match a district search, and ones without a price never match "free" or "under 30". The soonest six events with a picture are featured. Pictures are loaded from the ticket seller's server, and each card links to the seller's page.
 
 ## Local database
 
