@@ -1,0 +1,75 @@
+/**
+ * Where the site's events come from. By default the fixtures in `events.ts`, against the mock
+ * clock. With `EVENTS_SOURCE=postgres` they are the crawled events in Postgres, against the real
+ * clock, read once at build time. In that mode an unreachable database fails the build instead of
+ * quietly publishing fixtures.
+ *
+ *   EVENTS_SOURCE=postgres DATABASE_URL=postgresql://... npm run build
+ *
+ * `DATABASE_URL` defaults to the local Docker database (`npm run db:up`).
+ */
+import { pickFeatured, rowsToEvents, type EventRow } from './db-events.ts';
+import { EVENTS, MOCK_NOW, type TbilisiEvent } from './events.ts';
+
+export const LOCAL_DATABASE_URL = 'postgresql://kartuli:kartuli@localhost:5433/kartuli_dzeba';
+
+/** A session not seen by any crawl for this long is taken to be gone from the source. */
+export const STALE_AFTER_DAYS = 3;
+
+export interface Feed {
+  events: TbilisiEvent[];
+  /** The clock the page and its searches run on: fixed for fixtures, build time for live data. */
+  now: string;
+  /** False for fixtures. Live pages follow the visitor's own clock. */
+  live: boolean;
+}
+
+export const EVENTS_SQL = `
+  SELECT id, source, source_id, url, title_en, title_ka, title_ru, categories, starts_at, ends_at,
+         venue_en, venue_ka, venue_ru, district, price_min_gel, sold_out, image_url
+  FROM events
+  WHERE status = 'scheduled'
+    AND coalesce(ends_at, starts_at + interval '3 hours') > $1
+    AND last_seen_at > $1 - make_interval(days => $2)
+  ORDER BY starts_at`;
+
+export type RunQuery = (sql: string, params: unknown[]) => Promise<EventRow[]>;
+
+async function pgQuery(url: string): Promise<RunQuery> {
+  const { default: pg } = await import('pg');
+  return async (sql, params) => {
+    const client = new pg.Client({ connectionString: url, connectionTimeoutMillis: 10_000 });
+    await client.connect();
+    try {
+      return (await client.query(sql, params)).rows as EventRow[];
+    } finally {
+      await client.end();
+    }
+  };
+}
+
+export async function loadFeed(
+  env: Record<string, string | undefined> = process.env,
+  options: { query?: RunQuery; clock?: () => Date } = {},
+): Promise<Feed> {
+  const source = env.EVENTS_SOURCE ?? 'fixtures';
+  if (source === 'fixtures') return { events: EVENTS, now: MOCK_NOW, live: false };
+  if (source !== 'postgres') throw new Error(`EVENTS_SOURCE must be "fixtures" or "postgres", not "${source}"`);
+
+  const now = (options.clock ?? (() => new Date()))();
+  const query = options.query ?? (await pgQuery(env.DATABASE_URL || LOCAL_DATABASE_URL));
+  const rows = await query(EVENTS_SQL, [now, STALE_AFTER_DAYS]);
+  const events = pickFeatured(rowsToEvents(rows, now));
+  if (events.length === 0) {
+    // An empty page would replace a good one, so a build with no events is a failed build.
+    throw new Error('The events database has no upcoming events; refusing to build an empty site');
+  }
+  return { events, now: now.toISOString(), live: true };
+}
+
+let cached: Promise<Feed> | undefined;
+
+/** The feed for this build: loaded once, shared by the page and the calendar files. */
+export function feed(): Promise<Feed> {
+  return (cached ??= loadFeed());
+}

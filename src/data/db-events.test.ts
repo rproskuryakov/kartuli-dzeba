@@ -1,0 +1,110 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { pickFeatured, rowsToEvents, tbilisiIso, type EventRow } from './db-events.ts';
+import { EVENTS_SQL, loadFeed } from './feed.ts';
+import { EVENTS, MOCK_NOW } from './events.ts';
+
+const now = new Date('2026-12-10T12:00:00+04:00');
+
+function row(over: Partial<EventRow> = {}): EventRow {
+  return {
+    id: 1, source: 'tkt.ge', source_id: 'show/1#1', url: 'https://tkt.ge/en/show/1/keto-and-kote',
+    title_en: 'Keto and Kote', title_ka: 'ქეთო და კოტე', title_ru: null, categories: ['theatre', 'music'],
+    starts_at: '2026-12-12T15:00:00Z', ends_at: null, venue_en: 'Tbilisi Opera and Ballet Theatre',
+    venue_ka: null, venue_ru: null, district: null, price_min_gel: '20.00', sold_out: false,
+    image_url: 'https://static.example/k.jpg', ...over,
+  };
+}
+
+test('a row becomes an event, with Tbilisi times and the price as a number', () => {
+  const [e] = rowsToEvents([row()], now);
+  assert.equal(e!.id, 'tkt-en-show-1-keto-and-kote');
+  assert.equal(e!.start, '2026-12-12T19:00:00+04:00');
+  assert.equal(e!.priceGel, 20);
+  assert.equal(e!.titleKa, 'ქეთო და კოტე');
+  assert.deepEqual(e!.categories, ['theatre', 'music']);
+  assert.equal(e!.district, 'Mtatsminda'); // a venue we know
+  assert.deepEqual(e!.booking, { kind: 'tickets', url: 'https://tkt.ge/en/show/1/keto-and-kote' });
+  assert.deepEqual(e!.image, { url: 'https://static.example/k.jpg', alt: '' });
+});
+
+test('sessions of one page become one event: the next session, the rest in moreStarts', () => {
+  const rows = [
+    row({ id: 3, starts_at: '2026-12-20T15:00:00Z', price_min_gel: '30' }),
+    row({ id: 2, starts_at: '2026-12-09T15:00:00Z' }), // already over
+    row({ id: 1, starts_at: '2026-12-12T15:00:00Z', price_min_gel: '20' }),
+    row({ id: 4, source_id: 'x', url: 'https://tkt.ge/en/show/2/other', title_en: 'Other', starts_at: '2026-12-11T15:00:00Z' }),
+  ];
+  const events = rowsToEvents(rows, now);
+  assert.deepEqual(events.map((e) => e.title), ['Other', 'Keto and Kote']);
+  const keto = events[1]!;
+  assert.equal(keto.start, '2026-12-12T19:00:00+04:00');
+  assert.deepEqual(keto.moreStarts, ['2026-12-20T19:00:00+04:00']);
+  assert.equal(keto.priceGel, 20); // the cheapest upcoming
+});
+
+test('missing information stays missing', () => {
+  const [e] = rowsToEvents([row({ price_min_gel: null, categories: ['unknown'], title_ka: null, image_url: null, venue_en: 'Paper Box Bar' })], now);
+  assert.equal(e!.priceGel, null);
+  assert.deepEqual(e!.categories, []);
+  assert.equal(e!.district, undefined);
+  assert.equal(e!.titleKa, undefined);
+  assert.equal(e!.image, undefined);
+  assert.equal(e!.description, '');
+});
+
+test('only an event with every upcoming session sold out is sold out', () => {
+  const sold = rowsToEvents([row({ sold_out: true }), row({ id: 2, starts_at: '2026-12-13T15:00:00Z', sold_out: true })], now);
+  assert.equal(sold[0]!.soldOut, true);
+  const partly = rowsToEvents([row({ sold_out: true }), row({ id: 2, starts_at: '2026-12-13T15:00:00Z' })], now);
+  assert.equal(partly[0]!.soldOut, undefined);
+});
+
+test('a multi-day run keeps its end; an event running now is still listed', () => {
+  const [run] = rowsToEvents([row({ starts_at: '2026-12-01T08:00:00Z', ends_at: '2026-12-31T16:00:00Z' })], now);
+  assert.equal(run!.end, '2026-12-31T20:00:00+04:00');
+  assert.equal(rowsToEvents([row({ starts_at: '2026-12-10T06:00:00Z' })], now).length, 1); // began 10:00, runs three hours: still on at noon
+});
+
+test('ids are URL-safe and unique', () => {
+  const events = rowsToEvents(
+    [row({ id: 1, url: 'https://biletebi.ge/en/concerts/Opera Lela?x=1' }), row({ id: 2, source: 'b', url: 'https://biletebi.ge/en/concerts/Opera Lela?x=2' })],
+    now,
+  );
+  assert.equal(new Set(events.map((e) => e.id)).size, 2);
+  for (const e of events) assert.match(e.id, /^[a-z0-9-]+$/);
+});
+
+test('featured picks the soonest events with pictures, one per title', () => {
+  const mk = (n: number, over: Partial<EventRow> = {}) =>
+    row({ id: n, url: `https://tkt.ge/en/show/${n}/x`, title_en: `Show ${n}`, starts_at: `2026-12-${10 + n}T15:00:00Z`, ...over });
+  const events = pickFeatured(
+    rowsToEvents([mk(1, { image_url: null }), mk(2), mk(3, { title_en: 'Show 2' }), mk(4, { sold_out: true }), mk(5)], now),
+    2,
+  );
+  assert.deepEqual(events.filter((e) => e.featured).map((e) => e.title), ['Show 2', 'Show 5']);
+});
+
+test('tbilisiIso formats in UTC+4', () => {
+  assert.equal(tbilisiIso(new Date('2026-12-31T20:30:00Z')), '2027-01-01T00:30:00+04:00');
+});
+
+test('fixtures are the default feed, on the mock clock', async () => {
+  const f = await loadFeed({});
+  assert.equal(f.events, EVENTS);
+  assert.deepEqual([f.now, f.live], [MOCK_NOW, false]);
+});
+
+test('postgres feed queries with the clock and fails rather than build an empty site', async () => {
+  const calls: unknown[][] = [];
+  const f = await loadFeed(
+    { EVENTS_SOURCE: 'postgres' },
+    { clock: () => now, query: async (sql, params) => (calls.push([sql, params]), [row()]) },
+  );
+  assert.equal(f.live, true);
+  assert.equal(f.events.length, 1);
+  assert.equal(f.events[0]!.featured, true);
+  assert.deepEqual(calls[0], [EVENTS_SQL, [now, 3]]);
+  await assert.rejects(loadFeed({ EVENTS_SOURCE: 'postgres' }, { clock: () => now, query: async () => [] }), /no upcoming events/);
+  await assert.rejects(loadFeed({ EVENTS_SOURCE: 'sqlite' }), /must be/);
+});

@@ -1,0 +1,139 @@
+/**
+ * Turns rows of the Postgres `events` table (one row per session, written by `ingest/`) into the
+ * site's `TbilisiEvent`s (one per event page, with its other sessions in `moreStarts`).
+ *
+ * Plain TypeScript, no database driver, so the tests can feed it rows directly.
+ */
+import { CATEGORIES, DISTRICTS, type Category, type District, type TbilisiEvent } from './events.ts';
+
+/** The columns of `events` that the site reads (see db/init/001_schema.sql). */
+export interface EventRow {
+  id: number | string;
+  source: string;
+  source_id: string;
+  url: string;
+  title_en: string | null;
+  title_ka: string | null;
+  title_ru: string | null;
+  categories: string[];
+  starts_at: Date | string;
+  ends_at: Date | string | null;
+  venue_en: string | null;
+  venue_ka: string | null;
+  venue_ru: string | null;
+  district: string | null;
+  /** Postgres returns numeric columns as strings. */
+  price_min_gel: number | string | null;
+  sold_out: boolean;
+  image_url: string | null;
+}
+
+/**
+ * Districts of venues we are sure about, until venue matching fills in the `district` column.
+ * Keys are lower-case English venue names as the ticket sites write them.
+ */
+export const KNOWN_VENUE_DISTRICTS: Record<string, District> = {
+  'tbilisi opera and ballet theatre': 'Mtatsminda',
+  'marjanishvili theatre': 'Chugureti',
+};
+
+const TZ_OFFSET_MS = 4 * 3_600_000;
+
+/** `2026-12-24T19:00:00+04:00`: Tbilisi time, the form the fixtures use. */
+export function tbilisiIso(value: Date | string): string {
+  const t = new Date(value);
+  return new Date(t.getTime() + TZ_OFFSET_MS).toISOString().replace(/\.\d{3}Z$/, '+04:00');
+}
+
+function slug(url: string, taken: Set<string>, rowId: string | number): string {
+  const u = new URL(url);
+  const host = u.hostname.replace(/^www\./, '').split('.')[0]!;
+  const path = u.pathname.split('/').filter(Boolean).join('-');
+  let id = `${host}-${path}`.toLowerCase().replace(/[^a-z0-9-]+/g, '-').replace(/-+/g, '-').replace(/^-|-$/g, '') || `event-${rowId}`;
+  if (id.length > 80) id = id.slice(0, 80).replace(/-$/, '');
+  if (taken.has(id)) id = `${id}-${rowId}`;
+  taken.add(id);
+  return id;
+}
+
+function first(...values: (string | null | undefined)[]): string {
+  return values.find((v) => v && v.trim())?.trim() ?? '';
+}
+
+function isDistrict(x: string | null): x is District {
+  return x !== null && (DISTRICTS as readonly string[]).includes(x);
+}
+
+/**
+ * One event per page URL. `start` is the next session at or after `now`; sessions that have
+ * ended are dropped, and so is an event with none left. Sorted by that start.
+ */
+export function rowsToEvents(rows: EventRow[], now: Date): TbilisiEvent[] {
+  const groups = new Map<string, EventRow[]>();
+  for (const row of rows) {
+    const key = `${row.source}|${row.url}`;
+    let group = groups.get(key);
+    if (!group) groups.set(key, (group = []));
+    group.push(row);
+  }
+
+  const taken = new Set<string>();
+  const events: TbilisiEvent[] = [];
+  for (const group of groups.values()) {
+    const sessions = group
+      .map((r) => ({ row: r, start: new Date(r.starts_at), end: r.ends_at ? new Date(r.ends_at) : null }))
+      .filter((s) => (s.end ?? new Date(s.start.getTime() + 3 * 3_600_000)) > now)
+      .sort((a, b) => a.start.getTime() - b.start.getTime());
+    const next = sessions[0];
+    if (!next) continue;
+
+    const r = next.row;
+    const title = first(r.title_en, r.title_ka, r.title_ru);
+    if (!title) continue;
+    const venue = first(r.venue_en, r.venue_ka, r.venue_ru);
+    const prices = sessions
+      .map((s) => (s.row.price_min_gel === null ? null : Number(s.row.price_min_gel)))
+      .filter((p): p is number => p !== null && Number.isFinite(p));
+    const district = isDistrict(r.district) ? r.district : KNOWN_VENUE_DISTRICTS[venue.toLowerCase()];
+
+    const event: TbilisiEvent = {
+      id: slug(r.url, taken, r.id),
+      title,
+      categories: r.categories.filter((c): c is Category => c in CATEGORIES),
+      tags: [],
+      venue,
+      start: tbilisiIso(next.start),
+      priceGel: prices.length ? Math.min(...prices) : null,
+      description: '',
+      booking: { kind: 'tickets', url: r.url },
+    };
+    const ka = first(r.title_ka);
+    if (ka && ka !== title) event.titleKa = ka;
+    if (district) event.district = district;
+    // An end time belongs to a single session; across several it would be one run-on event.
+    if (sessions.length === 1 && next.end && next.end > next.start) event.end = tbilisiIso(next.end);
+    if (sessions.length > 1) event.moreStarts = sessions.slice(1).map((s) => tbilisiIso(s.start));
+    if (sessions.every((s) => s.row.sold_out)) event.soldOut = true;
+    if (r.image_url) event.image = { url: r.image_url, alt: '' };
+    events.push(event);
+  }
+  return events.sort((a, b) => Date.parse(a.start) - Date.parse(b.start));
+}
+
+/**
+ * Marks up to `count` events to feature: the soonest that have a picture and are not sold out,
+ * one per title (the same show can be listed by two ticket sites).
+ */
+export function pickFeatured(events: TbilisiEvent[], count = 6): TbilisiEvent[] {
+  const seen = new Set<string>();
+  let n = 0;
+  return events.map((e) => {
+    const title = e.title.toLowerCase();
+    if (n < count && e.image && !e.soldOut && !seen.has(title)) {
+      seen.add(title);
+      n++;
+      return { ...e, featured: true };
+    }
+    return e;
+  });
+}
