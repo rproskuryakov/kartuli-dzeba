@@ -2,11 +2,11 @@
 
 An events listing for Tbilisi with a search bar that understands plain phrases such as "jazz tonight in Vera" or "free this weekend".
 
-The site is a working mockup: one static Astro page that runs on invented fixture events. Separately, `ingest/` holds Python crawlers (Scrapy) that collect real events from Georgian ticketing sites into Postgres. The site doesn't read them yet. The plan for connecting them is in [docs/system-design.md](docs/system-design.md).
+The site is one static Astro page. By default it runs on invented fixture events; built with `EVENTS_SOURCE=postgres` it lists the real events that the crawlers in `ingest/` (Python, Scrapy) have collected from Georgian ticketing sites into Postgres. The plan for connecting them is in [docs/system-design.md](docs/system-design.md).
 
 ## Features
 
-- **Natural-language search.** Rule-based, with no AI service. It recognises dates ("tonight", "this weekend"), times of day, prices ("free", "under 30 lari"), districts and categories, and turns each into a removable chip. Leftover words are matched with typo tolerance. Suggestions complete the phrase as you type.
+- **Natural-language search.** Rule-based, with no AI service in the browser. It recognises dates ("tonight", "this weekend", "in January"), times of day and clock times ("after 9pm"), prices ("free", "under 30 lari"), districts and categories, and turns each into a removable chip. Leftover words are matched with typo tolerance, and across scripts: "hamleti" finds ჰამლეტი, and "балет" finds Ballet. Suggestions complete the phrase as you type.
 - **Featured carousel** above the full list of events.
 - **Add to calendar.** A Google Calendar link and a downloadable `.ics` file for every event.
 - **Booking links.** Each card shows "Buy tickets", "Book a place" or "Register", or says that no booking is needed.
@@ -38,7 +38,17 @@ The dev server prints its URL, usually <http://localhost:4321>. It runs in the b
 | `npm run worker:dev` | Run the Search Worker locally on port 8787, under Node |
 | `npm run eval:gemini` | Check the real Gemini model against `worker/eval-cases.ts` (needs `GEMINI_API_KEY`) |
 
-The app's clock is fixed at `MOCK_NOW` in `src/data/events.ts`, so "tonight" and "this weekend" always find fixture events, whatever today's date is.
+With fixtures, the app's clock is fixed at `MOCK_NOW` in `src/data/events.ts`, so "tonight" and "this weekend" always find fixture events, whatever today's date is.
+
+### Real events instead of fixtures
+
+```sh
+npm run db:up                                        # local Postgres
+(cd ingest && uv run scrapy crawl biletebi)          # fill it, see "Collecting real events"
+EVENTS_SOURCE=postgres npm run build                 # or npm run dev
+```
+
+`DATABASE_URL` picks another database (default: the local Docker one). The build reads the events once, with the real clock, and fails if the database is unreachable or empty, so a broken crawl can't publish an empty site. An event page with several showtimes becomes one card, showing its next date and "+N more dates"; a date search matches any of them. Sessions that a crawl hasn't seen for three days, cancelled ones and ended ones are left out. Events that the crawl couldn't place in a district never match a district search, and ones without a price never match "free" or "under 30". The soonest six events with a picture are featured. Pictures are loaded from the ticket seller's server, and each card links to the seller's page.
 
 ## Local database
 

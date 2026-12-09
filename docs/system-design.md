@@ -147,7 +147,7 @@ flowchart LR
     search --> store
 ```
 
-The spiders write merged events to Postgres. Each crawl that changes something, and each Sanity publish, triggers a rebuild, so the first page of events shows without waiting for a search. The browser sends each search phrase to the Search Worker. Search uses Postgres full-text search; Algolia was considered and not chosen (see Search). The site still reads fixtures from `src/data/events.ts` until this is built.
+The spiders write merged events to Postgres. Each crawl that changes something, and each Sanity publish, triggers a rebuild, so the first page of events shows without waiting for a search. The browser sends each search phrase to the Search Worker. Search uses Postgres full-text search; Algolia was considered and not chosen (see Search). The site reads fixtures from `src/data/events.ts` by default; a build with `EVENTS_SOURCE=postgres` reads the event store instead (see `src/data/feed.ts`).
 
 ## Search
 
@@ -193,7 +193,7 @@ The site and the backend functions run as Cloudflare Workers, written in TypeScr
 | Event store | Cloud Postgres (provider to be chosen); the crawl connects directly, Workers through Cloudflare Hyperdrive | Written by the crawl; read by the build and the Search Worker | Connection string |
 | Sanity Studio + Content Lake | Sanity hosting | Editors publish; a webhook calls the deploy hook | Sanity read token for the build |
 
-Local development uses the same schema: `docker-compose.yml` runs Postgres 17 on port 5433, and `db/init/001_schema.sql` creates the `events` table with a weighted full-text column (English and Russian stemming, `simple` for Georgian) and trigram indexes on titles.
+The build reads events with a plain `pg` connection at build time; the Search Worker, which will connect through Hyperdrive, is still to do. Local development uses the same schema: `docker-compose.yml` runs Postgres 17 on port 5433, and `db/init/001_schema.sql` creates the `events` table with a weighted full-text column (English and Russian stemming, `simple` for Georgian) and trigram indexes on titles.
 
 Release flow:
 
