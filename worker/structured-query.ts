@@ -26,6 +26,7 @@ export const WHEN_VALUES = [
   'next_week',
   'weekday',
   'date',
+  'month',
 ] as const;
 
 export const TIME_VALUES = ['none', ...(Object.keys(TIME_OF_DAY) as (keyof typeof TIME_OF_DAY)[])] as const;
@@ -137,6 +138,8 @@ function whenSpec(q: StructuredQuery): WhenSpec | null {
       const probe = new Date(Date.UTC(2028, q.month - 1, q.day)); // 2028 is a leap year
       return probe.getUTCMonth() === q.month - 1 ? { kind: 'date', month: q.month - 1, day: q.day } : null;
     }
+    case 'month':
+      return q.month === null ? null : { kind: 'month', month: q.month - 1 };
     default:
       return { kind: q.when };
   }

@@ -21,6 +21,7 @@ export const EVAL_CASES: EvalCase[] = [
   { phrase: 'techno friday night', expect: { when: 'weekday', weekday: 5, terms: ['techno'] } },
   { phrase: 'something cheap with kids on Sunday', expect: { when: 'weekday', weekday: 0, maxPrice: 20, categories: ['family'] } },
   { phrase: 'wine tasting 12 December', expect: { when: 'date', month: 12, day: 12, categories: ['drinks'] } },
+  { phrase: 'theatre in January', expect: { when: 'month', month: 1, categories: ['theatre'] } },
   { phrase: 'concerts next week', expect: { when: 'next_week', categories: ['music'] } },
   { phrase: 'comedy in Old Town', expect: { districts: ['Old Tbilisi'], categories: ['comedy'] } },
   { phrase: 'Hamlet', expect: { when: 'none', terms: ['hamlet'] } },

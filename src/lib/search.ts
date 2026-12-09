@@ -102,7 +102,9 @@ export type WhenSpec =
   | { kind: 'today' | 'tonight' | 'tomorrow' | 'this_week' | 'next_week' | 'this_weekend' }
   | { kind: 'weekday'; weekday: number }
   /** `month` counts from 0. A date already past this year means next year. */
-  | { kind: 'date'; month: number; day: number };
+  | { kind: 'date'; month: number; day: number }
+  /** A whole month, from today if it is the current one. A month already past means next year. */
+  | { kind: 'month'; month: number };
 
 export interface ResolvedWhen {
   range: { from: Date; to: Date };
@@ -137,6 +139,16 @@ export function resolveWhen(spec: WhenSpec, now: Date): ResolvedWhen {
     case 'weekday': {
       const offset = (spec.weekday - today.dow + 7) % 7;
       return { range: dayRange(now, offset), label: rangeLabel(midnight(now, offset), 1) };
+    }
+    case 'month': {
+      let year = today.y;
+      if (spec.month < today.m) year++;
+      const first = Math.round((Date.UTC(year, spec.month, 1) - Date.UTC(today.y, today.m, today.d)) / DAY);
+      const last = Math.round((Date.UTC(year, spec.month + 1, 1) - Date.UTC(today.y, today.m, today.d)) / DAY);
+      const from = Math.max(first, 0);
+      const name = new Intl.DateTimeFormat('en-GB', { timeZone: 'UTC', month: 'long', year: year === today.y ? undefined : 'numeric' })
+        .format(new Date(Date.UTC(year, spec.month, 1)));
+      return { range: dayRange(now, from, last - from), label: name };
     }
     case 'date': {
       let year = today.y;
@@ -308,6 +320,11 @@ export function parseQuery(raw: string, now: Date): ParsedQuery {
     setWhen({ kind: 'weekday', weekday: WEEKDAYS[word]! }, span);
   });
   const monthAlt = Object.keys(MONTHS).sort((a, b) => b.length - a.length).join('|');
+  // "in January", "during march": a whole month. The preposition keeps "may" and "mar" from matching by accident.
+  text.take(
+    new RegExp(`(?<![${LETTER}])(?:in|during|for|в)\\s+(${monthAlt})(?![${LETTER}\\d])`, 'gu'),
+    (m, span) => setWhen({ kind: 'month', month: MONTHS[m[1]!]! }, span),
+  );
   const dateRes = [
     new RegExp(`(?<![${LETTER}])(\\d{1,2})(?:st|nd|rd|th)?\\s+(${monthAlt})(?![${LETTER}])`, 'gu'),
     new RegExp(`(?<![${LETTER}])(${monthAlt})\\s+(\\d{1,2})(?:st|nd|rd|th)?(?![${LETTER}])`, 'gu'),
@@ -327,6 +344,40 @@ export function parseQuery(raw: string, now: Date): ParsedQuery {
       q.chips.push({ kind: 'time', label: TIME_OF_DAY[key].label, spans: [span] });
     });
   }
+
+  // Clock times: "after 9pm", "before 18:00", "at 8". A bare hour up to 11 is taken as evening.
+  const intersect = (lo: number, hi: number) => {
+    const [a, b] = q.hours ? [Math.max(q.hours[0], lo), Math.min(q.hours[1], hi)] : [lo, hi];
+    q.hours = a < b ? [a, b] : [lo, hi];
+  };
+  text.take(
+    new RegExp(
+      `(?<![${LETTER}])(after|from|before|until|till|at|around)\\s+(\\d{1,2})(?::(\\d{2}))?\\s*(am|pm)?(?![${LETTER}\\d:])(?!\\s*(?:₾|gel|lari|лари|ლარი))`,
+      'gu',
+    ),
+    (m, span) => {
+      let hour = Number(m[2]);
+      const minutes = m[3] ? Number(m[3]) : 0;
+      if (hour > 24 || minutes > 59) return;
+      if (m[4] === 'pm' && hour < 12) hour += 12;
+      else if (m[4] === 'am' && hour === 12) hour = 0;
+      else if (!m[4] && !m[3] && hour >= 1 && hour <= 11) hour += 12;
+      if (hour < 5) hour += 24; // after-midnight starts sit at 24–29
+      const at = hour + minutes / 60;
+      const clock = `${String(hour % 24).padStart(2, '0')}:${String(minutes).padStart(2, '0')}`;
+      const word = m[1]!;
+      if (word === 'after' || word === 'from') {
+        intersect(at, 29);
+        q.chips.push({ kind: 'time', label: `After ${clock}`, spans: [span] });
+      } else if (word === 'before' || word === 'until' || word === 'till') {
+        intersect(5, at);
+        q.chips.push({ kind: 'time', label: `Before ${clock}`, spans: [span] });
+      } else {
+        intersect(at - 1, at + 1);
+        q.chips.push({ kind: 'time', label: `Around ${clock}`, spans: [span] });
+      }
+    },
+  );
 
   // Price ----------------------------------------------------------------
   const setPrice = (max: number, span: Span) => {

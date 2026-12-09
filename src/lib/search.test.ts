@@ -90,3 +90,36 @@ test('events with an unknown price or district are never "free", "cheap" or in a
   assert.equal(out('in Vera'), 0);
   assert.equal(out(''), 1);
 });
+
+test('clock times narrow the start hours', () => {
+  const hours = (q: string) => parseQuery(q, now).hours;
+  assert.deepEqual(hours('after 9pm'), [21, 29]);
+  assert.deepEqual(hours('after 21:30'), [21.5, 29]);
+  assert.deepEqual(hours('before 6 pm'), [5, 18]);
+  assert.deepEqual(hours('at 8'), [19, 21]); // a bare hour is the evening one
+  assert.deepEqual(hours('around 11am'), [10, 12]);
+  assert.deepEqual(hours('after 1am'), [25, 29]);
+  assert.deepEqual(hours('tonight after 21'), [21, 29]);
+  assert.equal(parseQuery('after 9pm', now).chips[0]!.label, 'After 21:00');
+});
+
+test('numbers that are not clock times stay prices or words', () => {
+  assert.equal(parseQuery('under 30 lari', now).hours, undefined);
+  assert.equal(parseQuery('at 30 lari', now).hours, undefined);
+  assert.equal(parseQuery('up to 50', now).maxPrice, 50);
+  assert.equal(parseQuery('room at 99', now).hours, undefined);
+});
+
+test('after 9pm finds the late jazz set, and not the early show', () => {
+  assert.ok(ids('jazz after 8pm').includes('trio-mtkvari'));
+  assert.ok(!ids('after 10pm').includes('saperavi-after-dark')); // 19:30
+});
+
+test('a month name after "in" means the whole month', () => {
+  const q = parseQuery('in January', now);
+  assert.equal(q.chips[0]!.label, 'January 2027');
+  assert.equal(q.range!.from.toISOString(), '2026-12-31T20:00:00.000Z'); // 1 Jan 00:00 Tbilisi
+  assert.ok(ids('concert in december').length > 0);
+  assert.equal(parseQuery('may i find jazz', now).range, undefined);
+  assert.equal(parseQuery('in december', now).range!.from.toISOString(), '2026-12-07T20:00:00.000Z'); // today, not the 1st
+});

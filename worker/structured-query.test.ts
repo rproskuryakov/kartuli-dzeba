@@ -46,6 +46,14 @@ test('date tokens resolve to the same ranges as the regex parser', () => {
   assert.deepEqual(date.range, parseQuery('12 december', now).range);
 });
 
+test('a month token resolves like "in <month>" in the rule parser', () => {
+  const a = parseQuery('in january', now);
+  const b = toParsedQuery('', { ...empty, when: 'month', month: 1 }, now);
+  assert.deepEqual(b.range, a.range);
+  assert.equal(b.chips[0]!.label, a.chips[0]!.label);
+  assert.equal(toParsedQuery('', { ...empty, when: 'month', month: null }, now).range, undefined);
+});
+
 test('a date already past this year rolls to the next', () => {
   const q = toParsedQuery('', { ...empty, when: 'date', month: 1, day: 5 }, now);
   assert.equal(q.chips[0]!.label, 'Tue 5 Jan');
