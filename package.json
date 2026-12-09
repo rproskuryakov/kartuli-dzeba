@@ -9,6 +9,8 @@
     "preview": "astro preview",
     "check": "astro check",
     "test": "node --test 'src/**/*.test.ts' 'worker/**/*.test.ts'",
+    "worker:dev": "node --env-file-if-exists=.env scripts/search-worker-dev.ts",
+    "eval:gemini": "node --env-file-if-exists=.env scripts/eval-gemini.ts",
     "images:placeholders": "node scripts/make-placeholder-images.ts",
     "db:up": "docker compose up -d --wait",
     "db:down": "docker compose down",

@@ -1,0 +1,53 @@
+/**
+ * Runs the phrases in worker/eval-cases.ts through the real Gemini model and reports which
+ * structured queries differ from what we expect. Needs GEMINI_API_KEY; without it, exits quietly.
+ *
+ *   GEMINI_API_KEY=... npm run eval:gemini
+ *
+ * Uses a few requests per run (one per phrase). Model and timeout: GEMINI_MODEL, GEMINI_TIMEOUT_MS.
+ */
+import { normalize } from '../src/lib/search.ts';
+import { EVAL_CASES } from '../worker/eval-cases.ts';
+import { askGemini } from '../worker/gemini.ts';
+import type { StructuredQuery } from '../worker/structured-query.ts';
+
+const apiKey = process.env.GEMINI_API_KEY;
+if (!apiKey) {
+  console.log('GEMINI_API_KEY is not set; nothing to evaluate.');
+  process.exit(0);
+}
+
+function problems(got: StructuredQuery, expect: (typeof EVAL_CASES)[number]['expect']): string[] {
+  const out: string[] = [];
+  for (const key of ['when', 'weekday', 'month', 'day', 'timeOfDay', 'maxPrice'] as const) {
+    if (key in expect && got[key] !== (expect[key] ?? (key === 'maxPrice' ? null : undefined))) {
+      out.push(`${key}: expected ${JSON.stringify(expect[key] ?? null)}, got ${JSON.stringify(got[key])}`);
+    }
+  }
+  for (const key of ['districts', 'categories'] as const) {
+    for (const want of expect[key] ?? []) if (!got[key].includes(want)) out.push(`${key}: missing ${want}`);
+  }
+  const words = got.terms.flatMap((t) => [t.word, ...t.synonyms]).map(normalize);
+  for (const want of expect.terms ?? []) if (!words.includes(normalize(want))) out.push(`terms: missing ${want}`);
+  return out;
+}
+
+let failed = 0;
+for (const { phrase, expect } of EVAL_CASES) {
+  try {
+    const got = await askGemini(phrase, {
+      apiKey,
+      model: process.env.GEMINI_MODEL,
+      timeoutMs: Number(process.env.GEMINI_TIMEOUT_MS) || 10_000,
+    });
+    const bad = problems(got, expect);
+    if (bad.length) failed++;
+    console.log(`${bad.length ? 'FAIL' : 'ok  '} ${phrase}`);
+    for (const b of bad) console.log(`       ${b}`);
+  } catch (err) {
+    failed++;
+    console.log(`FAIL ${phrase}\n       ${err instanceof Error ? err.message : err}`);
+  }
+}
+console.log(`\n${EVAL_CASES.length - failed}/${EVAL_CASES.length} passed`);
+process.exit(failed ? 1 : 0);
