@@ -26,6 +26,7 @@ from typing import Any
 from urllib.parse import urlsplit
 
 from .common import (
+    clean_description,
     all_sold_out,
     as_list,
     first,
@@ -224,6 +225,7 @@ class _PageEvent:
     venue: str | None = None
     category: str | None = None
     image_url: str | None = None
+    description: str | None = None
     end: datetime | None = None
     geo: Geo | None = None
     #: Tickets are not on sale yet. The site then reports a minimum price of 0.
@@ -295,6 +297,8 @@ def _from_event_data(data: dict[str, Any], ld: dict[str, Any] | None) -> _PageEv
         venue=text(data.get("locationTitle")),
         category=text(data.get("mainCategorySlug")),
         image_url=text(data.get("coverUrl")),
+        # The JSON-LD text is plain; `content` is the page's own HTML and the fallback.
+        description=clean_description((ld or {}).get("description")) or clean_description(data.get("content")),
         geo=geo_from_maps_url(data.get("locationExternalUrl")),
         sale_not_started=data.get("saleIsNotStarted") is True,
         # Only a single-session event's end belongs to that session.
@@ -317,6 +321,7 @@ def _from_json_ld(ld: dict[str, Any]) -> _PageEvent | None:
         title=title,
         venue=text(location.get("name")) if isinstance(location, dict) else text(location),
         image_url=text(first(ld.get("image"))),
+        description=clean_description(ld.get("description")),
         end=end if end and end > start else None,
         status=schema_status(ld.get("eventStatus")),
         sessions=[
@@ -372,6 +377,7 @@ def parse_event_page(page: str, url: str) -> list[SourceEvent]:
             price_max_gel=price(s.price_max, s),
             image_url=event.image_url,
             geo=event.geo,
+            description={ref.lang: event.description} if event.description else None,
         )
         for s in event.sessions
     ]

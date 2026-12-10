@@ -21,6 +21,7 @@ from urllib.parse import urlsplit
 
 from .common import (
     all_sold_out,
+    clean_description,
     first,
     json_ld_items,
     is_schema_event,
@@ -161,5 +162,6 @@ def parse_show_page(page: str, url: str, category: str | None = None) -> list[So
             price_min_gel=min(prices) if prices else None,
             price_max_gel=max(prices) if prices else None,
             image_url=text(first(item.get("image"))),
+            description={ref.lang: d} if (d := clean_description(item.get("description"))) else None,
         )
     return sorted(records.values(), key=lambda r: r.start)

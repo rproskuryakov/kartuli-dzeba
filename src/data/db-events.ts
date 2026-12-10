@@ -26,6 +26,9 @@ export interface EventRow {
   price_min_gel: number | string | null;
   sold_out: boolean;
   image_url: string | null;
+  description_en?: string | null;
+  description_ka?: string | null;
+  description_ru?: string | null;
 }
 
 /**
@@ -98,6 +101,7 @@ function mergeSellers(events: { event: TbilisiEvent; source: string }[]): Tbilis
     twin.event = { ...winner };
     if (!twin.event.titleKa && loser.titleKa) twin.event.titleKa = loser.titleKa;
     if (twin.event.priceGel === null) twin.event.priceGel = loser.priceGel;
+    if (!twin.event.description && loser.description) twin.event.description = loser.description;
     if (!twin.event.image && loser.image) twin.event.image = loser.image;
     if (!twin.event.district && loser.district) twin.event.district = loser.district;
   }
@@ -145,7 +149,7 @@ export function rowsToEvents(rows: EventRow[], now: Date): TbilisiEvent[] {
       venue,
       start: tbilisiIso(next.start),
       priceGel: prices.length ? Math.min(...prices) : null,
-      description: '',
+      description: first(r.description_en, r.description_ka, r.description_ru),
       booking: { kind: 'tickets', url: r.url },
     };
     const ka = first(r.title_ka);

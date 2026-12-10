@@ -233,3 +233,12 @@ def test_sales_not_open_yet_with_no_session_list_has_no_price():
     )
     records = parse_event_page(page(flight), EN_URL)
     assert records and all(r.price_min_gel is None for r in records)
+
+
+def test_clean_description_strips_markup_and_entities():
+    from kartuli_ingest.common import clean_description
+
+    assert clean_description("It&rsquo;s <b>great</b>.\n\n&nbsp;\n\nCome  along") == "It’s great. Come along"
+    assert clean_description("   ") is None
+    long = clean_description("word " * 600)
+    assert long is not None and len(long) <= 1201 and long.endswith("…")

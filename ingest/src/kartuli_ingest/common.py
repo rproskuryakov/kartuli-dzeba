@@ -23,6 +23,26 @@ def text(value: Any) -> str | None:
     return None
 
 
+_BLOCK_TAG_RE = re.compile(r"</?(?:p|br|div|li|ul|ol|h\d)\b[^>]*>", re.IGNORECASE)
+_TAG_RE = re.compile(r"<[^>]+>")
+_SPACE_RE = re.compile(r"\s+")
+DESCRIPTION_LIMIT = 1200
+
+
+def clean_description(value: Any, limit: int = DESCRIPTION_LIMIT) -> str | None:
+    """A source's description as plain text: tags removed, entities decoded (`&rsquo;`, `&nbsp;`),
+    whitespace collapsed, and cut at a word boundary with an ellipsis past `limit` characters."""
+    raw = text(value)
+    if not raw:
+        return None
+    plain = _SPACE_RE.sub(" ", html.unescape(_TAG_RE.sub("", _BLOCK_TAG_RE.sub(" ", html.unescape(raw)))).replace("\xa0", " ")).strip()
+    if not plain:
+        return None
+    if len(plain) > limit:
+        plain = plain[:limit].rsplit(" ", 1)[0].rstrip(" ,;:-–—") + "…"
+    return plain
+
+
 def num(value: Any) -> float | None:
     """A finite number from a number or a numeric string (schema.org prices are often strings)."""
     if isinstance(value, bool):
@@ -144,12 +164,15 @@ def merge_languages(records: Iterable[SourceEvent]) -> list[SourceEvent]:
                 title=dict(r.title),
                 venue=dict(r.venue),
                 venue_address=dict(r.venue_address) if r.venue_address else None,
+                description=dict(r.description) if r.description else None,
             )
             continue
         seen.title = _merge_text(seen.title, r.title)
         seen.venue = _merge_text(seen.venue, r.venue)
         if r.venue_address:
             seen.venue_address = _merge_text(seen.venue_address or {}, r.venue_address)
+        if r.description:
+            seen.description = _merge_text(seen.description or {}, r.description)
         for name in ("end", "price_min_gel", "price_max_gel", "image_url", "geo", "source_category"):
             if getattr(seen, name) is None:
                 setattr(seen, name, getattr(r, name))

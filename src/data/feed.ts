@@ -27,7 +27,8 @@ export interface Feed {
 
 export const EVENTS_SQL = `
   SELECT id, source, source_id, url, title_en, title_ka, title_ru, categories, starts_at, ends_at,
-         venue_en, venue_ka, venue_ru, district, price_min_gel, sold_out, image_url
+         venue_en, venue_ka, venue_ru, district, price_min_gel, sold_out, image_url,
+         description_en, description_ka, description_ru
   FROM events
   WHERE status = 'scheduled'
     AND coalesce(ends_at, starts_at + interval '3 hours') > $1

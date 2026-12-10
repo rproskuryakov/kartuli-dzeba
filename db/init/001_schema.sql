@@ -39,6 +39,9 @@ CREATE TABLE events (
   status          text NOT NULL DEFAULT 'scheduled'
                   CHECK (status IN ('scheduled', 'cancelled', 'postponed', 'rescheduled')),
   image_url       text,
+  description_en  text,                          -- plain text from the source's page, per language
+  description_ka  text,
+  description_ru  text,
 
   first_seen_at   timestamptz NOT NULL DEFAULT now(),
   last_seen_at    timestamptz NOT NULL DEFAULT now(),
