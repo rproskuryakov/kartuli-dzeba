@@ -1,12 +1,17 @@
-"""News watcher: finds articles about city events (the Christmas tree lighting, Tbilisoba) and stores
-them as candidates for a person to turn into events.
+"""News watcher: finds articles about city events (the Christmas tree lighting, Tbilisoba) and saves
+them as draft events in Sanity for a person to complete.
 
-News never becomes an event by itself: articles rarely give an exact time and venue. Each RSS item
-whose title or summary mentions a keyword is saved in `news_candidates` with status 'new'; a person
-completes or rejects it. Known articles are skipped, and a decision (status) is never overwritten.
+News never becomes an event by itself: articles rarely give an exact time and venue. Each article
+whose title or summary mentions a keyword becomes an unpublished `event` draft in the Studio
+(placement "featured", title and summary from the article, no start time or venue), listed under
+Events > From the news. Publishing it is the moderation step, and the site reads published events
+only. Known articles are skipped, whatever has happened to their draft since, as long as it still exists.
 
-    uv run python -m kartuli_ingest.news            # fetch all feeds, write to DATABASE_URL
+    uv run python -m kartuli_ingest.news            # fetch all feeds, write to Sanity
     uv run python -m kartuli_ingest.news --dry-run  # print matches, write nothing
+
+Writing needs `SANITY_WRITE_TOKEN` (an Editor token); `SANITY_PROJECT_ID` and `SANITY_DATASET` default
+to the site's project and dataset.
 
 Georgia Today's RSS feed is broken, so it is read through its WordPress REST API instead
 (`/wp-json/wp/v2/posts`, public JSON). 1tv.ge's feed and API are stale (nothing newer than mid-2026),
@@ -17,11 +22,13 @@ Georgian, Russian) and Business Insider Georgia (English, Georgian), which have 
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import logging
 import os
 import re
 import sys
+import urllib.error
 import urllib.request
 import xml.etree.ElementTree as ET
 from collections.abc import Callable
@@ -29,11 +36,7 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 from email.utils import parsedate_to_datetime
 from html import unescape
-from urllib.parse import urljoin
-
-import psycopg
-
-from .store import connect_with_retry, database_url
+from urllib.parse import quote, urljoin
 
 logger = logging.getLogger(__name__)
 
@@ -68,24 +71,6 @@ KEYWORDS: list[str] = [
     "елк",
     "тбилисоба",
 ]
-
-CREATE_SQL = """
-    CREATE TABLE IF NOT EXISTS news_candidates (
-      id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-      source text NOT NULL,
-      url text NOT NULL,
-      title text NOT NULL,
-      summary text,
-      published_at timestamptz,
-      matched text[] NOT NULL DEFAULT '{}',
-      status text NOT NULL DEFAULT 'new' CHECK (status IN ('new', 'accepted', 'rejected')),
-      duplicate_of bigint REFERENCES news_candidates (id),
-      first_seen_at timestamptz NOT NULL DEFAULT now(),
-      UNIQUE (source, url)
-    );
-    ALTER TABLE news_candidates ADD COLUMN IF NOT EXISTS duplicate_of bigint REFERENCES news_candidates (id)
-"""
-
 
 @dataclass(frozen=True)
 class Article:
@@ -251,19 +236,104 @@ def matched_keywords(article: Article, keywords: list[str] = KEYWORDS) -> list[s
     return found
 
 
-def save_candidates(conn: psycopg.Connection, candidates: list[tuple[Article, list[str]]]) -> int:
-    """Inserts new articles and returns how many were new. Known ones are left exactly as they are."""
-    new = 0
-    with conn.transaction(), conn.cursor() as cur:
-        cur.execute(CREATE_SQL)
-        for article, matched in candidates:
-            cur.execute(
-                "INSERT INTO news_candidates (source, url, title, summary, published_at, matched) "
-                "VALUES (%s, %s, %s, %s, %s, %s) ON CONFLICT (source, url) DO NOTHING",
-                (article.source, article.url, article.title, article.summary, article.published_at, matched),
-            )
-            new += cur.rowcount
-    return new
+# --- Sanity -----------------------------------------------------------------------------------
+
+SANITY_API_VERSION = "2026-12-10"
+SANITY_TIMEOUT_SECONDS = 30
+SANITY_BATCH = 100
+#: Events made from news that were first seen in this window are re-checked for duplicates.
+DUPLICATE_LOOKBACK_DAYS = 30
+
+
+class SanityError(Exception):
+    pass
+
+
+class Sanity:
+    """The two calls the watcher needs from the Content Lake HTTP API (query and mutate). `send` is
+    injectable for tests: it takes a urllib Request and returns the decoded JSON reply."""
+
+    def __init__(self, token: str, project_id: str = "fvep8sfk", dataset: str = "production", send=None):
+        self.token, self.project_id, self.dataset = token, project_id, dataset
+        self._send = send or self._http
+
+    @classmethod
+    def from_env(cls) -> "Sanity":
+        token = os.environ.get("SANITY_WRITE_TOKEN")
+        if not token:
+            raise SanityError("SANITY_WRITE_TOKEN is not set")
+        return cls(
+            token,
+            os.environ.get("SANITY_PROJECT_ID") or "fvep8sfk",
+            os.environ.get("SANITY_DATASET") or "production",
+        )
+
+    def _http(self, request: urllib.request.Request) -> object:
+        try:
+            with urllib.request.urlopen(request, timeout=SANITY_TIMEOUT_SECONDS) as response:
+                return json.load(response)
+        except urllib.error.HTTPError as err:
+            # The status and Sanity's own message, never the request: the token is in its headers.
+            raise SanityError(f"HTTP {err.code}: {err.read(300).decode('utf-8', 'replace')}") from None
+        except Exception as err:
+            raise SanityError(type(err).__name__) from None
+
+    def _request(self, path: str, body: bytes | None = None) -> urllib.request.Request:
+        headers = {"authorization": f"Bearer {self.token}"}
+        if body is not None:
+            headers["content-type"] = "application/json"
+        base = f"https://{self.project_id}.api.sanity.io/v{SANITY_API_VERSION}/data"
+        return urllib.request.Request(f"{base}/{path}", data=body, headers=headers)
+
+    def query(self, groq: str) -> list:
+        """Runs `groq` over every document, drafts included (the `raw` perspective)."""
+        reply = self._send(self._request(f"query/{self.dataset}?perspective=raw&query={quote(groq)}"))
+        return reply["result"]  # type: ignore[index]
+
+    def mutate(self, mutations: list[dict]) -> None:
+        for i in range(0, len(mutations), SANITY_BATCH):
+            body = json.dumps({"mutations": mutations[i : i + SANITY_BATCH]}).encode()
+            self._send(self._request(f"mutate/{self.dataset}", body))
+
+
+def doc_id(article: Article) -> str:
+    """A stable id per article, so a re-run finds its earlier draft."""
+    return "news-" + hashlib.sha1(f"{article.source}\n{article.url}".encode()).hexdigest()[:24]
+
+
+def base_id(_id: str) -> str:
+    return _id.removeprefix("drafts.")
+
+
+def event_draft(article: Article) -> dict:
+    """An unpublished featured `event` for a person to complete. It has no `start` or `venue`, which
+    the schema requires: Studio only demands them at publish time."""
+    doc: dict = {
+        "_id": f"drafts.{doc_id(article)}",
+        "_type": "event",
+        "placement": "featured",
+        "title": article.title,
+        "newsUrl": article.url,
+        "newsSource": article.source,
+    }
+    if article.summary:
+        doc["description"] = article.summary
+    if article.published_at:
+        doc["newsPublishedAt"] = article.published_at.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    return doc
+
+
+def save_candidates(sanity: Sanity, candidates: list[tuple[Article, list[str]]]) -> int:
+    """Creates a draft event per article that has none yet and returns how many were created. An
+    article counts as known when a draft or a published event with its id exists; those are left
+    exactly as they are. (A draft a person deleted is made again while the article is still in a feed.)"""
+    known = {base_id(d["_id"]) for d in sanity.query('*[_type == "event" && defined(newsUrl)]{_id}')}
+    drafts: dict[str, dict] = {}
+    for article, _matched in candidates:
+        if doc_id(article) not in known:
+            drafts.setdefault(doc_id(article), event_draft(article))
+    sanity.mutate([{"createIfNotExists": d} for d in drafts.values()])
+    return len(drafts)
 
 
 # --- duplicates -------------------------------------------------------------------------------
@@ -444,31 +514,56 @@ def gemini_duplicate_groups(
     return parse_gemini_groups(answer, {i for i, _ in items})
 
 
-def mark_duplicates(conn: psycopg.Connection, api_key: str | None = None) -> int:
-    """Sets `duplicate_of` on candidates that repeat an earlier one (recomputed over the last 30
-    days, so it also fixes earlier marks) and returns how many are marked. With an API key Gemini
-    decides what is the same story; without one, or if it fails, the rules above do."""
-    with conn.transaction(), conn.cursor() as cur:
-        cur.execute(
-            "SELECT id, source, url, title, coalesce(summary, ''), published_at FROM news_candidates "
-            "WHERE first_seen_at > now() - interval '30 days' ORDER BY id"
+def mark_duplicates(sanity: Sanity, api_key: str | None = None) -> int:
+    """Sets `duplicateOfUrl` on drafts that repeat an earlier article (recomputed over the last
+    DUPLICATE_LOOKBACK_DAYS days, so it also fixes earlier marks) and returns how many are marked.
+    With an API key Gemini decides what is the same story; without one, or if it fails, the rules
+    above do. Only unpublished drafts are touched."""
+    rows = sanity.query(
+        '*[_type == "event" && defined(newsUrl) && dateTime(_createdAt) > dateTime(now()) - '
+        f"{DUPLICATE_LOOKBACK_DAYS * 86400}] | order(_createdAt asc)"
+        "{_id, _createdAt, title, description, newsSource, newsUrl, newsPublishedAt, duplicateOfUrl}"
+    )
+    # A document that is both published and being edited appears twice; the draft is the live one.
+    docs: dict[str, dict] = {}
+    for row in rows:
+        if base_id(row["_id"]) not in docs or row["_id"].startswith("drafts."):
+            docs[base_id(row["_id"])] = row
+    ordered = sorted(docs.values(), key=lambda d: d["_createdAt"])
+    items = [
+        (
+            n,
+            Article(
+                d.get("newsSource") or "",
+                d["newsUrl"],
+                d.get("title") or "",
+                d.get("description") or "",
+                datetime.fromisoformat(d["newsPublishedAt"].replace("Z", "+00:00")) if d.get("newsPublishedAt") else None,
+            ),
         )
-        items = [(r[0], Article(r[1], r[2], r[3], r[4], r[5])) for r in cur.fetchall()]
-        groups = None
-        if api_key:
-            try:
-                groups = gemini_duplicate_groups(items, api_key)
-                logger.info("duplicates found by Gemini")
-            except GeminiError as err:
-                logger.warning("Gemini duplicate check failed (%s); using the rules instead", err)
-        if groups is None:
-            groups = duplicate_groups(items)
-        cur.execute(
-            "UPDATE news_candidates SET duplicate_of = NULL WHERE duplicate_of IS NOT NULL "
-            "AND first_seen_at > now() - interval '30 days'"
-        )
-        for dup, canonical in groups.items():
-            cur.execute("UPDATE news_candidates SET duplicate_of = %s WHERE id = %s", (canonical, dup))
+        for n, d in enumerate(ordered)
+    ]
+    groups = None
+    if api_key:
+        try:
+            groups = gemini_duplicate_groups(items, api_key)
+            logger.info("duplicates found by Gemini")
+        except GeminiError as err:
+            logger.warning("Gemini duplicate check failed (%s); using the rules instead", err)
+    if groups is None:
+        groups = duplicate_groups(items)
+
+    mutations = []
+    for n, d in enumerate(ordered):
+        if not d["_id"].startswith("drafts."):
+            continue
+        wanted = ordered[groups[n]]["newsUrl"] if n in groups else None
+        if wanted == d.get("duplicateOfUrl"):
+            continue
+        patch: dict = {"id": d["_id"]}
+        patch["set" if wanted else "unset"] = {"duplicateOfUrl": wanted} if wanted else ["duplicateOfUrl"]
+        mutations.append({"patch": patch})
+    sanity.mutate(mutations)
     return len(groups)
 
 
@@ -501,9 +596,13 @@ def main(argv: list[str] | None = None) -> int:
         for article, matched in candidates:
             print(f"[{article.source}] {article.title}\n  {article.url}\n  matched: {', '.join(matched)}")
     elif candidates:
-        with connect_with_retry(database_url()) as conn:
-            logger.info("%d new candidates", save_candidates(conn, candidates))
-            logger.info("%d marked as duplicates", mark_duplicates(conn, os.environ.get("GEMINI_API_KEY")))
+        try:
+            sanity = Sanity.from_env()
+            logger.info("%d new drafts in Sanity", save_candidates(sanity, candidates))
+            logger.info("%d marked as duplicates", mark_duplicates(sanity, os.environ.get("GEMINI_API_KEY")))
+        except SanityError as err:
+            logger.error("Sanity: %s", err)
+            return 1
     return 1 if failed == len(SOURCES) else 0
 
 

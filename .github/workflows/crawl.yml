@@ -65,6 +65,8 @@ jobs:
       - name: Watch news feeds for city events
         if: always() && steps.config.outputs.skip != 'true'
         env:
+          # Drafts go to Sanity, not Postgres: an Editor-role token for the site's project.
+          SANITY_WRITE_TOKEN: ${{ secrets.SANITY_WRITE_TOKEN }}
           # Optional: with it Gemini groups duplicate articles; without it simple rules do.
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
         run: uv run python -m kartuli_ingest.news

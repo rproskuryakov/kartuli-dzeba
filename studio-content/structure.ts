@@ -37,6 +37,17 @@ export const structure: StructureResolver = (S) =>
                     .filter('_type == "event" && placement == "featured"')
                     .defaultOrdering([{field: 'start', direction: 'asc'}]),
                 ),
+              S.listItem()
+                .id('events-from-news')
+                .title('From the news (to complete)')
+                .child(
+                  S.documentList()
+                    .id('events-from-news')
+                    .title('Drafts made from news articles')
+                    .schemaType('event')
+                    .filter('_type == "event" && defined(newsUrl) && !defined(duplicateOfUrl)')
+                    .defaultOrdering([{field: 'newsPublishedAt', direction: 'desc'}]),
+                ),
               S.documentTypeListItem('event').title('All events'),
             ]),
         ),

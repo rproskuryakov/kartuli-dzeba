@@ -40,6 +40,7 @@ export const event = defineType({
   groups: [
     {name: 'main', title: 'Event', default: true},
     {name: 'publishing', title: 'Publishing'},
+    {name: 'news', title: 'From the news'},
   ],
   fields: [
     defineField({
@@ -65,6 +66,31 @@ export const event = defineType({
       type: 'url',
       group: 'publishing',
       validation: (r) => r.uri({scheme: ['http', 'https']}),
+    }),
+    defineField({
+      name: 'newsUrl',
+      title: 'News article',
+      description:
+        'Set by the news watcher: the article this draft was made from. Fill in the time and venue, then publish; or delete the draft.',
+      type: 'url',
+      group: 'news',
+      readOnly: true,
+    }),
+    defineField({name: 'newsSource', title: 'News outlet', type: 'string', group: 'news', readOnly: true}),
+    defineField({
+      name: 'newsPublishedAt',
+      title: 'Article published',
+      type: 'datetime',
+      group: 'news',
+      readOnly: true,
+    }),
+    defineField({
+      name: 'duplicateOfUrl',
+      title: 'Same story as',
+      description: 'Set by the news watcher: an earlier article that looks like the same event.',
+      type: 'url',
+      group: 'news',
+      readOnly: true,
     }),
     defineField({name: 'title', type: 'string', group: 'main', validation: (r) => r.required()}),
     defineField({name: 'titleKa', title: 'Title (Georgian)', type: 'string', group: 'main'}),

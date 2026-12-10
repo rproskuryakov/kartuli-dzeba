@@ -1,12 +1,10 @@
 """Feed parsing and keyword matching; the database test runs only when DATABASE_URL is set."""
 
-import os
 from datetime import datetime, timezone
 
-import psycopg
 import pytest
 
-from kartuli_ingest.news import Article, matched_keywords, parse_feed, save_candidates
+from kartuli_ingest.news import Article, Sanity, matched_keywords, parse_feed, save_candidates
 
 FEED = """<?xml version="1.0"?><rss version="2.0"><channel>
 <item><title>Tbilisi lights main Christmas tree</title><link>https://example.org/a</link>
@@ -41,17 +39,57 @@ def test_keywords_match_georgian_and_russian_stems():
     assert matched_keywords(article("Budget debate")) == []
 
 
-@pytest.mark.skipif(not os.environ.get("DATABASE_URL"), reason="DATABASE_URL not set")
-def test_save_candidates_skips_known_and_keeps_decisions():
-    with psycopg.connect(os.environ["DATABASE_URL"]) as conn:
-        # save_candidates opens its own transaction, which would really commit on an idle
-        # connection; wrapping everything in one that is rolled back leaves no rows behind.
-        with conn.transaction(force_rollback=True):
-            a = Article("test.example", "https://test.example/1", "Tree", "", None)
-            assert save_candidates(conn, [(a, ["christmas tree"])]) == 1
-            conn.execute("UPDATE news_candidates SET status = 'accepted' WHERE url = %s", (a.url,))
-            assert save_candidates(conn, [(a, ["christmas tree"])]) == 0
-            assert conn.execute("SELECT status FROM news_candidates WHERE url = %s", (a.url,)).fetchone()[0] == "accepted"
+class FakeSanity(Sanity):
+    """An in-memory dataset behind the same two calls. `query` returns every stored document, which
+    is all these tests need; the GROQ text is not interpreted."""
+
+    def __init__(self):
+        super().__init__("TOKEN", send=lambda request: None)
+        self.docs: dict[str, dict] = {}
+        self.mutations: list[dict] = []
+
+    def query(self, groq):
+        return [dict(d, _createdAt=f"2026-12-{n:02d}T00:00:00Z") for n, d in enumerate(self.docs.values(), start=1)]
+
+    def mutate(self, mutations):
+        self.mutations.extend(mutations)
+        for m in mutations:
+            if "createIfNotExists" in m:
+                self.docs.setdefault(m["createIfNotExists"]["_id"], m["createIfNotExists"])
+            else:
+                patch = m["patch"]
+                doc = self.docs[patch["id"]]
+                doc.update(patch.get("set", {}))
+                for key in patch.get("unset", []):
+                    doc.pop(key, None)
+
+
+def test_save_candidates_makes_featured_drafts_and_skips_known_ones():
+    sanity = FakeSanity()
+    a = Article("test.example", "https://test.example/1", "Tree", "On the square.", datetime(2026, 12, 9, 8, tzinfo=timezone.utc))
+    assert save_candidates(sanity, [(a, ["christmas tree"]), (a, ["christmas tree"])]) == 1  # twice in one run
+    (draft,) = sanity.docs.values()
+    assert draft["_id"].startswith("drafts.news-") and draft["_type"] == "event"
+    assert draft["placement"] == "featured" and draft["title"] == "Tree"
+    assert draft["newsUrl"] == a.url and draft["newsSource"] == "test.example"
+    assert draft["description"] == "On the square." and draft["newsPublishedAt"] == "2026-12-09T08:00:00Z"
+    assert "start" not in draft and "venue" not in draft
+
+    # A person edits the draft, then publishes it (the draft disappears): neither is overwritten or made again.
+    draft["title"] = "Edited"
+    assert save_candidates(sanity, [(a, ["christmas tree"])]) == 0
+    assert draft["title"] == "Edited"
+    sanity.docs[draft["_id"].removeprefix("drafts.")] = sanity.docs.pop(draft["_id"])
+    assert save_candidates(sanity, [(a, ["christmas tree"])]) == 0
+    assert len(sanity.docs) == 1
+
+
+def test_from_env_needs_the_token(monkeypatch):
+    from kartuli_ingest.news import SanityError
+
+    monkeypatch.delenv("SANITY_WRITE_TOKEN", raising=False)
+    with pytest.raises(SanityError):
+        Sanity.from_env()
 
 
 WP_POSTS = """[
@@ -182,23 +220,21 @@ def test_duplicate_groups_point_to_the_lowest_id():
     assert duplicate_groups(items) == {7: 4, 9: 4}
 
 
-@pytest.mark.skipif(not os.environ.get("DATABASE_URL"), reason="DATABASE_URL not set")
-def test_mark_duplicates_in_the_database():
+def test_mark_duplicates_in_sanity_sets_and_clears_the_link():
     from kartuli_ingest.news import mark_duplicates
 
-    with psycopg.connect(os.environ["DATABASE_URL"]) as conn:
-        with conn.transaction(force_rollback=True):
-            conn.execute("DELETE FROM news_candidates WHERE source LIKE 'dup-test%'") if False else None
-            save_candidates(conn, [
-                (story("Фестиваль зажжётся 27 июня", day=20, source="dup-test-a"), ["ёлк"]),
-                (story("Festival opens on June 27", day=20, source="dup-test-b"), ["tree"]),
-                (story("Unrelated road closure", day=20, source="dup-test-c"), ["x"]),
-            ])
-            mark_duplicates(conn)
-            rows = conn.execute(
-                "SELECT source, duplicate_of IS NOT NULL FROM news_candidates WHERE source LIKE 'dup-test%' ORDER BY id"
-            ).fetchall()
-            assert rows == [("dup-test-a", False), ("dup-test-b", True), ("dup-test-c", False)]
+    sanity = FakeSanity()
+    articles = [
+        story("Фестиваль зажжётся 27 июня", day=20, source="dup-test-a"),
+        story("Festival opens on June 27", day=20, source="dup-test-b"),
+        story("Unrelated road closure", day=20, source="dup-test-c"),
+    ]
+    save_candidates(sanity, [(a, ["x"]) for a in articles])
+    assert mark_duplicates(sanity) == 1
+    marks = [d.get("duplicateOfUrl") for d in sanity.docs.values()]
+    assert marks == [None, articles[0].url, None]
+    assert mark_duplicates(sanity) == 1
+    assert len([m for m in sanity.mutations if "patch" in m]) == 1  # nothing changed the second time
 
 
 def test_parse_gemini_groups_ignores_unknown_and_repeated_ids():
