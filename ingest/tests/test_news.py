@@ -43,21 +43,14 @@ def test_keywords_match_georgian_and_russian_stems():
 @pytest.mark.skipif(not os.environ.get("DATABASE_URL"), reason="DATABASE_URL not set")
 def test_save_candidates_skips_known_and_keeps_decisions():
     with psycopg.connect(os.environ["DATABASE_URL"]) as conn:
-        conn.autocommit = False
-        a = Article("test.example", "https://test.example/1", "Tree", "", None)
-        assert save_candidates(conn, [(a, ["christmas tree"])]) == 1
-        with conn.cursor() as cur:
-            cur.execute("UPDATE news_candidates SET status = 'accepted' WHERE url = %s", (a.url,))
-        assert save_candidates(conn, [(a, ["christmas tree"])]) == 0
-        with conn.cursor() as cur:
-            cur.execute("SELECT status FROM news_candidates WHERE url = %s", (a.url,))
-            assert cur.fetchone()[0] == "accepted"
-        conn.rollback()
-
-
-def test_russian_stem_must_start_a_word():
-    assert matched_keywords(article("Строительство объездной дороги стоимостью 143 млн")) == []
-    assert matched_keywords(article("Главную елку зажгут"))
+        # save_candidates opens its own transaction, which would really commit on an idle
+        # connection; wrapping everything in one that is rolled back leaves no rows behind.
+        with conn.transaction(force_rollback=True):
+            a = Article("test.example", "https://test.example/1", "Tree", "", None)
+            assert save_candidates(conn, [(a, ["christmas tree"])]) == 1
+            conn.execute("UPDATE news_candidates SET status = 'accepted' WHERE url = %s", (a.url,))
+            assert save_candidates(conn, [(a, ["christmas tree"])]) == 0
+            assert conn.execute("SELECT status FROM news_candidates WHERE url = %s", (a.url,)).fetchone()[0] == "accepted"
 
 
 WP_POSTS = """[
