@@ -93,6 +93,12 @@ function integer(x: unknown, min: number, max: number): number | null {
   return typeof x === 'number' && Number.isInteger(x) && x >= min && x <= max ? x : null;
 }
 
+/**
+ * A price limit above this is no limit at all (the dearest crawled ticket is about ₾2300), and
+ * a made-up huge one would hide every event whose price is unknown, so it is dropped to null.
+ */
+export const MAX_PLAUSIBLE_PRICE = 5000;
+
 /** Checks the model's JSON and clamps it to what we accept. Returns null if it is unusable. */
 export function parseStructuredQuery(json: unknown): StructuredQuery | null {
   if (!isObject(json)) return null;
@@ -125,7 +131,7 @@ export function parseStructuredQuery(json: unknown): StructuredQuery | null {
     month: integer(json.month, 1, 12),
     day: integer(json.day, 1, 31),
     timeOfDay,
-    maxPrice: typeof json.maxPrice === 'number' && json.maxPrice >= 0 && json.maxPrice < 100_000 ? json.maxPrice : null,
+    maxPrice: typeof json.maxPrice === 'number' && json.maxPrice >= 0 && json.maxPrice <= MAX_PLAUSIBLE_PRICE ? json.maxPrice : null,
     districts: strings(json.districts).filter((d): d is District => (DISTRICT_VALUES as string[]).includes(d)),
     categories: strings(json.categories).filter((c): c is Category => CATEGORY_VALUES.includes(c as Category)),
     terms,

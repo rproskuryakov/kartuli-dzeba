@@ -154,3 +154,11 @@ test('related words match, but rank below the word itself', () => {
   assert.ok(hamlet, 'the related word finds the play');
   assert.ok(hamlet.score < out[0]!.score);
 });
+
+test('an implausibly high price limit is dropped, not kept as a filter', () => {
+  const base = { when: 'none', weekday: null, month: null, day: null, timeOfDay: 'none', districts: [], categories: [], terms: [] };
+  assert.equal(parseStructuredQuery({ ...base, maxPrice: 9999 })!.maxPrice, null);
+  assert.equal(parseStructuredQuery({ ...base, maxPrice: 5001 })!.maxPrice, null);
+  assert.equal(parseStructuredQuery({ ...base, maxPrice: 5000 })!.maxPrice, 5000);
+  assert.equal(parseStructuredQuery({ ...base, maxPrice: 0 })!.maxPrice, 0);
+});
