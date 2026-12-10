@@ -10,8 +10,8 @@ completes or rejects it. Known articles are skipped, and a decision (status) is 
 
 Georgia Today's RSS feed is broken, so it is read through its WordPress REST API instead
 (`/wp-json/wp/v2/posts`, public JSON). 1tv.ge's feed and API are stale (nothing newer than mid-2026),
-so its Georgian front page is parsed as HTML. Interpressnews has no usable feed yet
-(docs/system-design.md).
+so its Georgian front page is parsed as HTML. So are the front pages of Interpressnews (English,
+Georgian, Russian) and Business Insider Georgia (English, Georgian), which have no feed or API.
 """
 
 from __future__ import annotations
@@ -28,6 +28,7 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 from email.utils import parsedate_to_datetime
 from html import unescape
+from urllib.parse import urljoin
 
 import psycopg
 
@@ -37,8 +38,9 @@ logger = logging.getLogger(__name__)
 
 TBILISI = timezone(timedelta(hours=4))  # no DST
 
-#: source -> (url, parser of the response body)
-SOURCES: dict[str, tuple[str, Callable[[str, bytes], list["Article"]]]] = {}
+#: (source, page or feed URL, parser of the response body). A source can appear more than once,
+#: for its language editions.
+SOURCES: list[tuple[str, str, Callable[[str, bytes], list["Article"]]]] = []
 
 #: Matched case-insensitively as whole words or phrases, in English, Georgian and Russian. Georgian
 #: and Russian are inflected, so those are stems that match any ending.
@@ -167,16 +169,69 @@ def parse_1tv_home(source: str, body: str | bytes) -> list[Article]:
     return list(articles.values())
 
 
-SOURCES.update(
-    {
-        "civil.ge": ("https://civil.ge/feed", parse_feed),
-        "newsgeorgia.ge": ("https://newsgeorgia.ge/feed/", parse_feed),
-        "1tv.ge": ("https://1tv.ge/", parse_1tv_home),
-        "georgiatoday.ge": (
+IPN_CARD = re.compile(r'<a [^>]*href="(/(?:en|ka|ru)/article/[^"]+)"[^>]*>([^<]+)</a>')
+IPN_DATE = re.compile(r"(\d{2})\.(\d{2})\.(\d{4}) / (\d{2}):(\d{2})")
+
+
+def parse_interpressnews(source: str, body: str | bytes) -> list[Article]:
+    """Article links on an Interpressnews front page (`/en/`, `/ka/`, `/ru/`). Image links have no
+    text and are skipped; the same article appears in several blocks, so each URL is kept once. The
+    date, `10.12.2026 / 12:37` (Tbilisi time), sits in front of the title; the newest cards say "Now"
+    and get None. No summary is kept."""
+    html = body.decode("utf-8", "replace") if isinstance(body, bytes) else body
+    articles: dict[str, Article] = {}
+    previous_end = 0
+    for card in IPN_CARD.finditer(html):
+        dates = IPN_DATE.findall(html, previous_end, card.start())
+        previous_end = card.end()
+        title = strip_html(card.group(2))
+        url = urljoin("https://www.interpressnews.ge/", card.group(1))
+        if not title or url in articles:
+            continue
+        published = None
+        if dates:
+            day, month, year, hour, minute = map(int, dates[-1])
+            try:
+                published = datetime(year, month, day, hour, minute, tzinfo=TBILISI)
+            except ValueError:
+                published = None
+        articles[url] = Article(source, url, title, "", published)
+    return list(articles.values())
+
+
+BI_CARD = re.compile(r'<a class="news-preview-title"[^>]*href="([^"]+)"[^>]*>(.*?)</a>', re.S)
+
+
+def parse_businessinsider(source: str, body: str | bytes) -> list[Article]:
+    """Headlines on the Business Insider Georgia front page (`/?lng=eng` or `?lng=geo`). Links are
+    relative (`Bussines/<slug>-45931?lng=eng`). The page shows only "2 hours ago", so there is no
+    date, and no summary."""
+    html = body.decode("utf-8", "replace") if isinstance(body, bytes) else body
+    articles: dict[str, Article] = {}
+    for card in BI_CARD.finditer(html):
+        title = strip_html(card.group(2))
+        url = urljoin("https://www.businessinsider.ge/", unescape(card.group(1)))
+        if title and url not in articles:
+            articles[url] = Article(source, url, title, "", None)
+    return list(articles.values())
+
+
+SOURCES.extend(
+    [
+        ("civil.ge", "https://civil.ge/feed", parse_feed),
+        ("newsgeorgia.ge", "https://newsgeorgia.ge/feed/", parse_feed),
+        ("1tv.ge", "https://1tv.ge/", parse_1tv_home),
+        (
+            "georgiatoday.ge",
             "https://georgiatoday.ge/wp-json/wp/v2/posts?per_page=50&_fields=link,title,date_gmt,excerpt",
             parse_wp_posts,
         ),
-    }
+        ("interpressnews.ge", "https://www.interpressnews.ge/en/", parse_interpressnews),
+        ("interpressnews.ge", "https://www.interpressnews.ge/ka/", parse_interpressnews),
+        ("interpressnews.ge", "https://www.interpressnews.ge/ru/", parse_interpressnews),
+        ("businessinsider.ge", "https://www.businessinsider.ge/?lng=eng", parse_businessinsider),
+        ("businessinsider.ge", "https://www.businessinsider.ge/?lng=geo", parse_businessinsider),
+    ]
 )
 
 
@@ -222,15 +277,15 @@ def main(argv: list[str] | None = None) -> int:
 
     candidates: list[tuple[Article, list[str]]] = []
     failed = 0
-    for source, (url, parse) in SOURCES.items():
+    for source, url, parse in SOURCES:
         try:
             articles = parse(source, fetch(url))
         except Exception as err:  # one broken feed must not stop the others
-            logger.error("%s: %s", source, err)
+            logger.error("%s: %s", url, err)
             failed += 1
             continue
         hits = [(a, m) for a in articles if (m := matched_keywords(a))]
-        logger.info("%s: %d articles, %d match", source, len(articles), len(hits))
+        logger.info("%s: %d articles, %d match", url, len(articles), len(hits))
         candidates.extend(hits)
 
     if args.dry_run:

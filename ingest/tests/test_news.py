@@ -105,3 +105,48 @@ def test_parse_1tv_home():
     assert articles[1].title == "Tbilisoba & more"
     assert articles[2].published_at is None  # its date must not leak in from the card before it
     assert matched_keywords(articles[0]) == ["საშობაო", "ნაძვის ხ"]
+
+
+IPN_HOME = """
+<div><a tabindex="-1" href="/en/article/1-tree/"><img alt="x"/></a></div>
+<div class="date">Now</div><h3><a href="/en/article/1-tree/">Main Christmas tree to be lit</a></h3>
+<div class="date">10.12.2026 / 12:25</div><h3><a tabindex="-1" href="/en/article/2-other/">Other &amp; news</a></h3>
+<h3><a href="/en/article/3-nodate/">Card after a dated one</a></h3>
+<h3><a href="/en/article/1-tree/">Same article again</a></h3>
+"""
+
+
+def test_parse_interpressnews():
+    from kartuli_ingest.news import parse_interpressnews
+
+    articles = parse_interpressnews("interpressnews.ge", IPN_HOME)
+    assert [a.url for a in articles] == [
+        "https://www.interpressnews.ge/en/article/1-tree/",
+        "https://www.interpressnews.ge/en/article/2-other/",
+        "https://www.interpressnews.ge/en/article/3-nodate/",
+    ]
+    assert articles[0].title == "Main Christmas tree to be lit" and articles[0].published_at is None
+    assert articles[1].title == "Other & news"
+    assert articles[1].published_at.isoformat() == "2026-12-10T12:25:00+04:00"
+    assert articles[2].published_at is None
+    assert matched_keywords(articles[0]) == ["christmas tree"]
+
+
+BI_HOME = """
+<a class="news-preview-title" target="_blank" href="Bussines/tree-lit-45931?lng=eng">Tree lit
+ on <b>Rustaveli</b></a>
+<a class="news-preview-title" target="_blank" href="Tourism/x-45932?lng=eng&amp;a=1">Second</a>
+<a class="news-preview-title" target="_blank" href="Bussines/tree-lit-45931?lng=eng">Duplicate</a>
+"""
+
+
+def test_parse_businessinsider():
+    from kartuli_ingest.news import parse_businessinsider
+
+    articles = parse_businessinsider("businessinsider.ge", BI_HOME)
+    assert [a.url for a in articles] == [
+        "https://www.businessinsider.ge/Bussines/tree-lit-45931?lng=eng",
+        "https://www.businessinsider.ge/Tourism/x-45932?lng=eng&a=1",
+    ]
+    assert articles[0].title == "Tree lit on Rustaveli"
+    assert articles[0].published_at is None
