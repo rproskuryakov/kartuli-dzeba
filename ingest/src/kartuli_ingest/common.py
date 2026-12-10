@@ -27,6 +27,9 @@ _BLOCK_TAG_RE = re.compile(r"</?(?:p|br|div|li|ul|ol|h\d)\b[^>]*>", re.IGNORECAS
 _TAG_RE = re.compile(r"<[^>]+>")
 _SPACE_RE = re.compile(r"\s+")
 DESCRIPTION_LIMIT = 1200
+#: Shorter than this is a stray ".", a price note or a refund notice, not a description.
+DESCRIPTION_MIN = 25
+_BOILERPLATE = re.compile(r"^tickets on this event are non-refundable\.?$", re.IGNORECASE)
 
 
 def clean_description(value: Any, limit: int = DESCRIPTION_LIMIT) -> str | None:
@@ -36,7 +39,7 @@ def clean_description(value: Any, limit: int = DESCRIPTION_LIMIT) -> str | None:
     if not raw:
         return None
     plain = _SPACE_RE.sub(" ", html.unescape(_TAG_RE.sub("", _BLOCK_TAG_RE.sub(" ", html.unescape(raw)))).replace("\xa0", " ")).strip()
-    if not plain:
+    if len(plain) < DESCRIPTION_MIN or _BOILERPLATE.match(plain):
         return None
     if len(plain) > limit:
         plain = plain[:limit].rsplit(" ", 1)[0].rstrip(" ,;:-–—") + "…"
