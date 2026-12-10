@@ -115,7 +115,7 @@ A crawl that goes wrong exits with status 1, so GitHub Actions reports it: it fo
 
 `DATABASE_URL` picks another database; without it the spiders write to the local one. The crawlers make one request at a time, about a second apart, and obey robots.txt. A failed page is logged and skipped.
 
-On GitHub, `.github/workflows/crawl.yml` runs both spiders every six hours, and you can also start it from the Actions tab. It writes to the database in the `DATABASE_URL` repository secret and does nothing until that secret is set. Before turning it on, check the open questions in the design doc. The most important is whether the sites' terms allow automated collection or whether a partner feed is needed.
+On GitHub, `.github/workflows/crawl.yml` runs both spiders once a day, and you can also start it from the Actions tab. It writes to the database in the `DATABASE_URL` repository secret and does nothing until that secret is set. Before turning it on, check the open questions in the design doc. The most important is whether the sites' terms allow automated collection or whether a partner feed is needed.
 
 ## Status
 
