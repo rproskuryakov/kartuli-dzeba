@@ -5,6 +5,7 @@ import FeaturedCarousel from '../components/FeaturedCarousel.astro';
 import LangMenu from '../components/LangMenu.astro';
 import TipMenu from '../components/TipMenu.astro';
 import { feed } from '../data/feed.ts';
+import { FIXTURE_EXAMPLES, LIVE_CANDIDATES, pickExamples } from '../lib/examples.ts';
 import { parseQuery, searchEvents } from '../lib/search.ts';
 import '../styles/global.css';
 
@@ -25,15 +26,7 @@ const clock = new Intl.DateTimeFormat('en-GB', {
   minute: '2-digit',
 }).format(now);
 
-const examples = [
-  'free things this weekend',
-  'techno friday night',
-  'jazz in Sololaki under 30 lari',
-  'something for kids on saturday',
-  'ღვინო',
-  'балет в субботу',
-  'hamlett',
-];
+const examples = live ? pickExamples(LIVE_CANDIDATES, events, new Date()) : FIXTURE_EXAMPLES;
 ---
 
 <!doctype html>
