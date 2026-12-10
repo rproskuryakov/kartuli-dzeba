@@ -1031,11 +1031,6 @@ html {
   font-size: 1rem;
 }
 
-.home .browse a {
-  color: var(--accent-text);
-  text-decoration: underline dashed;
-  text-underline-offset: 3px;
-}
 
 .glance {
   margin-top: 1.5rem;

@@ -1305,6 +1305,14 @@ h1 {
 .browse ul { display: flex; flex-wrap: wrap; gap: 0.5rem; list-style: none; padding: 0; }
 .browse a { display: inline-block; padding: 0.6rem 0.85rem; }
 
+/* Plain links in the landing page's intro and Browse list: the accent text colour, not browser blue. */
+.hero a,
+.browse a {
+  color: var(--accent-text);
+  text-decoration: underline dashed;
+  text-underline-offset: 3px;
+}
+
 /* Links on the footer and the submit page: accent colour, dashed underline. */
 .foot a,
 .submit a {
