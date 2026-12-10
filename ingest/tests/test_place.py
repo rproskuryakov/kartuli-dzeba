@@ -60,3 +60,9 @@ def test_selection_drops_started_sessions_and_other_cities_but_keeps_unknowns():
     out = select_events([keep, batumi, past], now)
     assert [e.source_id for e in out.events] == ["keep"]
     assert (out.past, out.elsewhere) == (1, 1)
+
+
+def test_georgian_names_of_other_towns():
+    assert in_tbilisi(event(venue="ფოთის თეატრი")) is False
+    assert in_tbilisi(event(venue="ფოთში")) is False
+    assert in_tbilisi(event(venue="ფოთოლი")) is not False  # "leaf", not Poti
