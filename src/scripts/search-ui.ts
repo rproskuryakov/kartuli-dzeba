@@ -5,6 +5,7 @@
 import type { TbilisiEvent } from '../data/events.ts';
 import { parseQuery, removeChip, searchEvents, type Chip, type SearchResult } from '../lib/search.ts';
 import { parseStructuredQuery, removeFromStructured, toParsedQuery, type StructuredQuery } from '../../worker/structured-query.ts';
+import { clampPage, pageCount, pageOf, pageRange, pageSizeFor, pageWindow } from '../lib/paginate.ts';
 import { acceptPhrase, suggestEvents, suggestPhrases, type PhraseSuggestion } from '../lib/suggest.ts';
 
 // The page embeds the events it was built from. Fixtures run on a fixed clock; live data on the visitor's.
@@ -26,6 +27,12 @@ const resultsTitle = $<HTMLElement>('.results-title');
 const sortNote = $<HTMLElement>('.results-sort');
 const notice = $<HTMLElement>('.notice');
 const empty = $<HTMLElement>('.empty');
+const pager = $<HTMLElement>('.pager');
+const pagerPages = $<HTMLElement>('.pager-pages');
+const pagerStatus = $<HTMLElement>('.pager-status');
+const pagerPrev = $<HTMLButtonElement>('.pager-prev');
+const pagerNext = $<HTMLButtonElement>('.pager-next');
+const resultsHeading = $<HTMLElement>('#results-heading');
 const list = $<HTMLUListElement>('#suggestions');
 const status = $<HTMLElement>('#suggest-status');
 const cards = new Map([...grid.querySelectorAll<HTMLElement>('.card')].map((el) => [el.dataset.id!, el] as const));
@@ -37,6 +44,10 @@ const dayFormat = new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Tbilisi', w
 // --- Search -----------------------------------------------------------------
 
 let lastResults: SearchResult[] = [];
+// The page of the list being shown: 10 events on a phone, 30 on a larger screen. A new search goes back to page 1.
+let page = 1;
+const phone = matchMedia('(max-width: 720px)');
+let pageSize = pageSizeFor(phone.matches);
 
 // Pressing Enter asks the Search Worker (Gemini) what the phrase means. Its answer then replaces
 // the typed-text parser until the text is edited: the chips are the filters, and × drops one
@@ -106,7 +117,7 @@ function renderChip(chip: Chip): HTMLLIElement {
   return li;
 }
 
-function update() {
+function update({ keepPage = false } = {}) {
   const raw = input.value;
   // The text changed some other way than typing (an example, Escape): the AI reading no longer applies.
   if (ai && ai.raw !== raw.trim()) ai = null;
@@ -118,9 +129,8 @@ function update() {
   chipLabel.hidden = query.chips.length === 0;
   chipLabel.textContent = ai ? 'Understood by AI:' : 'Understood:';
 
-  const shown = new Set(results.map((r) => r.event.id));
-  for (const [id, el] of cards) el.hidden = !shown.has(id);
-  for (const r of results) grid.append(cards.get(r.event.id)!);
+  if (!keepPage) page = 1;
+  renderList();
 
   const searching = raw.trim() !== '';
   resultsTitle.textContent = searching ? 'Matches' : 'All events';
@@ -128,13 +138,82 @@ function update() {
   sortNote.textContent = query.terms.length ? 'Best match first' : 'Soonest first';
   notice.hidden = !relaxed;
   empty.hidden = results.length > 0;
+}
+
+/** Shows the cards of the current page, in result order, and updates the pager and the URL. */
+function renderList() {
+  const pages = pageCount(lastResults.length, pageSize);
+  page = clampPage(page, pages);
+  const [start, end] = pageRange(page, lastResults.length, pageSize);
+  const visible = new Set(lastResults.slice(start, end).map((r) => r.event.id));
+  for (const [id, el] of cards) el.hidden = !visible.has(id);
+  for (const r of lastResults) grid.append(cards.get(r.event.id)!);
+
+  pager.hidden = pages === 1;
+  pagerPrev.disabled = page === 1;
+  pagerNext.disabled = page === pages;
+  pagerPages.replaceChildren(
+    ...pageWindow(page, pages).map((p) => {
+      const li = document.createElement('li');
+      if (p === null) {
+        li.textContent = '…';
+        li.className = 'pager-gap';
+        return li;
+      }
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'pager-btn pager-num';
+      b.textContent = String(p);
+      b.setAttribute('aria-label', `Page ${p}`);
+      if (p === page) b.setAttribute('aria-current', 'page');
+      b.addEventListener('click', () => goToPage(p));
+      li.append(b);
+      return li;
+    }),
+  );
+  pagerStatus.textContent = lastResults.length ? `Showing ${start + 1}–${end} of ${lastResults.length}` : '';
 
   const url = new URL(location.href);
-  if (searching) url.searchParams.set('q', raw);
+  if (input.value.trim() !== '') url.searchParams.set('q', input.value);
   else url.searchParams.delete('q');
+  if (page > 1) url.searchParams.set('page', String(page));
+  else url.searchParams.delete('page');
   url.hash = '';
   history.replaceState(null, '', url);
 }
+
+function goToPage(p: number) {
+  page = p;
+  renderList();
+  resultsHeading.scrollIntoView({ behavior: reducedMotion.matches ? 'auto' : 'smooth', block: 'start' });
+  resultsHeading.focus({ preventScroll: true });
+}
+
+/** Opens the page that holds the event, then scrolls to its card. A search that hides it is cleared first. */
+function goToCard(id: string) {
+  if (!lastResults.some((r) => r.event.id === id)) {
+    input.value = '';
+    update();
+  }
+  const index = lastResults.findIndex((r) => r.event.id === id);
+  if (index < 0) return;
+  if (pageOf(index, pageSize) !== page) {
+    page = pageOf(index, pageSize);
+    renderList();
+  }
+  showCard(id);
+}
+
+// Turning the phone or resizing the window changes the page size: stay on the same first event.
+phone.addEventListener('change', () => {
+  const first = (page - 1) * pageSize;
+  pageSize = pageSizeFor(phone.matches);
+  page = pageOf(first, pageSize);
+  renderList();
+});
+
+pagerPrev.addEventListener('click', () => goToPage(page - 1));
+pagerNext.addEventListener('click', () => goToPage(page + 1));
 
 function showCard(id: string) {
   const card = cards.get(id);
@@ -254,7 +333,7 @@ function choose(i: number) {
   } else {
     closeSuggestions();
     input.blur();
-    showCard(option.event.id);
+    goToCard(option.event.id);
   }
 }
 
@@ -329,14 +408,14 @@ for (const link of document.querySelectorAll<HTMLAnchorElement>('.slide-link')) 
     e.preventDefault();
     const id = link.dataset.event!;
     // Featured stays visible during a search, so its event may be filtered out of the list.
-    if (cards.get(id)?.hidden) {
-      input.value = '';
-      update();
-    }
-    showCard(id);
+    goToCard(id);
   });
 }
 
-input.value = new URLSearchParams(location.search).get('q') ?? '';
-// Live pages were built earlier: hide what has ended since.
-if (input.value || feed.live) update();
+const params = new URLSearchParams(location.search);
+input.value = params.get('q') ?? '';
+page = Number(params.get('page')) || 1;
+// Always: the list shows one page of it, and live pages were built earlier, so what has ended is hidden.
+const linked = location.hash.startsWith('#event-') ? decodeURIComponent(location.hash.slice('#event-'.length)) : '';
+update({ keepPage: true });
+if (linked) goToCard(linked);

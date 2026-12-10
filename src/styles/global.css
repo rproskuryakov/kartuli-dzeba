@@ -1339,3 +1339,87 @@ h1 {
 .hdr-link:hover {
   text-decoration: none;
 }
+
+/* Pager under the list of events ------------------------------------------ */
+
+.pager {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  margin-top: 1.5rem;
+}
+
+.pager-pages {
+  display: flex;
+  gap: 0.35rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.pager-pages li {
+  display: flex;
+}
+
+.pager-gap {
+  align-items: center;
+  padding: 0 0.25rem;
+  color: var(--muted-foreground);
+}
+
+.pager-btn {
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 0.8rem;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: var(--background);
+  color: var(--foreground);
+  font: inherit;
+  font-weight: 500;
+}
+
+.pager-btn:hover:not(:disabled) {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.pager-btn[aria-current='page'] {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--accent-foreground);
+}
+
+.pager-btn:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.pager-status {
+  flex-basis: 100%;
+  margin: 0;
+  text-align: center;
+  font-size: 0.8rem;
+  color: var(--muted-foreground);
+}
+
+/* Phones: the numbers would not fit, so Prev / Next and the "Showing 11–20 of 443" line carry it. */
+@media (max-width: 720px) {
+  .pager {
+    justify-content: space-between;
+  }
+
+  .pager-pages {
+    display: none;
+  }
+
+  .pager-btn {
+    flex: 1;
+  }
+
+  .pager-status {
+    order: 3;
+  }
+}

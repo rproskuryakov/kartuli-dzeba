@@ -112,7 +112,7 @@ const examples = live ? pickExamples(LIVE_CANDIDATES, events, new Date()) : FIXT
 
       <section class="results" aria-labelledby="results-heading">
         <div class="results-head">
-          <h2 id="results-heading">
+          <h2 id="results-heading" tabindex="-1">
             <span class="results-title">All events</span> <span class="count">{initial.length}</span>
           </h2>
           <p class="results-sort">Soonest first</p>
@@ -121,6 +121,12 @@ const examples = live ? pickExamples(LIVE_CANDIDATES, events, new Date()) : FIXT
         <div class="grid">
           {initial.map((event) => <EventCard event={event} />)}
         </div>
+        <nav class="pager" aria-label="Pages of events" hidden>
+          <button type="button" class="pager-btn pager-prev" aria-label="Previous page">‹ <span>Prev</span></button>
+          <ol class="pager-pages"></ol>
+          <button type="button" class="pager-btn pager-next" aria-label="Next page"><span>Next</span> ›</button>
+          <p class="pager-status" aria-live="polite"></p>
+        </nav>
         <div class="empty" hidden>
           <p class="empty-title">Nothing on for that.</p>
           <p>Try removing a filter above, or a wider time such as “this week”.</p>
