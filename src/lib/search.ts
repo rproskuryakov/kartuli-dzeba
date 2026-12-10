@@ -240,6 +240,24 @@ const SYNONYMS: string[][] = [
   ['christmas', 'new year', 'новый год', 'ახალი წელი'],
 ];
 
+/**
+ * Looser neighbours of a word, keyed by any word of a synonym group. They match at
+ * `RELATED_WEIGHT`, so an exact hit on the word itself ranks first.
+ */
+const RELATED: Record<string, string[]> = {
+  jazz: ['blues', 'swing', 'soul', 'improvisation'],
+  techno: ['house', 'club', 'dj'],
+  ballet: ['dance', 'opera'],
+  polyphony: ['traditional', 'singing', 'ethnic'],
+  khinkali: ['supra', 'dumplings', 'cuisine'],
+  chacha: ['wine', 'tasting', 'spirits'],
+  vintage: ['market', 'flea', 'retro'],
+  running: ['marathon', 'sport', 'fitness'],
+  christmas: ['market', 'lights', 'festive'],
+  wine: ['qvevri', 'tasting', 'cellar'],
+  concert: ['live', 'band', 'music'],
+};
+
 const STOPWORDS = new Set([
   'a', 'an', 'the', 'in', 'on', 'at', 'for', 'to', 'of', 'and', 'or', 'with', 'near', 'around',
   'me', 'show', 'find', 'any', 'some', 'something', 'things', 'thing', 'what', "what's", 'whats',
@@ -438,7 +456,11 @@ export function parseQuery(raw: string, now: Date): ParsedQuery {
 }
 
 function addTerm(q: ParsedQuery, word: string, variants: string[], span: Span) {
-  q.terms.push({ word, variants: variants.map(normalize) });
+  const own = variants.map(normalize);
+  const related = [...new Set(variants.flatMap((v) => RELATED[v] ?? []))]
+    .map(normalize)
+    .filter((r) => !own.includes(r));
+  q.terms.push(related.length ? { word, variants: own, related } : { word, variants: own });
   q.chips.push({ kind: 'term', label: `“${word}”`, spans: [span] });
 }
 

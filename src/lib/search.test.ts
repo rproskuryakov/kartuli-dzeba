@@ -144,3 +144,10 @@ test('with no match, filters are dropped in order and named', () => {
   assert.equal(none.results.length, 0);
   assert.deepEqual(none.dropped, []);
 });
+
+test('rule parser adds related words, which rank below exact hits', () => {
+  const q = parseQuery('techno', now);
+  assert.ok(q.terms[0]!.related?.includes('house'));
+  assert.ok(!q.terms[0]!.related?.includes('techno'));
+  assert.equal(parseQuery('khachapuri', now).terms[0]!.related, undefined);
+});
