@@ -3,8 +3,7 @@
 Each SourceEvent becomes one row, keyed by (source, source_id). A crawl upserts what it saw:
 new sessions are inserted, known ones get their current price, sold-out flag and status, and
 `last_seen_at` moves to now. Titles, venue names and other descriptive fields are only filled
-in, never blanked, so a crawl that missed one language page loses nothing. `first_seen_at` and `district` (set later by venue matching)
-are never overwritten.
+in, never blanked, so a crawl that missed one language page loses nothing. `first_seen_at` is never overwritten. `district` comes from the coordinates (districts.py).
 """
 
 from __future__ import annotations
@@ -19,6 +18,7 @@ from typing import Any
 import psycopg
 
 from .common import merge_languages
+from .districts import district_for
 from .models import LocalizedText, SourceEvent
 
 #: The local Docker database (`npm run db:up`); set DATABASE_URL for any other.
@@ -126,6 +126,7 @@ def to_row(e: SourceEvent) -> dict[str, Any]:
         "venue_address": _any_lang(e.venue_address),
         "lat": e.geo.lat if e.geo else None,
         "lng": e.geo.lng if e.geo else None,
+        "district": district_for(e.geo),
         "price_min_gel": e.price_min_gel,
         "price_max_gel": e.price_max_gel,
         "sold_out": e.sold_out,
@@ -140,7 +141,7 @@ _UPDATED = [c for c in COLUMNS if c not in ("source", "source_id")]
 #: title or venue name that an earlier crawl found.
 _KEEP_IF_MISSING = {
     "title_en", "title_ka", "title_ru", "venue_en", "venue_ka", "venue_ru",
-    "venue_address", "lat", "lng", "image_url",
+    "venue_address", "lat", "lng", "district", "image_url",
 }
 
 

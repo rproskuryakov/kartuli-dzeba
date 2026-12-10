@@ -1,0 +1,1401 @@
+{
+ "17b ilia chavchavadze avenue": {
+  "lat": 41.7097963122615,
+  "lng": 44.7713319389681,
+  "source": "pages"
+ },
+ "17ბ ილია ჭავჭავაძის გამზირი": {
+  "lat": 41.7097963122615,
+  "lng": 44.7713319389681,
+  "source": "pages"
+ },
+ "1984 jazz club 37 rustaveli avenue": {
+  "lat": null,
+  "lng": null,
+  "matched": null,
+  "source": "nominatim"
+ },
+ "1984 jazz club რუსთაველის გამზირი n37": {
+  "lat": null,
+  "lng": null,
+  "matched": null,
+  "source": "nominatim"
+ },
+ "3 sectors": {
+  "lat": 41.7041469002485,
+  "lng": 44.785838498656,
+  "source": "pages"
+ },
+ "45b merab kostava st": {
+  "lat": 41.7092498,
+  "lng": 44.7855125,
+  "matched": "45ბ, Merab Kostava Street, Vera, Mtatsminda District, Tbilisi, 0108, Georgia",
+  "source": "nominatim"
+ },
+ "academy tbilisi": {
+  "lat": null,
+  "lng": null,
+  "matched": null,
+  "note": "generic name, match rejected",
+  "source": "nominatim"
+ },
+ "agrafina": {
+  "lat": 41.708735503841,
+  "lng": 44.7807916153436,
+  "source": "pages"
+ },
+ "akaki khorava actor s house": {
+  "lat": null,
+  "lng": null,
+  "matched": null,
+  "source": "nominatim"
+ },
+ "akhmeteli theatre": {
+  "lat": 41.7913808,
+  "lng": 44.8146252,
+  "matched": "Akhmeteli Theatre, Omar Khizanishvili Street, Gldanis Lutsi Mikroraionebi, Gldani District, Tbilisi, 0167, Georgia",
+  "source": "nominatim"
+ },
+ "amirani cinema": {
+  "lat": 41.708362,
+  "lng": 44.785442,
+  "source": "pages"
+ },
+ "another valley": {
+  "lat": 41.7055488154188,
+  "lng": 44.7808587478914,
+  "source": "pages"
+ },
+ "art boom": {
+  "lat": 41.7088325102408,
+  "lng": 44.7761078379346,
+  "source": "pages"
+ },
+ "art cinema tbilisi": {
+  "lat": 41.6994657272871,
+  "lng": 44.7941159712369,
+  "source": "pages"
+ },
+ "art cinema თბილისი": {
+  "lat": 41.6994657272871,
+  "lng": 44.7941159712369,
+  "source": "pages"
+ },
+ "arthub": {
+  "lat": 41.7197854417237,
+  "lng": 44.7895014876708,
+  "source": "pages"
+ },
+ "artists house": {
+  "lat": 41.692435053752,
+  "lng": 44.796917885542,
+  "source": "pages"
+ },
+ "ashendi": {
+  "lat": 41.732548024946,
+  "lng": 44.7789351882886,
+  "source": "pages"
+ },
+ "askaneli falestra": {
+  "lat": 41.7118873,
+  "lng": 44.7570821,
+  "matched": "Askaneli Falestra, 37მ, Ilia Chavchavadze Avenue, Vake, Vake District, Tbilisi, 0162, Georgia",
+  "source": "nominatim"
+ },
+ "astral game bar": {
+  "lat": 41.6974194558856,
+  "lng": 44.8043542478913,
+  "source": "pages"
+ },
+ "auditorium": {
+  "lat": null,
+  "lng": null,
+  "matched": null,
+  "source": "nominatim"
+ },
+ "auditorium of georgian philharmonic orchestra": {
+  "lat": null,
+  "lng": null,
+  "matched": null,
+  "source": "nominatim"
+ },
+ "bachana dance company": {
+  "lat": null,
+  "lng": null,
+  "matched": null,
+  "source": "nominatim"
+ },
+ "bdc stage": {
+  "lat": null,
+  "lng": null,
+  "matched": null,
+  "source": "nominatim"
+ },
+ "birja ²": {
+  "lat": 41.7117674378341,
+  "lng": 44.7550676110687,
+  "source": "pages"
+ },
+ "bu khari wine bar shop kitchen": {
+  "lat": 41.7039482615852,
+  "lng": 44.7909115551528,
+  "source": "pages"
+ },
+ "cafe gallery": {
+  "lat": 41.7025757215336,
+  "lng": 44.7918744235903,
+  "source": "pages"
+ },
+ "café verde": {
+  "lat": 41.7323802,
+  "lng": 44.7377577,
+  "matched": "Cafe Verde, 18, Elguja Amashukeli Street, Saburtalo, Vedzisi, Kazbegi, Gotua, Saburtalo Street, Saburtalo District, Tbil",
+  "source": "nominatim"
+ },
+ "caucasus medical centre": {
+  "lat": 41.7219310111877,
+  "lng": 44.7315390248099,
+  "source": "pages"
+ },
+ "city theater": {
+  "lat": null,
+  "lng": null,
+  "matched": null,
+  "source": "nominatim"
+ },
+ "city theatre": {
+  "lat": 41.7210805349886,
+  "lng": 44.7951603576714,
+  "source": "pages"
+ },
+ "cube in context": {
+  "lat": 41.7120055908233,
+  "lng": 44.7709209187797,
+  "source": "pages"
+ },
+ "dedaena bar": {
+  "lat": 41.700805,
+  "lng": 44.80407,
+  "source": "pages"
+ },
+ "depo13": {
+  "lat": 41.6966992,
+  "lng": 44.8037235,
+  "matched": "Depo13, 2, Nikoloz Baratashvili Avenue, Mtatsminda, Sololaki, Mtatsminda District, Tbilisi, 0114, Georgia",
+  "source": "nominatim"
+ },
+ "domino s pizza": {
+  "lat": 41.7121515448097,
+  "lng": 44.8783780079749,
+  "source": "pages"
+ },
+ "el centro": {
+  "lat": 41.69077682495117,
+  "lng": 44.808650970458984,
+  "source": "pages"
+ },
+ "electroyard": {
+  "lat": null,
+  "lng": null,
+  "matched": null,
+  "source": "nominatim"
+ },
+ "erosi manjgaladze cultural center": {
+  "lat": null,
+  "lng": null,
+  "matched": null,
+  "source": "nominatim"
+ },
+ "evangelical lutheran church tbilisi": {
+  "lat": 41.7101482865497,
+  "lng": 44.8065780327044,
+  "source": "pages"
+ },
+ "factory tbilisi": {
+  "lat": 41.7366510438163,
+  "lng": 44.7808060128992,
+  "source": "pages"
+ },
+ "g snail": {
+  "lat": 41.7102451309543,
+  "lng": 44.761390604328,
+  "source": "pages"
+ },
+ "gabriadze theatre": {
+  "lat": 41.69578,
+  "lng": 44.806486,
+  "source": "pages"
+ },
+ "gabriadze wonders station": {
+  "lat": 41.6962910284969,
+  "lng": 44.8063544256956,
+  "source": "pages"
+ },
+ "gardenia shevardnadze": {
+  "lat": 41.7311249,
+  "lng": 44.8307445,
+  "matched": "Gardenia Shevardnadze, 138, Dzveli Nadzaladevi, Nadzaladevi District, Tbilisi, 0101, Georgia",
+  "source": "nominatim"
+ },
+ "gastro school bazari": {
+  "lat": null,
+  "lng": null,
+  "matched": null,
+  "source": "nominatim"
+ },
+ "gastronome wines spirits": {
+  "lat": 41.7088005046523,
+  "lng": 44.7535379884606,
+  "source": "pages"
+ },
+ "gentlemen s chamber kisi hotel": {
+  "lat": null,
+  "lng": null,
+  "matched": null,
+  "source": "nominatim"
+ },
+ "georgian film studio pavilion": {
+  "lat": 41.7699633189384,
+  "lng": 44.7781641894506,
+  "source": "pages"
+ },
+ "georgian museum of fine arts": {
+  "lat": 41.6972082,
+  "lng": 44.7995506,
+  "matched": "Georgian Museum of Fine Arts, 20, Lado Gudiashvili Street, Mtatsminda, Sololaki, Mtatsminda District, Tbilisi, 0108, Geo",
+  "source": "nominatim"
+ },
+ "georgian philharmonic orchestra auditorium": {
+  "lat": 41.720733566701,
+  "lng": 44.7881094208288,
+  "source": "pages"
+ },
+ "georgian technical university 2nd building": {
+  "lat": null,
+  "lng": null,
+  "matched": null,
+  "source": "nominatim"
+ },
+ "golden lagoon 15 minutes from tbilisi": {
+  "lat": null,
+  "lng": null,
+  "matched": null,
+  "source": "nominatim"
+ },
+ "grato passage": {
+  "lat": 41.7080616047775,
+  "lng": 44.786094999994,
+  "source": "pages"
+ },
+ "griboedov theatre": {
+  "lat": 41.6950867896778,
+  "lng": 44.7996715539788,
+  "source": "pages"
+ },
+ "griboedov theatre small hall": {
+  "lat": null,
+  "lng": null,
+  "matched": null,
+  "source": "nominatim"
+ },
+ "hall of mirrors of the national palace": {
+  "lat": 41.696148,
+  "lng": 44.7990757206034,
+  "source": "pages"
+ },
+ "haraki theatre melikishvili str 20": {
+  "lat": null,
+  "lng": null,
+  "matched": null,
+  "source": "nominatim"
+ },
+ "hi tbilisi": {
+  "lat": 41.7335902,
+  "lng": 44.741988,
+  "matched": "Hi Tbilisi, 7, Elguja Amashukeli Street, Saburtalo, Nutsubidze Microdistricts, Vake District, Tbilisi, 0177, Georgia",
+  "source": "nominatim"
+ },
+ "hilton garden inn tbilisi chavchavadze": {
+  "lat": 41.7117061438997,
+  "lng": 44.7577569386197,
+  "source": "pages"
+ },
+ "honoré": {
+  "lat": 41.716893139624,
+  "lng": 44.7977194576702,
+  "source": "pages"
+ },
+ "hotel afisha": {
+  "lat": 41.7080018297672,
+  "lng": 44.7842615576701,
+  "source": "pages"
+ },
+ "hotel tbilisi marriot": {
+  "lat": 41.699028,
+  "lng": 44.798086,
+  "source": "pages"
+ },
+ "hotels preference hualing tbilisi": {
+  "lat": 41.7156370125324,
+  "lng": 44.8735868767139,
+  "source": "pages"
+ },
+ "hydeout space": {
+  "lat": 41.7124256224906,
+  "lng": 44.768198338894,
+  "source": "pages"
+ },
+ "ice rink": {
+  "lat": 41.7965302918041,
+  "lng": 44.782458067038,
+  "source": "pages"
+ },
+ "iliauni theater": {
+  "lat": null,
+  "lng": null,
+  "matched": null,
+  "source": "nominatim"
+ },
+ "iliauni theatre": {
+  "lat": 41.708783,
+  "lng": 44.770643,
+  "source": "pages"
+ },
+ "jansug kakhidze center for music and culture": {
+  "lat": null,
+  "lng": null,
+  "matched": null,
+  "source": "nominatim"
+ },
+ "king david": {
+  "lat": 41.716732,
+  "lng": 44.784188,
+  "source": "pages"
+ },
+ "l ado by valiko mansion": {
+  "lat": 41.690774802615,
+  "lng": 44.8038146574136,
+  "source": "pages"
+ },
+ "le new morning paris": {
+  "lat": null,
+  "lng": null,
+  "matched": null,
+  "source": "nominatim"
+ },
+ "lenø records": {
+  "lat": 41.770228,
+  "lng": 44.778135,
+  "source": "pages"
+ },
+ "liberty theater": {
+  "lat": 41.694571,
+  "lng": 44.799374,
+  "source": "pages"
+ },
+ "liberty theatre": {
+  "lat": 41.6945235,
+  "lng": 44.7993308,
+  "matched": "Liberty Theatre, Sulkhan-Saba Street, Mtatsminda, Sololaki, Mtatsminda District, Tbilisi, 0108, Georgia",
+  "source": "nominatim"
+ },
+ "lisi event hall": {
+  "lat": 41.7490819600259,
+  "lng": 44.6842698427265,
+  "source": "pages"
+ },
+ "loco park": {
+  "lat": null,
+  "lng": null,
+  "matched": null,
+  "source": "nominatim"
+ },
+ "looper s bar": {
+  "lat": null,
+  "lng": null,
+  "matched": null,
+  "source": "nominatim"
+ },
+ "luarsab botsvadze st 14": {
+  "lat": 41.7110448019269,
+  "lng": 44.7852077208593,
+  "source": "pages"
+ },
+ "mappa cartographica": {
+  "lat": 41.7134351378328,
+  "lng": 44.7635107423282,
+  "source": "pages"
+ },
+ "mappa cartographica მაპპა კარტოგრაფიკა": {
+  "lat": 41.7134351378328,
+  "lng": 44.7635107423282,
+  "source": "pages"
+ },
+ "marjanishvili theater": {
+  "lat": 41.708868,
+  "lng": 44.79458,
+  "source": "pages"
+ },
+ "marjanishvili theatre": {
+  "lat": 41.708766,
+  "lng": 44.7946127,
+  "matched": "Marjanishvili Theatre, 8, Kote Marjanishvili Street, Chughureti, Kveda Chugureti, Chugureti District, Tbilisi, 0102, Geo",
+  "source": "nominatim"
+ },
+ "mechanica sound club": {
+  "lat": 41.7026890841884,
+  "lng": 44.8037503502882,
+  "source": "pages"
+ },
+ "media library of the french institute of georgia": {
+  "lat": 41.6970239855889,
+  "lng": 44.8005894675148,
+  "source": "pages"
+ },
+ "meskhi stadium tbilisi": {
+  "lat": 41.710125,
+  "lng": 44.746067,
+  "source": "pages"
+ },
+ "miora restaurant": {
+  "lat": 41.720628602278,
+  "lng": 44.7945212329272,
+  "source": "pages"
+ },
+ "mozaikosi": {
+  "lat": 41.7188079825378,
+  "lng": 44.7666010963159,
+  "source": "pages"
+ },
+ "mtatsminda hall": {
+  "lat": null,
+  "lng": null,
+  "matched": null,
+  "source": "nominatim"
+ },
+ "mtkvarze": {
+  "lat": 41.7228131970849,
+  "lng": 44.7838167018547,
+  "source": "pages"
+ },
+ "mutantradio": {
+  "lat": 41.7052277830083,
+  "lng": 44.7962207576728,
+  "source": "pages"
+ },
+ "nali stage pub": {
+  "lat": 41.7049795344787,
+  "lng": 44.7909630501061,
+  "source": "pages"
+ },
+ "nari ceramic studio": {
+  "lat": 41.704269692663,
+  "lng": 44.8061634181156,
+  "source": "pages"
+ },
+ "national library of georgia": {
+  "lat": 41.6967984021869,
+  "lng": 44.8014013112944,
+  "source": "pages"
+ },
+ "national youth palace hall of the first republic": {
+  "lat": 41.6961497978353,
+  "lng": 44.7990717111154,
+  "source": "pages"
+ },
+ "nilo": {
+  "lat": 41.6952086,
+  "lng": 44.8040396,
+  "matched": "NILO, 35, Vertskhli Street, Kala, Ortachala, Krtsanisi District, Tbilisi, 0108, Georgia",
+  "source": "nominatim"
+ },
+ "nilo restaurant": {
+  "lat": 41.6951704407959,
+  "lng": 44.80402290262,
+  "source": "pages"
+ },
+ "noble savage": {
+  "lat": 41.7034507,
+  "lng": 44.7927152,
+  "source": "pages"
+ },
+ "olympic palace": {
+  "lat": 41.7176925690639,
+  "lng": 44.7271863104253,
+  "source": "pages"
+ },
+ "onyx city center hotel tbilisi 12th floor": {
+  "lat": 41.725736150922,
+  "lng": 44.7696892846544,
+  "source": "pages"
+ },
+ "open air stage takara in napetvrebi": {
+  "lat": 41.7198173830948,
+  "lng": 44.684716772806,
+  "source": "pages"
+ },
+ "otium": {
+  "lat": 41.7073067,
+  "lng": 44.7439688,
+  "matched": "Otium, 10, Merab Berdzenishvili Street, Vake, Vake District, Tbilisi, 1062, Georgia",
+  "source": "nominatim"
+ },
+ "paper box bar": {
+  "lat": 41.6933957,
+  "lng": 44.8029995,
+  "matched": "Paper Box, 3, Alexander Pushkin Street, Mtatsminda, Sololaki, Mtatsminda District, Tbilisi, 0108, Georgia",
+  "source": "nominatim"
+ },
+ "paragraph freedom square a luxury collection hotel": {
+  "lat": 41.6955587040952,
+  "lng": 44.8013206079576,
+  "source": "pages"
+ },
+ "philosof club": {
+  "lat": 41.7051398297591,
+  "lng": 44.7904145576717,
+  "source": "pages"
+ },
+ "pottarea პოტარეა": {
+  "lat": 41.718322492242,
+  "lng": 44.7774119099056,
+  "source": "pages"
+ },
+ "publica by arthouse": {
+  "lat": null,
+  "lng": null,
+  "matched": null,
+  "source": "nominatim"
+ },
+ "pullman tbilisi axis towers": {
+  "lat": 41.7119527543346,
+  "lng": 44.7561590576714,
+  "source": "pages"
+ },
+ "puppet house": {
+  "lat": 41.7186854445329,
+  "lng": 44.7888304800729,
+  "source": "pages"
+ },
+ "qalaqi": {
+  "lat": 41.7091909258511,
+  "lng": 44.7853170081136,
+  "source": "pages"
+ },
+ "radisson blu iveria": {
+  "lat": 41.704031401408,
+  "lng": 44.7933766304869,
+  "source": "pages"
+ },
+ "radisson red tbilisi": {
+  "lat": 41.705212465264,
+  "lng": 44.8003831701969,
+  "source": "pages"
+ },
+ "republic": {
+  "lat": 41.7037401510783,
+  "lng": 44.791868496679,
+  "source": "pages"
+ },
+ "republic event hall": {
+  "lat": 41.7037569851154,
+  "lng": 44.7918680451273,
+  "source": "pages"
+ },
+ "restaurant weller": {
+  "lat": 41.7158307589988,
+  "lng": 44.798303003633,
+  "source": "pages"
+ },
+ "rolling stone rooftop bar": {
+  "lat": 41.7031151285019,
+  "lng": 44.7939801031171,
+  "source": "pages"
+ },
+ "royal district theatre": {
+  "lat": 41.6922306,
+  "lng": 44.8036304,
+  "matched": "Royal District Theatre, 10, Gia Abesadze Street, Kala, Ortachala, Krtsanisi District, Tbilisi, 0108, Georgia",
+  "source": "nominatim"
+ },
+ "rustaveli national theatre grand hall": {
+  "lat": 41.6997682021453,
+  "lng": 44.797402,
+  "source": "pages"
+ },
+ "rustaveli theatre experimental hall": {
+  "lat": null,
+  "lng": null,
+  "matched": null,
+  "source": "nominatim"
+ },
+ "rustaveli theatre small hall": {
+  "lat": null,
+  "lng": null,
+  "matched": null,
+  "source": "nominatim"
+ },
+ "salaridze event hall": {
+  "lat": null,
+  "lng": null,
+  "matched": null,
+  "source": "nominatim"
+ },
+ "scene academy theatre": {
+  "lat": 41.7313262939271,
+  "lng": 44.827391877729,
+  "source": "pages"
+ },
+ "sere restaurant bar": {
+  "lat": 41.7204694121324,
+  "lng": 44.7952024893099,
+  "source": "pages"
+ },
+ "sheraton grand tbilisi metechi palace": {
+  "lat": 41.6888093164957,
+  "lng": 44.8231424121535,
+  "source": "pages"
+ },
+ "skene": {
+  "lat": 41.6907181880262,
+  "lng": 44.8089022940552,
+  "source": "pages"
+ },
+ "sokhumi state drama theatre": {
+  "lat": 41.7115654091182,
+  "lng": 44.792457070801,
+  "source": "pages"
+ },
+ "spacehall": {
+  "lat": 41.723196,
+  "lng": 44.791115,
+  "source": "pages"
+ },
+ "stamba": {
+  "lat": 41.705795,
+  "lng": 44.788157,
+  "source": "pages"
+ },
+ "suzie wong djbar": {
+  "lat": 41.7088488979342,
+  "lng": 44.7800913203283,
+  "source": "pages"
+ },
+ "tamashobana": {
+  "lat": 41.7110659349943,
+  "lng": 44.7688304493375,
+  "source": "pages"
+ },
+ "tatuza jazz club": {
+  "lat": 41.7031922976149,
+  "lng": 44.7938459945352,
+  "source": "pages"
+ },
+ "tbilisi chamber theatre": {
+  "lat": 41.6932152169393,
+  "lng": 44.802652690892,
+  "source": "pages"
+ },
+ "tbilisi circus": {
+  "lat": 41.7143337,
+  "lng": 44.785122,
+  "matched": "Tbilisi Circus, 1, Marie Brosset Street, Garetubani, Mtatsminda, Sololaki, Mtatsminda District, Tbilisi, 0108, Georgia",
+  "source": "nominatim"
+ },
+ "tbilisi expo georgia": {
+  "lat": 41.741030569877,
+  "lng": 44.7772816323548,
+  "source": "pages"
+ },
+ "tbilisi opera and ballet theatre": {
+  "lat": 41.700979,
+  "lng": 44.796031,
+  "source": "pages"
+ },
+ "tbilisi philharmonic by mercure hotel": {
+  "lat": 41.7075081553642,
+  "lng": 44.7841732204236,
+  "source": "pages"
+ },
+ "tbilisi radisson blu iveria": {
+  "lat": null,
+  "lng": null,
+  "matched": null,
+  "source": "nominatim"
+ },
+ "tbilisi sport palace": {
+  "lat": null,
+  "lng": null,
+  "matched": null,
+  "source": "nominatim"
+ },
+ "tbilisi sports palace": {
+  "lat": 41.719605,
+  "lng": 44.779371,
+  "source": "pages"
+ },
+ "tbilisi state conservatoire": {
+  "lat": 41.699542,
+  "lng": 44.795255,
+  "source": "pages"
+ },
+ "tbilisi state puppet theatre": {
+  "lat": 41.7131788,
+  "lng": 44.7937794,
+  "matched": "Tbilisi State Puppet Theatre, 136, David Aghmashenebeli Avenue, Chughureti, Kveda Chugureti, Chugureti District, Tbilisi",
+  "source": "nominatim"
+ },
+ "temur chkheidze small stage": {
+  "lat": null,
+  "lng": null,
+  "matched": null,
+  "source": "nominatim"
+ },
+ "terrace orbeliani": {
+  "lat": 41.6974864093598,
+  "lng": 44.8040418021431,
+  "source": "pages"
+ },
+ "the backyard vera": {
+  "lat": 41.7054683620387,
+  "lng": 44.781056545446,
+  "source": "pages"
+ },
+ "the biltmore hotel tbilisi": {
+  "lat": 41.7021674645485,
+  "lng": 44.7943113107461,
+  "source": "pages"
+ },
+ "theatre factory 42": {
+  "lat": 41.7362145185322,
+  "lng": 44.7808534078774,
+  "source": "pages"
+ },
+ "theatre modi nakhe": {
+  "lat": null,
+  "lng": null,
+  "matched": null,
+  "source": "nominatim"
+ },
+ "theory dining": {
+  "lat": 41.6955113668764,
+  "lng": 44.8026052,
+  "source": "pages"
+ },
+ "tina iosebidze st 57": {
+  "lat": 41.7276657216608,
+  "lng": 44.7714166555894,
+  "source": "pages"
+ },
+ "tina iosebidze st 57 tbilisi": {
+  "lat": 41.7274594,
+  "lng": 44.7714034,
+  "matched": "57, Tina Iosebidze Street, Saburtalo, Kostava, Bakhtrioni, Dolidze, Khiliani, Saburtalo District, Tbilisi, 0160, Georgia",
+  "source": "nominatim"
+ },
+ "trade union cultural center": {
+  "lat": null,
+  "lng": null,
+  "matched": null,
+  "source": "nominatim"
+ },
+ "tsameti club": {
+  "lat": 41.7188470224475,
+  "lng": 44.7463108405312,
+  "source": "pages"
+ },
+ "tseshi": {
+  "lat": 41.7070823792013,
+  "lng": 44.7888700231289,
+  "source": "pages"
+ },
+ "tumanishvili theatre": {
+  "lat": 41.718708,
+  "lng": 44.789689,
+  "source": "pages"
+ },
+ "uhab art hub wine bar": {
+  "lat": 41.7027544249798,
+  "lng": 44.8070096865075,
+  "source": "pages"
+ },
+ "vakhtang salaridze concert hall beliashvili 68": {
+  "lat": 41.7708080052007,
+  "lng": 44.7790551134925,
+  "source": "pages"
+ },
+ "wasserstrasse": {
+  "lat": 41.7042407756268,
+  "lng": 44.8071297291562,
+  "source": "pages"
+ },
+ "wasserstrasse restaurant": {
+  "lat": 41.7041351,
+  "lng": 44.8071514,
+  "matched": "Wasserstrasse, 5, Maxim Gorky Street, Chughureti, Kveda Chugureti, Chugureti District, Tbilisi, 0102, Georgia",
+  "source": "nominatim"
+ },
+ "wine factory n1": {
+  "lat": 41.708348,
+  "lng": 44.780183,
+  "source": "pages"
+ },
+ "writers house of georgia": {
+  "lat": 41.690241,
+  "lng": 44.799584,
+  "source": "pages"
+ },
+ "youth theatre": {
+  "lat": 41.711253,
+  "lng": 44.796138,
+  "source": "pages"
+ },
+ "zakaria paliashvili street 68": {
+  "lat": 41.7089555980874,
+  "lng": 44.7618171382928,
+  "source": "pages"
+ },
+ "zoom webinar ონლაინ შეხვედრა": {
+  "lat": 41.6826517473131,
+  "lng": 44.7929778697713,
+  "source": "pages"
+ },
+ "აგრაფინა": {
+  "lat": 41.708735503841,
+  "lng": 44.7807916153436,
+  "source": "pages"
+ },
+ "აზროვნების აკადემია": {
+  "lat": 41.7276657216608,
+  "lng": 44.7714166555894,
+  "source": "pages"
+ },
+ "აზროვნების აკადემია თინა იოსებიძის ქუჩა n57": {
+  "lat": null,
+  "lng": null,
+  "matched": null,
+  "source": "nominatim"
+ },
+ "აკაკი ხორავას მსახიობის სახლი": {
+  "lat": null,
+  "lng": null,
+  "matched": null,
+  "source": "nominatim"
+ },
+ "აკაკი ხორავას სახელობის მსახიობთა სახლი": {
+  "lat": 41.692435053752,
+  "lng": 44.796917885542,
+  "source": "pages"
+ },
+ "ალექსანდრე გრიბოედოვის დრამატული თეატრი": {
+  "lat": 41.6950867896778,
+  "lng": 44.7996715539788,
+  "source": "pages"
+ },
+ "აუდიტორია": {
+  "lat": null,
+  "lng": null,
+  "matched": null,
+  "note": "generic name, match rejected",
+  "source": "nominatim"
+ },
+ "აშენდი": {
+  "lat": 41.732548024946,
+  "lng": 44.7789351882886,
+  "source": "pages"
+ },
+ "ახალგაზრდობის ეროვნული სასახლე პირველი რესპუბლიკის დარბაზი": {
+  "lat": 41.6961497978353,
+  "lng": 44.7990717111154,
+  "source": "pages"
+ },
+ "ახმეტელის თეატრი": {
+  "lat": 41.7913808,
+  "lng": 44.8146252,
+  "matched": "Akhmeteli Theatre, Omar Khizanishvili Street, Gldanis Lutsi Mikroraionebi, Gldani District, Tbilisi, 0167, Georgia",
+  "source": "nominatim"
+ },
+ "ბაზარი ორბელიანი გასტრო სკოლა ვეკუას ქუჩა n3ა": {
+  "lat": null,
+  "lng": null,
+  "matched": null,
+  "source": "nominatim"
+ },
+ "გაბრიაძის თეატრი": {
+  "lat": 41.69578,
+  "lng": 44.806486,
+  "source": "pages"
+ },
+ "გარდენია შევარდნაძე": {
+  "lat": 41.7311249,
+  "lng": 44.8307445,
+  "matched": "Gardenia Shevardnadze, 138, Dzveli Nadzaladevi, Nadzaladevi District, Tbilisi, 0101, Georgia",
+  "source": "nominatim"
+ },
+ "გოლდენ ლაგუნა თბილისიდან 15 წუთში": {
+  "lat": null,
+  "lng": null,
+  "matched": null,
+  "source": "nominatim"
+ },
+ "გრატო პასაჟი": {
+  "lat": 41.7080616047775,
+  "lng": 44.786094999994,
+  "source": "pages"
+ },
+ "გრიბოედოვის თეატრი": {
+  "lat": null,
+  "lng": null,
+  "matched": null,
+  "source": "nominatim"
+ },
+ "გრიბოედოვის თეატრის მცირე დარბაზი": {
+  "lat": null,
+  "lng": null,
+  "matched": null,
+  "source": "nominatim"
+ },
+ "დედაენა": {
+  "lat": null,
+  "lng": null,
+  "matched": null,
+  "note": "generic name, match rejected",
+  "source": "nominatim"
+ },
+ "დედაენის ბარი": {
+  "lat": 41.700805,
+  "lng": 44.80407,
+  "source": "pages"
+ },
+ "ევანგელურ ლუთერული ეკლესია თბილისი": {
+  "lat": 41.7101482865497,
+  "lng": 44.8065780327044,
+  "source": "pages"
+ },
+ "ეროვნული სასახლის სარკეებიანი დარბაზი": {
+  "lat": 41.696148,
+  "lng": 44.7990757206034,
+  "source": "pages"
+ },
+ "ეროვნული სიმფონიური ორკესტრის აუდიტორია": {
+  "lat": 41.720733566701,
+  "lng": 44.7881094208288,
+  "source": "pages"
+ },
+ "ეროსი მანჯგალაძის სახელობის დრამატული თეატრი": {
+  "lat": null,
+  "lng": null,
+  "matched": null,
+  "source": "nominatim"
+ },
+ "ვასსერშტრასსე": {
+  "lat": 41.7042407756268,
+  "lng": 44.8071297291562,
+  "source": "pages"
+ },
+ "ვასსერშტრასსე რესტორანი": {
+  "lat": null,
+  "lng": null,
+  "matched": null,
+  "source": "nominatim"
+ },
+ "ვახტანგ სალარიძის სახელობის დარბაზი ბელიაშვილის ქ 68": {
+  "lat": 41.7708080052007,
+  "lng": 44.7790551134925,
+  "source": "pages"
+ },
+ "თავისუფალი თეატრი": {
+  "lat": 41.694571,
+  "lng": 44.799374,
+  "source": "pages"
+ },
+ "თამაშობანა": {
+  "lat": 41.7110659349943,
+  "lng": 44.7688304493375,
+  "source": "pages"
+ },
+ "თბილისი radisson blu iveria": {
+  "lat": null,
+  "lng": null,
+  "matched": null,
+  "source": "nominatim"
+ },
+ "თბილისი არენა": {
+  "lat": 41.718096,
+  "lng": 44.727903,
+  "source": "pages"
+ },
+ "თბილისი ზ ფალიაშვილის 68": {
+  "lat": 41.7089555980874,
+  "lng": 44.7618171382928,
+  "source": "pages"
+ },
+ "თბილისის კამერული თეატრი": {
+  "lat": 41.6932152169393,
+  "lng": 44.802652690892,
+  "source": "pages"
+ },
+ "თბილისის ოპერისა და ბალეტის თეატრი": {
+  "lat": 41.700979,
+  "lng": 44.796031,
+  "source": "pages"
+ },
+ "თბილისის სახელმწიფო კონსერვატორია": {
+  "lat": 41.699542,
+  "lng": 44.795255,
+  "source": "pages"
+ },
+ "თბილისის სპორტის სასახლე": {
+  "lat": 41.719605,
+  "lng": 44.779371,
+  "source": "pages"
+ },
+ "თბილისის ცირკი": {
+  "lat": 41.7143337,
+  "lng": 44.785122,
+  "matched": "Tbilisi Circus, 1, Marie Brosset Street, Garetubani, Mtatsminda, Sololaki, Mtatsminda District, Tbilisi, 0108, Georgia",
+  "source": "nominatim"
+ },
+ "თეატრი theatre": {
+  "lat": 41.7710346644957,
+  "lng": 44.7796450920612,
+  "source": "pages"
+ },
+ "თეატრი მოდი ნახე": {
+  "lat": null,
+  "lng": null,
+  "matched": null,
+  "source": "nominatim"
+ },
+ "თეატრი სახელოსნო 42": {
+  "lat": 41.7362145185322,
+  "lng": 44.7808534078774,
+  "source": "pages"
+ },
+ "თეატრი ჰარაკი მელიქიშვილის n20": {
+  "lat": null,
+  "lng": null,
+  "matched": null,
+  "source": "nominatim"
+ },
+ "თემურ ჩხეიძის სახელობის მცირე სცენა": {
+  "lat": null,
+  "lng": null,
+  "matched": null,
+  "source": "nominatim"
+ },
+ "თოჯინების თეატრი": {
+  "lat": 41.7131788,
+  "lng": 44.7937794,
+  "matched": "Tbilisi State Puppet Theatre, 136, David Aghmashenebeli Avenue, Chughureti, Kveda Chugureti, Chugureti District, Tbilisi",
+  "source": "nominatim"
+ },
+ "თოჯინების სახლი": {
+  "lat": 41.7186854445329,
+  "lng": 44.7888304800729,
+  "source": "pages"
+ },
+ "თუმანიშვილის თეატრი": {
+  "lat": 41.718708,
+  "lng": 44.789689,
+  "source": "pages"
+ },
+ "ილიას უნივერსიტეტის თეატრი": {
+  "lat": null,
+  "lng": null,
+  "matched": null,
+  "source": "nominatim"
+ },
+ "ილიაუნის თეატრი": {
+  "lat": 41.708783,
+  "lng": 44.770643,
+  "source": "pages"
+ },
+ "კ გამსახურდიას სახელობის სოხუმის სახელმწიფო დრამატული თეატრი": {
+  "lat": 41.7115654091182,
+  "lng": 44.792457070801,
+  "source": "pages"
+ },
+ "კახიძის მუსიკალური ცენტრი": {
+  "lat": null,
+  "lng": null,
+  "matched": null,
+  "source": "nominatim"
+ },
+ "კინოთეატრი ამირანი": {
+  "lat": 41.708362,
+  "lng": 44.785442,
+  "source": "pages"
+ },
+ "კინოსტუდია ქართული ფილმის პავილიონი": {
+  "lat": 41.7699633189384,
+  "lng": 44.7781641894506,
+  "source": "pages"
+ },
+ "ლოკო პარკი": {
+  "lat": null,
+  "lng": null,
+  "matched": null,
+  "source": "nominatim"
+ },
+ "ლუარსაბ ბორცვაძის ქ 14": {
+  "lat": 41.7110448019269,
+  "lng": 44.7852077208593,
+  "source": "pages"
+ },
+ "მარჯანიშვილის თეატრი": {
+  "lat": 41.708868,
+  "lng": 44.79458,
+  "source": "pages"
+ },
+ "მერაბ კოსტავას 45ბ": {
+  "lat": 41.7092498,
+  "lng": 44.7855125,
+  "matched": "45ბ, Merab Kostava Street, Vera, Mtatsminda District, Tbilisi, 0108, Georgia",
+  "source": "nominatim"
+ },
+ "მესხის სახელობის სტადიონი თბილისი": {
+  "lat": 41.710125,
+  "lng": 44.746067,
+  "source": "pages"
+ },
+ "მოზაიკოსი": {
+  "lat": 41.7188079825378,
+  "lng": 44.7666010963159,
+  "source": "pages"
+ },
+ "მოზარდ მაყურებელთა თეატრი": {
+  "lat": 41.7112834,
+  "lng": 44.7965348,
+  "matched": "Tbilisi Nodar Dumbadze Professional State Youth Theatre, 99/1, David Aghmashenebeli Avenue, Chughureti, Kveda Chugureti,",
+  "source": "nominatim"
+ },
+ "მტკვარზე": {
+  "lat": 41.7228131970849,
+  "lng": 44.7838167018547,
+  "source": "pages"
+ },
+ "მუტანტრადიო": {
+  "lat": 41.7052277830083,
+  "lng": 44.7962207576728,
+  "source": "pages"
+ },
+ "მწერალთა სახლი": {
+  "lat": 41.690241,
+  "lng": 44.799584,
+  "source": "pages"
+ },
+ "ნ დუმბაძის სახ მოზარდმაყურებელთა თეატრი": {
+  "lat": 41.711253,
+  "lng": 44.796138,
+  "source": "pages"
+ },
+ "ნალი სთეიჯ პაბი nali stage pub": {
+  "lat": 41.7049795344787,
+  "lng": 44.7909630501061,
+  "source": "pages"
+ },
+ "ნარი კერამიკის სტუდია": {
+  "lat": 41.704269692663,
+  "lng": 44.8061634181156,
+  "source": "pages"
+ },
+ "ოლიმპიური სასახლე": {
+  "lat": 41.7176925690639,
+  "lng": 44.7271863104253,
+  "source": "pages"
+ },
+ "ონორე": {
+  "lat": 41.716893139624,
+  "lng": 44.7977194576702,
+  "source": "pages"
+ },
+ "პროფკავშირების კულტურის ცენტრი": {
+  "lat": 41.7261281,
+  "lng": 44.7450759,
+  "matched": "Trade Unions House of Culture, 1ა, Ferdinand Tavadze Street, Saburtalo, Vedzisi, Kazbegi, Gotua, Saburtalo Street, Sabur",
+  "source": "nominatim"
+ },
+ "რესპუბლიკა republic": {
+  "lat": 41.7037401510783,
+  "lng": 44.791868496679,
+  "source": "pages"
+ },
+ "რესტორანი weller": {
+  "lat": 41.7158307589988,
+  "lng": 44.798303003633,
+  "source": "pages"
+ },
+ "რესტორანი მიორა": {
+  "lat": 41.720628602278,
+  "lng": 44.7945212329272,
+  "source": "pages"
+ },
+ "რესტორანი ნილო": {
+  "lat": 41.6951704407959,
+  "lng": 44.80402290262,
+  "source": "pages"
+ },
+ "რუსთაველის ეროვნული თეატრი დიდი დარბაზი": {
+  "lat": 41.6997682021453,
+  "lng": 44.797402,
+  "source": "pages"
+ },
+ "რუსთაველის თეატრის ექსპერიმენტული დარბაზი": {
+  "lat": null,
+  "lng": null,
+  "matched": null,
+  "source": "nominatim"
+ },
+ "რუსთაველის თეატრის მცირე დარბაზი": {
+  "lat": null,
+  "lng": null,
+  "matched": null,
+  "source": "nominatim"
+ },
+ "სალარიძის საკონცერტო დარბაზი": {
+  "lat": 41.7708366,
+  "lng": 44.7789138,
+  "matched": "Vakhtang Salaridze Concert Hall, Akaki Beliashvili Street, Dighomi Massive, Didube District, Tbilisi, 0159, Georgia",
+  "source": "nominatim"
+ },
+ "სამეფო უბნის თეატრი": {
+  "lat": 41.6922306,
+  "lng": 44.8036304,
+  "matched": "Royal District Theatre, 10, Gia Abesadze Street, Kala, Ortachala, Krtsanisi District, Tbilisi, 0108, Georgia",
+  "source": "nominatim"
+ },
+ "სასტუმრო ბილტმორი თბილისი": {
+  "lat": 41.7021674645485,
+  "lng": 44.7943113107461,
+  "source": "pages"
+ },
+ "სასტუმრო თბილისი მარიოტი": {
+  "lat": 41.699028,
+  "lng": 44.798086,
+  "source": "pages"
+ },
+ "სასტუმრო ონიქს თბილისი 12 ე სართული": {
+  "lat": 41.725736150922,
+  "lng": 44.7696892846544,
+  "source": "pages"
+ },
+ "საქართველოს ეროვნული ბიბლიოთეკა": {
+  "lat": 41.6967984021869,
+  "lng": 44.8014013112944,
+  "source": "pages"
+ },
+ "საქართველოს ეროვნული სიმფონიური ორკესტრის აუდიტორია": {
+  "lat": null,
+  "lng": null,
+  "matched": null,
+  "source": "nominatim"
+ },
+ "საქართველოს ფრანგული ინსტიტუტის მედიათეკა": {
+  "lat": 41.6970239855889,
+  "lng": 44.8005894675148,
+  "source": "pages"
+ },
+ "სტამბა": {
+  "lat": 41.705795,
+  "lng": 44.788157,
+  "source": "pages"
+ },
+ "სცენის აკადემიის თეატრი": {
+  "lat": 41.7313262939271,
+  "lng": 44.827391877729,
+  "source": "pages"
+ },
+ "სხვა ველი": {
+  "lat": 41.7055488154188,
+  "lng": 44.7808587478914,
+  "source": "pages"
+ },
+ "ტერასა ორბელიანზე terrace orbeliani": {
+  "lat": 41.6974864093598,
+  "lng": 44.8040418021431,
+  "source": "pages"
+ },
+ "ტექნიკური უნივერსიტეტის მე 2 კორპუსი": {
+  "lat": null,
+  "lng": null,
+  "matched": null,
+  "source": "nominatim"
+ },
+ "ქალაქი": {
+  "lat": 41.6562631,
+  "lng": 44.8788216,
+  "matched": "კომკავშირული ქალაქი \"ბორის ძნელაძე\", Tbilisi, Gardabani Municipality, Lower Kartli, 0114, Georgia",
+  "source": "nominatim"
+ },
+ "ქალაქის თეატრი": {
+  "lat": null,
+  "lng": null,
+  "matched": null,
+  "source": "nominatim"
+ },
+ "ქალაქის თეატრი city theatre": {
+  "lat": 41.7210805349886,
+  "lng": 44.7951603576714,
+  "source": "pages"
+ },
+ "ქართული სახვითი ხელოვნების მუზეუმი": {
+  "lat": 41.6972082,
+  "lng": 44.7995506,
+  "matched": "Georgian Museum of Fine Arts, 20, Lado Gudiashvili Street, Mtatsminda, Sololaki, Mtatsminda District, Tbilisi, 0108, Geo",
+  "source": "nominatim"
+ },
+ "ღვინის ქარხანა n1": {
+  "lat": 41.708348,
+  "lng": 44.780183,
+  "source": "pages"
+ },
+ "ღია სცენა თაკარა": {
+  "lat": null,
+  "lng": null,
+  "matched": null,
+  "source": "nominatim"
+ },
+ "ღია სცენა თაკარა ნაფეტვრებში": {
+  "lat": 41.7198173830948,
+  "lng": 44.684716772806,
+  "source": "pages"
+ },
+ "ყინულის არენა": {
+  "lat": 41.7965302918041,
+  "lng": 44.782458067038,
+  "source": "pages"
+ },
+ "შერატონ გრანდ მეტეხი პალასი": {
+  "lat": 41.6888093164957,
+  "lng": 44.8231424121535,
+  "source": "pages"
+ },
+ "ცამეტი tsameti club": {
+  "lat": 41.7188470224475,
+  "lng": 44.7463108405312,
+  "source": "pages"
+ },
+ "ცეში": {
+  "lat": 41.7070823792013,
+  "lng": 44.7888700231289,
+  "source": "pages"
+ },
+ "ჯენტლმენთა პალატა სასტუმრო ქისი": {
+  "lat": null,
+  "lng": null,
+  "matched": null,
+  "source": "nominatim"
+ },
+ "ჰილტონ გარდენ ინნ თბილისი ჭავჭავაძე": {
+  "lat": 41.7117061438997,
+  "lng": 44.7577569386197,
+  "source": "pages"
+ },
+ "ჰოთელს პრეფერენს ჰუალინგ თბილისი": {
+  "lat": 41.7154288,
+  "lng": 44.8738196,
+  "matched": "Hotels & Preference Hualing Tbilisi, Marshal Joseph Pilsudski Avenue, Varketili, Samgori District, Tbilisi, 0163, Georgi",
+  "source": "nominatim"
+ }
+}

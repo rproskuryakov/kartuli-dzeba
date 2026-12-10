@@ -11,7 +11,7 @@ from __future__ import annotations
 
 import logging
 from collections.abc import Iterable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import datetime
 from typing import Any
 
@@ -21,6 +21,7 @@ from .common import merge_languages, tbilisi_now
 from .models import SourceEvent
 from .incremental import record_pages
 from .place import in_tbilisi
+from .venues import venue_geo
 from .store import connect_with_retry, database_url, unmapped_categories, upsert_events
 
 logger = logging.getLogger(__name__)
@@ -39,6 +40,8 @@ def select_events(records: Iterable[SourceEvent], now: datetime) -> Selection:
     """Merges languages, then keeps the upcoming sessions in (or possibly in) Tbilisi."""
     out = Selection(events=[])
     for e in merge_languages(records):
+        if e.geo is None and (geo := venue_geo(e)):
+            e = replace(e, geo=geo)
         if e.start < now:
             out.past += 1
         elif in_tbilisi(e) is False:
