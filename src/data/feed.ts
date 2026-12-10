@@ -73,7 +73,7 @@ export async function loadFeed(
   // crawled events with pictures fill the remaining slots.
   const curated = sanityToEvents(await (options.sanityEvents ?? sanityFetch)(), now);
   const merged = mergeSanityEvents(rowsToEvents(rows, now), curated);
-  const events = pickFeatured(merged, Math.max(0, 6 - merged.filter((e) => e.featured).length));
+  const events = pickFeatured(merged, Math.max(0, 5 - merged.filter((e) => e.featured).length));
   if (events.length === 0) {
     // An empty page would replace a good one, so a build with no events is a failed build.
     throw new Error('The events database has no upcoming events; refusing to build an empty site');

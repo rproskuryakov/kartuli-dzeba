@@ -162,7 +162,7 @@ The home page is one static page with three columns on desktop (filters, list, p
 - **The list** is in date order, in sections by day part (morning and afternoon, evening from 18:00, late from 22:00), with the day named when the list spans several days; with free-text words it is in relevance order under "Best matches". It shows 20 events at a time with "Show more".
 - **The URL** keeps the typed text in `?q=` and, once an option was clicked, the filters in `when`, `time`, `price`, `cat` and `district`, so a filtered view can be shared.
 - **Without JavaScript** every event is still in the page as a row with a link to its own page; the script only shows, hides and reorders the rows and fills the preview from the embedded feed.
-- **Editors' picks** (events marked `featured`, up to six) sit in a short strip above the list.
+- **Editors' picks** (events marked `featured`, up to five) sit in a short strip above the list.
 
 Colours switch between a light theme and a dark one that follows the system setting. Tap targets are at least 40 px on phones.
 
