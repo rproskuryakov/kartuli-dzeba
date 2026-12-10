@@ -2,6 +2,7 @@
 import { BOOKING_LABELS, CATEGORIES, type TbilisiEvent } from '../data/events.ts';
 import { googleCalendarUrl } from '../lib/calendar.ts';
 import { dateBlock, priceLabel, timeLabel } from '../lib/format.ts';
+import { eventPath } from '../lib/seo.ts';
 import EventImage from './EventImage.astro';
 
 interface Props {
@@ -37,7 +38,7 @@ const more = event.moreStarts?.length ?? 0;
       <time datetime={event.start}>{timeLabel(event)}</time>{' · '}{[event.venue, event.district].filter(Boolean).join(', ')}
       {more > 0 && ` · +${more} more ${more === 1 ? 'date' : 'dates'}`}
     </p>
-    <h3 class="card-title" id={titleId}>{event.title}</h3>
+    <h3 class="card-title" id={titleId}><a href={eventPath(event)}>{event.title}</a></h3>
     {event.titleKa && <p class="card-ka" lang="ka">{event.titleKa}</p>}
     {event.description && <p class="card-desc">{event.description}</p>}
     <ul class="card-cats">

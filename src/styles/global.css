@@ -1103,3 +1103,9 @@ h1 {
     opacity: 0.4;
   }
 }
+
+/* Event detail page */
+.event-page-image { width: 100%; height: auto; border-radius: 0.5rem; }
+.event-facts { display: grid; grid-template-columns: max-content 1fr; gap: 0.35rem 1rem; }
+.event-facts dt { font-weight: 600; }
+.event-facts dd { margin: 0; }

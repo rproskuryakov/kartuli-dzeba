@@ -2,11 +2,14 @@
 import { Font } from 'astro:assets';
 import EventCard from '../components/EventCard.astro';
 import FeaturedCarousel from '../components/FeaturedCarousel.astro';
+import Seo from '../components/Seo.astro';
 import LangMenu from '../components/LangMenu.astro';
 import TipMenu from '../components/TipMenu.astro';
 import { feed } from '../data/feed.ts';
 import { FIXTURE_EXAMPLES, LIVE_CANDIDATES, pickExamples } from '../lib/examples.ts';
 import { parseQuery, searchEvents } from '../lib/search.ts';
+import { itemListJsonLd, websiteJsonLd } from '../lib/seo.ts';
+import { SITE_DESCRIPTION, SITE_NAME } from '../config.ts';
 import '../styles/global.css';
 
 const { events, now: nowIso, live } = await feed();
@@ -34,8 +37,13 @@ const examples = live ? pickExamples(LIVE_CANDIDATES, events, new Date()) : FIXT
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>What's on in Tbilisi</title>
-    <meta name="description" content="What's on in Tbilisi: concerts, theatre, nightlife and more, with plain-language search." />
+    <Seo
+      title="What's on in Tbilisi · kartuli dzeba"
+      description={SITE_DESCRIPTION}
+      path="/"
+      noindex={!live}
+      jsonLd={live ? [websiteJsonLd(Astro.site!, SITE_NAME, SITE_DESCRIPTION), itemListJsonLd(initial.slice(0, 50), Astro.site!)] : []}
+    />
     <meta name="theme-color" content="#fdfdfd" />
     <Font cssVariable="--font-code" preload />
     <Font cssVariable="--font-georgian" />

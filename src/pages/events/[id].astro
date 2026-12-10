@@ -1,0 +1,90 @@
+---
+import type { GetStaticPaths } from 'astro';
+import { Font } from 'astro:assets';
+import EventImage from '../../components/EventImage.astro';
+import Seo from '../../components/Seo.astro';
+import { BOOKING_LABELS, CATEGORIES, type TbilisiEvent } from '../../data/events.ts';
+import { feed } from '../../data/feed.ts';
+import { googleCalendarUrl } from '../../lib/calendar.ts';
+import { priceLabel } from '../../lib/format.ts';
+import { eventJsonLd, eventPath, eventSummary } from '../../lib/seo.ts';
+import '../../styles/global.css';
+
+export const getStaticPaths = (async () => {
+  const { events, live } = await feed();
+  return events.map((event) => ({ params: { id: event.id }, props: { event, live } }));
+}) satisfies GetStaticPaths;
+
+const { event, live } = Astro.props as { event: TbilisiEvent; live: boolean };
+const summary = eventSummary(event);
+const remoteImage = event.image && 'url' in event.image ? event.image.url : undefined;
+const fmt = (d: string) =>
+  new Intl.DateTimeFormat('en-GB', {
+    timeZone: 'Asia/Tbilisi',
+    weekday: 'long',
+    day: 'numeric',
+    month: 'long',
+    hour: '2-digit',
+    minute: '2-digit',
+    hourCycle: 'h23',
+  }).format(new Date(d));
+const starts = [event.start, ...(event.moreStarts ?? [])];
+---
+
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <Seo
+      title={`${event.title} · Tbilisi · kartuli dzeba`}
+      description={summary}
+      path={eventPath(event)}
+      type="article"
+      image={remoteImage}
+      noindex={!live}
+      jsonLd={live ? [eventJsonLd(event, Astro.site!)] : []}
+    />
+    <meta name="theme-color" content="#fdfdfd" />
+    <Font cssVariable="--font-code" preload />
+    <Font cssVariable="--font-georgian" />
+  </head>
+  <body>
+    <header class="masthead">
+      <div class="masthead-id">
+        <p class="brand"><a href="/">kartuli dzeba</a> <span lang="ka">ქართული ძებნა</span></p>
+      </div>
+    </header>
+
+    <main class="submit event-page">
+      <p><a href="/">← All events in Tbilisi</a></p>
+      <h1>{event.title}</h1>
+      {event.titleKa && <p lang="ka">{event.titleKa}</p>}
+      <EventImage event={event} class="event-page-image" sizes="(max-width: 720px) 100vw, 680px" loading="eager" />
+      <p>{summary}</p>
+      <dl class="event-facts">
+        <dt>{starts.length > 1 ? 'Dates' : 'When'}</dt>
+        <dd>
+          {starts.map((s) => <div><time datetime={s}>{fmt(s)}</time></div>)}
+        </dd>
+        <dt>Where</dt>
+        <dd>{[event.venue, event.district, 'Tbilisi'].filter(Boolean).join(', ')}</dd>
+        <dt>Price</dt>
+        <dd>{priceLabel(event)}</dd>
+        {event.categories.length > 0 && <><dt>Type</dt><dd>{event.categories.map((c) => CATEGORIES[c].label).join(', ')}</dd></>}
+      </dl>
+      <p>
+        {
+          event.booking && (
+            <a class="book-btn" href={event.booking.url} target="_blank" rel="noopener">
+              {BOOKING_LABELS[event.booking.kind]}
+            </a>
+          )
+        }
+        <a href={googleCalendarUrl(event)} target="_blank" rel="noopener">Add to Google Calendar</a>
+        {' · '}
+        <a href={`/calendar/${event.id}.ics`}>Download .ics</a>
+      </p>
+    </main>
+  </body>
+</html>

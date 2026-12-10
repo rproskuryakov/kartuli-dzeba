@@ -1,0 +1,38 @@
+---
+import { SITE_NAME } from '../config.ts';
+import { absoluteUrl, jsonLdScript } from '../lib/seo.ts';
+
+interface Props {
+  title: string;
+  description: string;
+  /** Path of this page, e.g. "/submit". Becomes the canonical link. */
+  path: string;
+  /** Keep the page out of search results (demo data, error pages). */
+  noindex?: boolean;
+  /** Absolute URL of a picture to show in link previews. */
+  image?: string;
+  type?: 'website' | 'article';
+  jsonLd?: unknown[];
+}
+
+const { title, description, path, noindex = false, image, type = 'website', jsonLd = [] } = Astro.props;
+const url = absoluteUrl(Astro.site!, path);
+---
+
+<title>{title}</title>
+<meta name="description" content={description} />
+<link rel="canonical" href={url} />
+<meta name="robots" content={noindex ? 'noindex, nofollow' : 'index, follow, max-image-preview:large'} />
+<meta property="og:site_name" content={SITE_NAME} />
+<meta property="og:type" content={type} />
+<meta property="og:title" content={title} />
+<meta property="og:description" content={description} />
+<meta property="og:url" content={url} />
+<meta property="og:locale" content="en_GB" />
+{image && <meta property="og:image" content={image} />}
+<meta name="twitter:card" content={image ? 'summary_large_image' : 'summary'} />
+<meta name="twitter:title" content={title} />
+<meta name="twitter:description" content={description} />
+{image && <meta name="twitter:image" content={image} />}
+<link rel="alternate" type="text/plain" href="/llms.txt" title="llms.txt" />
+{jsonLd.map((data) => <script type="application/ld+json" set:html={jsonLdScript(data)} />)}
