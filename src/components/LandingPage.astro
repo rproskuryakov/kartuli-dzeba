@@ -1,4 +1,7 @@
 ---
+import LangMenu from './LangMenu.astro';
+import SubmitLink from './SubmitLink.astro';
+import TipMenu from './TipMenu.astro';
 import { Font } from 'astro:assets';
 import { SITE_NAME } from '../config.ts';
 import { feed } from '../data/feed.ts';
@@ -38,7 +41,7 @@ const breadcrumb = {
       noindex={!live}
       jsonLd={live ? [breadcrumb, itemListJsonLd(page.events.slice(0, 50), site)] : []}
     />
-    <meta name="theme-color" content="#fdfdfd" />
+    <meta name="theme-color" content="#000000" />
     <Font cssVariable="--font-code" preload />
     <Font cssVariable="--font-georgian" />
   </head>
@@ -46,6 +49,11 @@ const breadcrumb = {
     <header class="masthead">
       <div class="masthead-id">
         <p class="brand"><a href="/">kartuli dzeba</a> <span lang="ka">ქართული ძებნა</span></p>
+      </div>
+      <div class="header-actions">
+        <SubmitLink />
+        <LangMenu />
+        <TipMenu />
       </div>
     </header>
 

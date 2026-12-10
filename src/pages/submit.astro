@@ -1,4 +1,7 @@
 ---
+import LangMenu from '../components/LangMenu.astro';
+import SubmitLink from '../components/SubmitLink.astro';
+import TipMenu from '../components/TipMenu.astro';
 import { Font } from 'astro:assets';
 import Seo from '../components/Seo.astro';
 import SiteFooter from '../components/SiteFooter.astro';
@@ -15,7 +18,7 @@ const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Tbilisi' }).for
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <Seo title="Submit an event · kartuli dzeba" description="Tell us about an event in Tbilisi. We check every submission before it is listed." path="/submit" />
-    <meta name="theme-color" content="#fdfdfd" />
+    <meta name="theme-color" content="#000000" />
     <Font cssVariable="--font-code" preload />
     <Font cssVariable="--font-georgian" />
   </head>
@@ -23,6 +26,11 @@ const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Tbilisi' }).for
     <header class="masthead">
       <div class="masthead-id">
         <p class="brand"><a href="/">kartuli dzeba</a> <span lang="ka">ქართული ძებნა</span></p>
+      </div>
+      <div class="header-actions">
+        <SubmitLink />
+        <LangMenu />
+        <TipMenu />
       </div>
     </header>
 

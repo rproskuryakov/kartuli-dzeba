@@ -1,6 +1,6 @@
 ---
 import { BOOKING_LABELS, CATEGORIES, type TbilisiEvent } from '../data/events.ts';
-import { googleCalendarUrl } from '../lib/calendar.ts';
+import AddToCalendar from './AddToCalendar.astro';
 import { dateBlock, priceLabel, timeLabel } from '../lib/format.ts';
 import { eventPath } from '../lib/seo.ts';
 import EventImage from './EventImage.astro';
@@ -15,65 +15,51 @@ const ongoing = Boolean(event.end) && Date.parse(event.end!) - Date.parse(event.
 const titleId = `title-${event.id}`;
 const booking = event.booking;
 const walkIn = event.priceGel === 0 ? 'No booking needed' : 'Pay at the door';
+const hash = (id: string) => [...id].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 0);
 const more = event.moreStarts?.length ?? 0;
 ---
 
 <article class="card" id={`event-${event.id}`} data-id={event.id} aria-labelledby={titleId} tabindex="-1">
-  <EventImage event={event} class="card-image" sizes="(max-width: 720px) calc(100vw - 2rem), 380px" />
-  <div class="card-date">
-    {
-      ongoing ? (
-        <span class="card-ongoing">Now on</span>
-      ) : (
-        <>
-          <span class="card-dow">{date.weekday}</span>
-          <span class="card-day">{date.day}</span>
-          <span class="card-month">{date.month}</span>
-        </>
-      )
-    }
+  <div class="card-media" style={`--tint: var(--g${(hash(event.id) % 6) + 1})`}>
+    <EventImage event={event} class="card-image" sizes="(max-width: 720px) calc(100vw - 2rem), 380px" />
+    <span class="card-pill">
+      {ongoing ? 'Now on' : `${date.weekday} ${date.day} ${date.month}`}{' · '}<time datetime={event.start}>{timeLabel(event)}</time>
+    </span>
   </div>
   <div class="card-body">
-    <p class="card-meta">
-      <time datetime={event.start}>{timeLabel(event)}</time>{' · '}{[event.venue, event.district].filter(Boolean).join(', ')}
-      {more > 0 && ` · +${more} more ${more === 1 ? 'date' : 'dates'}`}
-    </p>
     <h3 class="card-title" id={titleId}><a href={eventPath(event)}>{event.title}</a></h3>
     {event.titleKa && <p class="card-ka" lang="ka">{event.titleKa}</p>}
+    <p class="card-meta">
+      {[event.venue, event.district].filter(Boolean).join(', ')}
+      {more > 0 && ` · +${more} more ${more === 1 ? 'date' : 'dates'}`}
+    </p>
     {event.description && <p class="card-desc">{event.description}</p>}
     <ul class="card-cats">
       {event.categories.map((c) => <li>{CATEGORIES[c].label}</li>)}
     </ul>
-    <div class="card-book">
-      {
-        booking ? (
-          <a
-            class="book-btn"
-            href={booking.url}
-            target="_blank"
-            rel="noopener"
-            aria-label={`${BOOKING_LABELS[booking.kind]}: ${event.title} (opens in a new tab)`}
-          >
-            {BOOKING_LABELS[booking.kind]}
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17 17 7M9 7h8v8"></path></svg>
-          </a>
-        ) : (
-          <span class="walk-in">{walkIn}</span>
-        )
-      }
+    <div class="card-foot">
+      <p class:list={['card-price', { free: event.priceGel === 0 }]}>{priceLabel(event)}</p>
+      <div class="card-actions">
+      <div class="card-book">
+        {
+          booking ? (
+            <a
+              class="book-btn"
+              href={booking.url}
+              target="_blank"
+              rel="noopener"
+              aria-label={`${BOOKING_LABELS[booking.kind]}: ${event.title} (opens in a new tab)`}
+            >
+              {BOOKING_LABELS[booking.kind]}
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17 17 7M9 7h8v8"></path></svg>
+            </a>
+          ) : (
+            <span class="walk-in">{walkIn}</span>
+          )
+        }
+      </div>
+      <AddToCalendar event={event} />
+      </div>
     </div>
-    <p class="card-cal">
-      <svg viewBox="0 0 24 24" aria-hidden="true">
-        <rect x="4" y="5" width="16" height="15" rx="2"></rect><path d="M8 3v4M16 3v4M4 10h16M12 13v4M10 15h4"></path>
-      </svg>
-      <a href={googleCalendarUrl(event)} target="_blank" rel="noopener" aria-label={`Add ${event.title} to Google Calendar`}>Google</a>
-      <span aria-hidden="true">·</span>
-      <a
-        href={`/calendar/${event.id}.ics`}
-        download={`${event.id}.ics`}
-        aria-label={`Download ${event.title} as a calendar file for Apple Calendar or Outlook`}>Apple / Outlook</a
-      >
-    </p>
   </div>
-  <p class:list={['card-price', { free: event.priceGel === 0 }]}>{priceLabel(event)}</p>
 </article>

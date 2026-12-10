@@ -4,13 +4,14 @@
  * The page layout is this project's own.
  */
 :root {
-  --background: #fdfdfd;
-  --foreground: #282728;
-  --accent: #006cac;
+  color-scheme: dark;
+  --background: #000000;
+  --foreground: #f1ece7;
+  --accent: #e5533a;
   --accent-foreground: #ffffff;
-  --muted: #e6e6e6;
-  --muted-foreground: #6b7280;
-  --border: #ece9e9;
+  --muted: #2a2623;
+  --muted-foreground: #9a9087;
+  --border: #2a2623;
 
   /* Georgian first: its faces cover only Georgian characters, so all other text uses the code font. */
   --font: var(--font-georgian), var(--font-code), ui-monospace, monospace;
@@ -234,7 +235,7 @@ button {
   background: var(--background);
   border: 1px solid var(--muted-foreground);
   border-radius: 4px;
-  box-shadow: 0 8px 24px -12px rgb(40 39 40 / 0.35);
+  box-shadow: 0 8px 24px -12px rgb(0 0 0 / 0.7);
 }
 
 .menu-panel p {
@@ -427,7 +428,7 @@ h1 {
   background: var(--background);
   border: 1px solid var(--muted-foreground);
   border-radius: 4px;
-  box-shadow: 0 8px 24px -12px rgb(40 39 40 / 0.35);
+  box-shadow: 0 8px 24px -12px rgb(0 0 0 / 0.7);
 }
 
 .suggestion {
@@ -721,17 +722,18 @@ h1 {
   object-fit: cover;
   margin-bottom: 0.4rem;
   border: 1px solid var(--border);
-  border-radius: 4px;
+  border-radius: 12px;
 }
 
 .slide-price {
   position: absolute;
   top: 0.6rem;
   right: 0.6rem;
-  padding: 0.1rem 0.45rem;
-  border-radius: 4px;
-  background: var(--background);
-  font-size: 0.8rem;
+  padding: 0.25rem 0.65rem;
+  border-radius: 999px;
+  background: var(--accent);
+  color: #fff;
+  font-size: 0.85rem;
   font-weight: 600;
 }
 
@@ -806,17 +808,20 @@ h1 {
 
 .card {
   position: relative;
-  display: grid;
-  grid-template-columns: 4.25rem 1fr;
+  display: flex;
+  flex-direction: column;
   background: var(--background);
   border: 1px solid var(--border);
-  border-radius: 4px;
+  border-radius: 12px;
   overflow: hidden;
-  transition: border-color 0.15s ease;
+  scroll-margin-top: 1rem;
+  transition: border-color 0.15s ease, transform 0.15s ease, box-shadow 0.15s ease;
 }
 
 .card:hover {
   border-color: var(--muted-foreground);
+  transform: translateY(-2px);
+  box-shadow: 0 6px 18px -10px #e5533a55;
 }
 
 .card:focus {
@@ -836,139 +841,158 @@ h1 {
   }
 }
 
-.card {
-  scroll-margin-top: 1rem;
+/* Gradient tints behind pictures, and in place of one when an event has none. */
+:root {
+  --g1: linear-gradient(160deg, #c9533d, #7a2e22);
+  --g2: linear-gradient(160deg, #4f8a8a, #24413f);
+  --g3: linear-gradient(160deg, #b8923f, #5b4a2a);
+  --g4: linear-gradient(160deg, #7a64b8, #3a2f5a);
+  --g5: linear-gradient(160deg, #5aa06b, #2f5a3a);
+  --g6: linear-gradient(160deg, #b8628f, #5a2f48);
+}
+
+.card-media {
+  position: relative;
+  aspect-ratio: 16 / 6;
+  background: var(--tint);
 }
 
 .card-image {
-  grid-column: 1 / -1;
   display: block;
   width: 100%;
-  height: auto;
-  aspect-ratio: 3 / 1;
+  height: 100%;
   object-fit: cover;
   object-position: 50% 80%;
-  border-bottom: 1px solid var(--border);
 }
 
-.card-date {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: flex-start;
-  padding: 1rem 0.25rem;
-  border-right: 1px solid var(--border);
-  color: var(--muted-foreground);
-  text-align: center;
-}
-
-.card-dow,
-.card-month {
-  font-size: 0.72rem;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-}
-
-.card-day {
-  font-size: 1.85rem;
-  font-weight: 700;
-  line-height: 1.15;
-  color: var(--accent);
-}
-
-.card-ongoing {
-  writing-mode: vertical-rl;
-  transform: rotate(180deg);
-  font-size: 0.75rem;
+.card-pill {
+  position: absolute;
+  top: 0.6rem;
+  left: 0.65rem;
+  padding: 0.3rem 0.75rem;
+  border-radius: 999px;
+  background: var(--accent);
+  color: #fff;
+  font-size: 0.95rem;
   font-weight: 600;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-  color: var(--accent);
+  line-height: 1.2;
 }
 
 .card-body {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
   min-width: 0;
-  padding: 0.9rem 4.5rem 1rem 1rem;
-}
-
-/* With an image the price badge sits on the picture, so the text can use the full width. */
-.card:has(.card-image) .card-body {
-  padding-right: 1rem;
-}
-
-.card-meta {
-  margin: 0 0 0.35rem;
-  font-size: 0.78rem;
-  color: var(--muted-foreground);
-}
-
-.card-meta time {
-  font-weight: 600;
-  color: var(--foreground);
+  padding: 0.6rem 0.8rem 0.7rem;
 }
 
 .card-title {
-  display: inline;
   margin: 0;
-  font-size: 1.1rem;
+  font-size: 1rem;
   font-weight: 500;
   line-height: 1.35;
-  color: var(--accent);
+}
+
+.card-title a {
+  color: var(--foreground);
   text-decoration: underline dashed transparent;
   text-underline-offset: 4px;
 }
 
-.card:hover .card-title {
+.card:hover .card-title a {
   text-decoration-color: currentColor;
 }
 
 .card-ka {
-  margin: 0.2rem 0 0;
+  margin: 0.15rem 0 0;
   font-size: 0.85rem;
   color: var(--muted-foreground);
 }
 
+.card-meta {
+  margin: 0.25rem 0 0;
+  font-size: 0.78rem;
+  color: var(--muted-foreground);
+}
+
 .card-desc {
-  margin: 0.5rem 0 0.75rem;
-  font-size: 0.85rem;
-  line-height: 1.55;
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  margin: 0.35rem 0 0;
+  font-size: 0.82rem;
+  line-height: 1.45;
 }
 
 .card-cats {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.35rem 0.8rem;
-  margin: 0;
+  gap: 0.3rem;
+  margin: 0.45rem 0 0;
   padding: 0;
   list-style: none;
 }
 
 .card-cats li {
-  border-bottom: 2px dashed var(--foreground);
-  font-size: 0.78rem;
+  padding: 0.1rem 0.55rem;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  font-size: 0.72rem;
+  color: var(--muted-foreground);
 }
 
-.card-cats li::before {
-  content: '#';
-  opacity: 0.6;
+.card-foot {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  margin-top: auto;
+  padding-top: 0.55rem;
+}
+
+/* Booking and calendar buttons: same height, equal width, side by side. */
+.card-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.5rem;
+}
+
+.card-actions .card-book,
+.card-actions .cal-menu {
+  min-width: 0;
+  margin: 0;
+}
+
+.card-actions .book-btn,
+.card-actions .walk-in,
+.card-actions .cal-menu summary {
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 44px;
+  min-height: 44px;
+  padding: 0 0.5rem;
+  font-size: 0.82rem;
+  text-align: center;
+  white-space: nowrap;
+}
+
+.card-actions .cal-panel {
+  right: 0;
+  left: auto;
 }
 
 .card-price {
-  position: absolute;
-  top: 0.9rem;
-  right: 0.9rem;
   margin: 0;
-  padding: 0.1rem 0.45rem;
-  border: 1px solid var(--muted-foreground);
-  border-radius: 4px;
-  background: var(--background);
   font-weight: 600;
-  font-size: 0.8rem;
+  font-size: 0.9rem;
+  color: #5fc27a;
 }
 
-/* The booking button is the card's main action. */
-.card-book {
-  margin-top: 0.9rem;
+.card-price.free {
+  color: #5fc27a;
 }
 
 .book-btn {
@@ -978,10 +1002,10 @@ h1 {
   min-height: 44px;
   padding: 0 1rem;
   border: 1px solid var(--accent);
-  border-radius: 4px;
+  border-radius: 8px;
   background: var(--accent);
   color: var(--accent-foreground);
-  font-size: 0.88rem;
+  font-size: 0.85rem;
   font-weight: 600;
   text-decoration: none;
   transition: background-color 0.15s ease, color 0.15s ease;
@@ -1006,35 +1030,40 @@ h1 {
   display: inline-flex;
   align-items: center;
   min-height: 44px;
-  font-size: 0.8rem;
-  color: var(--muted-foreground);
-}
-
-.walk-in::before {
-  content: '✓';
-  margin-right: 0.4rem;
-  color: var(--accent);
-}
-
-/* On phones the button spans the card, an easy target for a thumb. */
-@media (max-width: 640px) {
-  .book-btn {
-    justify-content: center;
-    width: 100%;
-  }
-}
-
-.card-cal {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0 0.5rem;
-  margin: 0.5rem 0 -0.5rem;
+  padding: 0 0.8rem;
+  border: 1px solid var(--border);
+  border-radius: 8px;
   font-size: 0.78rem;
   color: var(--muted-foreground);
 }
 
-.card-cal svg {
+/* Add to calendar -------------------------------------------------------- */
+
+.cal-menu {
+  position: relative;
+  margin-top: 0.5rem;
+}
+
+.cal-menu summary {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  min-height: 40px;
+  padding: 0 0.8rem;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  font-size: 0.8rem;
+  color: var(--foreground);
+  list-style: none;
+  cursor: pointer;
+  user-select: none;
+}
+
+.cal-menu summary::-webkit-details-marker {
+  display: none;
+}
+
+.cal-menu summary svg {
   width: 1rem;
   height: 1rem;
   fill: none;
@@ -1044,23 +1073,64 @@ h1 {
   stroke-linejoin: round;
 }
 
-.card-cal a {
-  display: inline-flex;
-  align-items: center;
-  min-height: 36px;
-  color: var(--accent);
-  text-decoration: underline dashed transparent;
-  text-underline-offset: 4px;
-}
-
-.card-cal a:hover {
-  text-decoration-color: currentColor;
-}
-
-.card-price.free {
+.cal-menu summary:hover,
+.cal-menu[open] summary {
   border-color: var(--accent);
-  background: var(--accent);
-  color: var(--accent-foreground);
+  color: var(--accent);
+}
+
+.cal-panel {
+  position: absolute;
+  z-index: 10;
+  bottom: calc(100% + 0.25rem);
+  left: 0;
+  min-width: 13rem;
+  margin: 0;
+  padding: 0.25rem;
+  list-style: none;
+  border: 1px solid var(--muted-foreground);
+  border-radius: 8px;
+  background: var(--background);
+  box-shadow: 0 8px 24px -12px rgb(0 0 0 / 0.7);
+}
+
+.cal-panel a {
+  display: flex;
+  align-items: center;
+  min-height: 40px;
+  padding: 0 0.7rem;
+  border-radius: 6px;
+  font-size: 0.85rem;
+  color: var(--foreground);
+  text-decoration: none;
+}
+
+.cal-panel a:hover,
+.cal-panel a:focus-visible {
+  background: var(--muted);
+  color: var(--accent);
+}
+
+.event-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 0.6rem;
+  margin: 1.25rem 0;
+}
+
+.event-actions .cal-menu {
+  margin-top: 0;
+}
+
+.event-actions .cal-menu summary,
+.event-actions .book-btn {
+  min-height: 44px;
+}
+
+.event-actions .cal-panel {
+  bottom: auto;
+  top: calc(100% + 0.25rem);
 }
 
 .empty {
@@ -1227,7 +1297,7 @@ h1 {
 }
 
 .submit [aria-invalid] {
-  border-color: #b42318;
+  border-color: #f87171;
 }
 
 .field-row {
@@ -1245,7 +1315,7 @@ h1 {
 }
 
 .field-error {
-  color: #b42318;
+  color: #f87171;
 }
 
 .field-error:empty {
@@ -1422,4 +1492,26 @@ h1 {
   .pager-status {
     order: 3;
   }
+}
+
+/* Buttons inside .submit pages (event pages) keep their own colours, not the link style. */
+.submit a.book-btn {
+  color: var(--accent-foreground);
+  text-decoration: none;
+}
+
+.submit a.book-btn:hover {
+  background: var(--background);
+  color: var(--accent);
+}
+
+.submit .cal-panel a {
+  color: var(--foreground);
+  text-decoration: none;
+}
+
+.submit .cal-panel a:hover,
+.submit .cal-panel a:focus-visible {
+  background: var(--muted);
+  color: var(--accent);
 }

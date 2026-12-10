@@ -1,11 +1,14 @@
 ---
+import LangMenu from '../../components/LangMenu.astro';
+import SubmitLink from '../../components/SubmitLink.astro';
+import TipMenu from '../../components/TipMenu.astro';
 import type { GetStaticPaths } from 'astro';
 import { Font } from 'astro:assets';
 import EventImage from '../../components/EventImage.astro';
 import Seo from '../../components/Seo.astro';
 import { BOOKING_LABELS, CATEGORIES, type TbilisiEvent } from '../../data/events.ts';
 import { feed } from '../../data/feed.ts';
-import { googleCalendarUrl } from '../../lib/calendar.ts';
+import AddToCalendar from '../../components/AddToCalendar.astro';
 import { priceLabel } from '../../lib/format.ts';
 import { eventJsonLd, eventPath, eventSummary } from '../../lib/seo.ts';
 import '../../styles/global.css';
@@ -45,7 +48,7 @@ const starts = [event.start, ...(event.moreStarts ?? [])];
       noindex={!live}
       jsonLd={live ? [eventJsonLd(event, Astro.site!)] : []}
     />
-    <meta name="theme-color" content="#fdfdfd" />
+    <meta name="theme-color" content="#000000" />
     <Font cssVariable="--font-code" preload />
     <Font cssVariable="--font-georgian" />
   </head>
@@ -53,6 +56,11 @@ const starts = [event.start, ...(event.moreStarts ?? [])];
     <header class="masthead">
       <div class="masthead-id">
         <p class="brand"><a href="/">kartuli dzeba</a> <span lang="ka">ქართული ძებნა</span></p>
+      </div>
+      <div class="header-actions">
+        <SubmitLink />
+        <LangMenu />
+        <TipMenu />
       </div>
     </header>
 
@@ -73,7 +81,7 @@ const starts = [event.start, ...(event.moreStarts ?? [])];
         <dd>{priceLabel(event)}</dd>
         {event.categories.length > 0 && <><dt>Type</dt><dd>{event.categories.map((c) => CATEGORIES[c].label).join(', ')}</dd></>}
       </dl>
-      <p>
+      <div class="event-actions">
         {
           event.booking && (
             <a class="book-btn" href={event.booking.url} target="_blank" rel="noopener">
@@ -81,10 +89,8 @@ const starts = [event.start, ...(event.moreStarts ?? [])];
             </a>
           )
         }
-        <a href={googleCalendarUrl(event)} target="_blank" rel="noopener">Add to Google Calendar</a>
-        {' · '}
-        <a href={`/calendar/${event.id}.ics`}>Download .ics</a>
-      </p>
+        <AddToCalendar event={event} />
+      </div>
     </main>
   </body>
 </html>
