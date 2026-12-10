@@ -53,7 +53,7 @@ Tbilisi City Hall publishes no feed: /rss and /feed on [tbilisi.gov.ge](https://
 | --- | --- | --- |
 | [Tbilisi City Hall](https://tbilisi.gov.ge) | None; /rss and /feed return 404 | Page watch; source of truth for confirmation |
 | [Georgia Today](https://georgiatoday.ge) | /feed/ is broken (500, now HTML); the WordPress REST API `/wp-json/wp/v2/posts` works and is what the watcher reads | Covers City Hall events such as the tree lighting and Tbilisoba |
-| [1tv.ge](https://1tv.ge) | Not checked; access varies by client (200 from a home connection, a Cloudflare challenge from a cloud sandbox) | Public broadcaster; reports City Hall events in English |
+| [1tv.ge](https://1tv.ge) | Its RSS feed and REST API are stale (nothing newer than mid-2026), so the watcher parses the Georgian front page: `/news/<slug>/` cards with a title and a Tbilisi-time date; about 70 latest articles per fetch. Access varies by client (200 from a home connection, a Cloudflare challenge from a cloud sandbox) | Public broadcaster; reports City Hall events in English |
 | [Interpressnews](https://www.interpressnews.ge/en/) | /en/feed returns HTML, not RSS | Georgian and English news; page parse |
 | [Business Insider Georgia](https://www.businessinsider.ge) | None found | Carries City Hall announcements |
 | [newsgeorgia.ge](https://newsgeorgia.ge/feed/) | RSS | Russian-language general news; event coverage unchecked |
@@ -96,7 +96,7 @@ biletebi.ge works with plain HTTP: its event data is embedded in the page's Next
 
 News never publishes an event by itself. It creates a draft that an editor completes in Sanity, because articles rarely give an exact time and venue.
 
-Built so far: `ingest/src/kartuli_ingest/news.py` polls the Civil.ge and newsgeorgia.ge feeds and reads Georgia Today through its public WordPress REST API (`/wp-json/wp/v2/posts`; its RSS feed is broken), keeps items that match the keywords (English, Georgian, Russian stems) and writes them to the Postgres table `news_candidates` with status `new`, until Sanity exists. `uv run python -m kartuli_ingest.news` (`--dry-run` prints matches); the crawl workflow runs it after the spiders. 1tv.ge, Interpressnews and Business Insider Georgia are not covered yet.
+Built so far: `ingest/src/kartuli_ingest/news.py` polls the Civil.ge and newsgeorgia.ge feeds and reads Georgia Today through its public WordPress REST API (`/wp-json/wp/v2/posts`; its RSS feed is broken), keeps items that match the keywords (English, Georgian, Russian stems) and writes them to the Postgres table `news_candidates` with status `new`, until Sanity exists. `uv run python -m kartuli_ingest.news` (`--dry-run` prints matches); the crawl workflow runs it after the spiders. 1tv.ge is read from its front page; Interpressnews and Business Insider Georgia are not covered yet.
 
 ### Adapter contract
 

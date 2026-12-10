@@ -9,7 +9,8 @@ completes or rejects it. Known articles are skipped, and a decision (status) is 
     uv run python -m kartuli_ingest.news --dry-run  # print matches, write nothing
 
 Georgia Today's RSS feed is broken, so it is read through its WordPress REST API instead
-(`/wp-json/wp/v2/posts`, public JSON). 1tv.ge and Interpressnews have no usable feed yet
+(`/wp-json/wp/v2/posts`, public JSON). 1tv.ge's feed and API are stale (nothing newer than mid-2026),
+so its Georgian front page is parsed as HTML. Interpressnews has no usable feed yet
 (docs/system-design.md).
 """
 
@@ -24,7 +25,7 @@ import urllib.request
 import xml.etree.ElementTree as ET
 from collections.abc import Callable
 from dataclasses import dataclass
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from email.utils import parsedate_to_datetime
 from html import unescape
 
@@ -33,6 +34,8 @@ import psycopg
 from .store import connect_with_retry, database_url
 
 logger = logging.getLogger(__name__)
+
+TBILISI = timezone(timedelta(hours=4))  # no DST
 
 #: source -> (url, parser of the response body)
 SOURCES: dict[str, tuple[str, Callable[[str, bytes], list["Article"]]]] = {}
@@ -50,8 +53,9 @@ KEYWORDS: list[str] = [
     "new year programme",
     "new year program",
     "ახალწლ",  # new year
-    "საშობაო ნაძვის ხე",
-    "ნაძვის ხის",
+    "საახალწლ",  # of the new year
+    "საშობაო",  # Christmas (adjective)
+    "ნაძვის ხ",  # fir tree / Christmas tree
     "თბილისობა",
     "ახალი წლის სოფელი",
     "ნაძვист",
@@ -133,10 +137,41 @@ def parse_wp_posts(source: str, body: str | bytes) -> list[Article]:
     return articles
 
 
+TV1_CARD = re.compile(r'<a href="(https://1tv\.ge/news/[^"]+)"[^>]*>\s*<h3[^>]*>(.*?)</h3>', re.S)
+TV1_DATE = re.compile(r"<date[^>]*>\s*(\d{2}):(\d{2}), (\d{2})\.(\d{2})\.(\d{4})\s*</date>")
+
+
+def parse_1tv_home(source: str, body: str | bytes) -> list[Article]:
+    """News cards on the 1tv.ge front page: `<date>12:15, 09.12.2026</date>` (Tbilisi time) followed
+    by a link to /news/<slug>/ wrapping an <h3> title. Cards without a date get None. A page can
+    show a card twice (a carousel and a list), so each URL is kept once. No summary is available."""
+    html = body.decode("utf-8", "replace") if isinstance(body, bytes) else body
+    articles: dict[str, Article] = {}
+    previous_end = 0
+    for card in TV1_CARD.finditer(html):
+        # The card's own date is the last <date> between the previous card and this one.
+        dates = TV1_DATE.findall(html, previous_end, card.start())
+        previous_end = card.end()
+        title = strip_html(card.group(2))
+        url = card.group(1)
+        if not title or url in articles:
+            continue
+        published = None
+        if dates:
+            hour, minute, day, month, year = map(int, dates[-1])
+            try:
+                published = datetime(year, month, day, hour, minute, tzinfo=TBILISI)
+            except ValueError:
+                published = None
+        articles[url] = Article(source, url, title, "", published)
+    return list(articles.values())
+
+
 SOURCES.update(
     {
         "civil.ge": ("https://civil.ge/feed", parse_feed),
         "newsgeorgia.ge": ("https://newsgeorgia.ge/feed/", parse_feed),
+        "1tv.ge": ("https://1tv.ge/", parse_1tv_home),
         "georgiatoday.ge": (
             "https://georgiatoday.ge/wp-json/wp/v2/posts?per_page=50&_fields=link,title,date_gmt,excerpt",
             parse_wp_posts,

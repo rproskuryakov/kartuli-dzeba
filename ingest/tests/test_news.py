@@ -78,3 +78,30 @@ def test_parse_wp_posts():
     assert articles[0].published_at.isoformat() == "2026-12-10T11:35:30+00:00"
     assert "christmas tree" in matched_keywords(articles[0])
     assert articles[1].published_at is None
+
+
+TV1_HOME = """
+<div><a href="https://1tv.ge/news/a-b/" class="contents"><img alt="x"></a>
+<date class="x">12:15, 09.12.2026</date>
+<a href="https://1tv.ge/news/a-b/" target="_self" class="contents">
+  <h3 class="t">თბილისში მთავარი საშობაო ნაძვის ხე აინთება</h3></a></div>
+<div><date>10:00, 08.12.2026</date><a href="https://1tv.ge/news/c-d/"><h3>Tbilisoba &amp; more</h3></a></div>
+<div><a href="https://1tv.ge/news/e-f/"><h3>No date on this card</h3></a></div>
+<div><a href="https://1tv.ge/news/a-b/"><h3>Duplicate of the first</h3></a></div>
+<a href="https://1tv.ge/show/x/"><h3>Not news</h3></a>
+"""
+
+
+def test_parse_1tv_home():
+    from kartuli_ingest.news import parse_1tv_home
+
+    articles = parse_1tv_home("1tv.ge", TV1_HOME.encode())
+    assert [a.url for a in articles] == [
+        "https://1tv.ge/news/a-b/",
+        "https://1tv.ge/news/c-d/",
+        "https://1tv.ge/news/e-f/",
+    ]
+    assert articles[0].published_at.isoformat() == "2026-12-09T12:15:00+04:00"
+    assert articles[1].title == "Tbilisoba & more"
+    assert articles[2].published_at is None  # its date must not leak in from the card before it
+    assert matched_keywords(articles[0]) == ["საშობაო", "ნაძვის ხ"]
