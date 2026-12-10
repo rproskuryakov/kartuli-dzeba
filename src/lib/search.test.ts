@@ -162,3 +162,14 @@ test('searchRelaxed loosens words (endings, bigger typos) before dropping filter
   assert.equal(searchRelaxed(EVENTS, parseQuery('jazz', now), now).loosened, false);
   assert.equal(searchRelaxed(EVENTS, parseQuery('qqqzzz', now), now).results.length, 0);
 });
+
+test('Georgian endings: ჯაზში and ჯაზების mean jazz, and მასტერკლასებში is loosened to მასტერკლასი', () => {
+  for (const q of ['ჯაზში', 'ჯაზების', 'ჯაზის']) {
+    const out = searchRelaxed(EVENTS, parseQuery(q, now), now);
+    assert.ok(out.results.some((r) => r.event.id === 'trio-mtkvari'), q);
+  }
+  const loose = searchRelaxed(EVENTS, parseQuery('მასტერკლასებში', now), now);
+  assert.ok(loose.loosened);
+  assert.ok(loose.results.length > 0);
+  assert.equal(searchRelaxed(EVENTS, parseQuery('ჯაგური', now), now).results.length, 0);
+});

@@ -450,7 +450,7 @@ export function parseQuery(raw: string, now: Date): ParsedQuery {
   for (const m of text.text.matchAll(/[\p{L}\p{N}][\p{L}\p{N}'’-]*/gu)) {
     const word = m[0];
     if (STOPWORDS.has(word) || (word.length < 2 && !/\d/.test(word))) continue;
-    const group = SYNONYMS.find((g) => g.includes(word)) ?? [word];
+    const group = SYNONYMS.find((g) => g.includes(word)) ?? SYNONYMS.find((g) => isGeorgian(word) && g.some((w) => isGeorgian(w) && stem(w) === stem(word))) ?? [word];
     addTerm(q, word, group, [m.index, m.index + word.length]);
   }
 
@@ -535,9 +535,23 @@ export function levenshtein(a: string, b: string): number {
   return prev[b.length]!;
 }
 
-/** Cuts a common ending, so "concerts" and "dancing" meet "concert" and "dance". */
+/**
+ * Georgian case endings and postpositions, longest first: plural (-ები and its cases), then
+ * genitive, instrumental, adverbial, ergative, "in", "on", "to/with", "from", and the bare vowels.
+ */
+const KA_ENDINGS =
+  /(ებისთვის|ისთვის|ებთან|ებიდან|ებში|ებზე|ებით|ების|ებს|ები|ებ|ამდე|მდე|სთან|თან|დან|ში|ზე|ით|ის|ად|მა|ს|ი|ო|ა|ე|უ)$/u;
+
+const isGeorgian = (w: string) => /[\u10D0-\u10FF]/u.test(w);
+
+/** Cuts a common ending, so "concerts" and "ჯაზში" meet "concert" and "ჯაზი". */
 function stem(w: string): string {
-  const t = w.replace(/(ing|es|ed|s|ი|ები)$/u, '');
+  if (isGeorgian(w)) {
+    // Georgian letters carry more than Latin ones, so a two-letter stem is still a stem.
+    const t = w.replace(KA_ENDINGS, '');
+    return t.length >= 2 ? t : w;
+  }
+  const t = w.replace(/(ing|es|ed|s)$/u, '');
   return t.length >= 3 ? t : w;
 }
 
