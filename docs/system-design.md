@@ -171,9 +171,9 @@ Colours switch between a light theme and a dark one that follows the system sett
 A search phrase becomes a query in two steps: Gemini reads the phrase, and the search index runs it.
 
 1. The browser sends the phrase to the Search Worker.
-2. The Worker asks Gemini for JSON in a fixed schema: when (as a token such as `tonight` or `this_weekend`), time of day, price limit, districts, categories, free-text terms, and expanded terms (synonyms and translations, such as "jazz" → "ჯაზი", "джаз").
+2. The Worker asks Gemini for JSON in a fixed schema: when (as a token such as `tonight` or `this_weekend`), time of day, price limit, districts, categories, free-text terms, and expanded terms in two tiers: synonyms and translations ("jazz" → "ჯაზი", "джаз"), and related single words ("blues", "swing"), which match at half the weight so exact hits rank first.
 3. The Worker resolves the `when` token against the current Tbilisi time itself, so the model never does date arithmetic. It drops any district or category outside our vocabularies.
-4. The index applies the filters and ranks the remaining events by text match.
+4. The index applies the filters and ranks the remaining events by text match. If nothing matches, it drops filters one kind at a time (district, time of day, price, date, category; never the search words) until something does, and the list says which it dropped.
 5. If Gemini fails or is too slow, the Worker uses today's rule-based parser (`src/lib/search.ts`) instead. The chips under the search box come from the structured query either way.
 
 Repeated phrases are cached by their normalised text, so popular searches call Gemini once. Search phrases go to Google, so the privacy notice has to say so.

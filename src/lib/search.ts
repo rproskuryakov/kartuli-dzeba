@@ -33,7 +33,11 @@ export interface ParsedQuery {
   maxPrice?: number;
   categories: Category[];
   districts: District[];
-  terms: { word: string; variants: string[] }[];
+  /**
+   * `variants` are the word and its translations and synonyms; `related` are looser neighbours
+   * (a genre's cousins, a broader word) that match at half the weight, so exact hits rank first.
+   */
+  terms: { word: string; variants: string[]; related?: string[] }[];
   chips: Chip[];
 }
 
@@ -46,6 +50,8 @@ export interface SearchOutcome {
   results: SearchResult[];
   /** True when no event matched every word and the results match only some. */
   relaxed: boolean;
+  /** Filters `searchRelaxed` had to drop to find anything, in the order dropped. Empty for a plain search. */
+  dropped: ChipKind[];
 }
 
 // ---------------------------------------------------------------------------
@@ -533,10 +539,18 @@ function bestMatch(fields: Record<Field, string[]>, variants: string[]): number 
   return best;
 }
 
-function termScore(e: TbilisiEvent, variants: string[]): number {
-  const direct = bestMatch(tokens(e), variants);
-  const latin = bestMatch(latinTokens(e), variants.map(latinize)) * LATIN_PENALTY;
-  return Math.max(direct, latin);
+/** A match on a related word counts half as much as one on the word or its synonyms. */
+export const RELATED_WEIGHT = 0.5;
+
+function termScore(e: TbilisiEvent, term: ParsedQuery['terms'][number]): number {
+  const scoreOf = (variants: string[]) => {
+    const direct = bestMatch(tokens(e), variants);
+    const latin = bestMatch(latinTokens(e), variants.map(latinize)) * LATIN_PENALTY;
+    return Math.max(direct, latin);
+  };
+  const exact = scoreOf(term.variants);
+  if (!term.related?.length || exact >= 1) return exact;
+  return Math.max(exact, scoreOf(term.related) * RELATED_WEIGHT);
 }
 
 /** Does one session, from `start` to `end`, fit the date and time-of-day filters? */
@@ -573,7 +587,7 @@ export function searchEvents(events: TbilisiEvent[], q: ParsedQuery, now: Date):
   const candidates = events.filter((e) => eventEnd(e).getTime() > nowMs && passesFilters(e, q));
 
   const scored = candidates.map((event) => {
-    const perTerm = q.terms.map((t) => termScore(event, t.variants));
+    const perTerm = q.terms.map((t) => termScore(event, t));
     return { event, perTerm, score: perTerm.reduce((a, b) => a + b, 0) };
   });
 
@@ -586,5 +600,37 @@ export function searchEvents(events: TbilisiEvent[], q: ParsedQuery, now: Date):
 
   const when = (e: TbilisiEvent) => Math.max(Date.parse(e.start), nowMs);
   kept.sort((a, b) => b.score - a.score || when(a.event) - when(b.event));
-  return { results: kept.map(({ event, score }) => ({ event, score })), relaxed };
+  return { results: kept.map(({ event, score }) => ({ event, score })), relaxed, dropped: [] };
+}
+
+/**
+ * Filters to give up, cheapest first, when nothing matches: where, then what time of day, price,
+ * date and finally the kind of event. The search words are never dropped, or everything would match.
+ */
+const RELAX_ORDER: { kind: ChipKind; has: (q: ParsedQuery) => boolean; drop: (q: ParsedQuery) => ParsedQuery }[] = [
+  { kind: 'district', has: (q) => q.districts.length > 0, drop: (q) => ({ ...q, districts: [] }) },
+  { kind: 'time', has: (q) => q.hours !== undefined, drop: ({ hours: _, ...q }) => q },
+  { kind: 'price', has: (q) => q.maxPrice !== undefined, drop: ({ maxPrice: _, ...q }) => q },
+  { kind: 'when', has: (q) => q.range !== undefined, drop: ({ range: _, ...q }) => q },
+  { kind: 'category', has: (q) => q.categories.length > 0, drop: (q) => ({ ...q, categories: [] }) },
+];
+
+/**
+ * Like `searchEvents`, but when nothing matches it drops filters one kind at a time, in
+ * `RELAX_ORDER`, until something does, and says which it dropped. Chips are left alone: the
+ * caller keeps showing what was asked for and explains the difference.
+ */
+export function searchRelaxed(events: TbilisiEvent[], q: ParsedQuery, now: Date): SearchOutcome {
+  let outcome = searchEvents(events, q, now);
+  if (outcome.results.length > 0) return outcome;
+  const dropped: ChipKind[] = [];
+  let current = q;
+  for (const step of RELAX_ORDER) {
+    if (!step.has(current)) continue;
+    current = step.drop(current);
+    dropped.push(step.kind);
+    outcome = searchEvents(events, current, now);
+    if (outcome.results.length > 0) return { ...outcome, dropped };
+  }
+  return { results: [], relaxed: false, dropped: [] };
 }

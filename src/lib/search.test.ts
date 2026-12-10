@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { EVENTS, MOCK_NOW } from '../data/events.ts';
-import { parseQuery, removeChip, searchEvents } from './search.ts';
+import { parseQuery, removeChip, searchEvents, searchRelaxed } from './search.ts';
 
 const now = new Date(MOCK_NOW); // Tuesday 8 Dec 2026, 18:00 in Tbilisi
 
@@ -129,4 +129,18 @@ test('two words for one category make one chip, and removing it removes both', (
   const wine = q.chips.filter((c) => c.kind === 'category');
   assert.equal(wine.length, 1);
   assert.equal(removeChip('wine tasting', wine[0]), '');
+});
+
+test('with no match, filters are dropped in order and named', () => {
+  const rules = (q: string) => searchRelaxed(EVENTS, parseQuery(q, now), now);
+  const a = rules('jazz in Vera tomorrow');
+  assert.equal(searchEvents(EVENTS, parseQuery('jazz in Vera tomorrow', now), now).results.length, 0);
+  assert.deepEqual(a.dropped, ['district', 'when']);
+  assert.equal(a.results[0]!.event.id, 'trio-mtkvari');
+  // A query that already matches is left alone.
+  assert.deepEqual(rules('ballet').dropped, []);
+  // The words themselves are never dropped, so nonsense stays empty.
+  const none = rules('zzzqq in Vera');
+  assert.equal(none.results.length, 0);
+  assert.deepEqual(none.dropped, []);
 });

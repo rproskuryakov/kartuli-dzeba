@@ -8,7 +8,7 @@ import { CATEGORIES, type Category, type TbilisiEvent } from '../data/events.ts'
 import { googleCalendarUrl } from '../lib/calendar.ts';
 import { dayKey } from '../lib/days.ts';
 import {
-  activeCount, applyParams, chipsOf, dropChip, emptyFilters, facetCount, fromParsed, resolveAuto, run,
+  activeCount, applyParams, chipsOf, dropChip, emptyFilters, facetCount, fromParsed, GROUP_OF_KIND, resolveAuto, runRelaxed,
   sectionsOf, toggle, toParams, withDate, type Filters, type Group,
 } from '../lib/filters.ts';
 import { parseQuery, type ParsedQuery, type SearchResult } from '../lib/search.ts';
@@ -60,6 +60,8 @@ let query: ParsedQuery = parseQuery('', now);
 let effective: Filters = filters;
 let lastResults: SearchResult[] = [];
 let relaxed = false;
+/** Filter groups given up because nothing matched them all. */
+let dropped: Group[] = [];
 let limit = PAGE;
 let selected: string | null = null;
 
@@ -138,9 +140,10 @@ const plural = (n: number) => `${n} event${n === 1 ? '' : 's'}`;
 
 function render() {
   effective = resolveAuto(EVENTS, filters, now);
-  const outcome = run(EVENTS, effective, now);
+  const outcome = runRelaxed(EVENTS, effective, now);
   lastResults = outcome.results;
-  relaxed = outcome.relaxed;
+  dropped = outcome.dropped.map((k) => GROUP_OF_KIND[k]);
+  relaxed = outcome.relaxed || dropped.length > 0;
   const events = lastResults.map((r) => r.event);
   const byRelevance = effective.terms.length > 0;
 
@@ -201,6 +204,15 @@ function render() {
   badge.hidden = n === 0;
   badge.textContent = String(n);
   notice.hidden = !relaxed;
+  if (relaxed) {
+    // Name what was left out, by the chip labels the user can see above the list.
+    const left = chipsOf(effective, { cat: (c) => CATEGORIES[c].label })
+      .filter((c) => dropped.includes(c.group))
+      .map((c) => c.label);
+    notice.textContent = left.length
+      ? `Nothing matched everything, so these are shown without: ${left.join(', ')}.`
+      : 'Nothing matched every word, so these match some of them.';
+  }
   emptyEl.hidden = total > 0;
   moreBtn.hidden = total <= limit;
   moreBtn.textContent = `Show ${Math.min(PAGE, total - limit)} more`;

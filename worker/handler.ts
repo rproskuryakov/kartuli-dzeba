@@ -6,7 +6,7 @@
  * Plain Request in, Response out, so it runs on Cloudflare Workers and under Node.
  */
 import type { TbilisiEvent } from '../src/data/events.ts';
-import { normalize, parseQuery, searchEvents, type ParsedQuery } from '../src/lib/search.ts';
+import { normalize, parseQuery, searchRelaxed, type ChipKind, type ParsedQuery } from '../src/lib/search.ts';
 import { askGemini, GeminiError, MAX_PHRASE_LENGTH, type GeminiOptions } from './gemini.ts';
 import { toParsedQuery, type StructuredQuery } from './structured-query.ts';
 
@@ -25,6 +25,8 @@ export interface SearchResponse {
   /** Which parser produced the filters. */
   source: 'gemini' | 'rules';
   relaxed: boolean;
+  /** Filter kinds dropped to find any result, when the full query matched nothing. */
+  dropped: ChipKind[];
   chips: { kind: string; label: string }[];
   /** What Gemini understood (only when `source` is 'gemini'). The site rebuilds the filters from it, so it can drop one without asking again. */
   structured?: StructuredQuery;
@@ -136,10 +138,11 @@ export function createSearchHandler(deps: SearchDeps): (req: Request) => Promise
 
     const { events, now } = await deps.load();
     const { query, source, structured } = await toQuery(phrase as string, now);
-    const { results, relaxed } = searchEvents(events, query, now);
+    const { results, relaxed, dropped } = searchRelaxed(events, query, now);
     const body: SearchResponse = {
       source,
       relaxed,
+      dropped,
       chips: query.chips.map((c) => ({ kind: c.kind, label: c.label })),
       ...(structured ? { structured } : {}),
       results: results.map((r) => ({ id: r.event.id, score: Math.round(r.score * 100) / 100 })),

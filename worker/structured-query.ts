@@ -45,7 +45,7 @@ export interface StructuredQuery {
   maxPrice: number | null;
   districts: string[];
   categories: string[];
-  terms: { word: string; synonyms: string[] }[];
+  terms: { word: string; synonyms: string[]; related: string[] }[];
 }
 
 /** The response schema sent to Gemini (its OpenAPI subset: upper-case type names). */
@@ -67,8 +67,9 @@ export const RESPONSE_SCHEMA = {
         properties: {
           word: { type: 'STRING' },
           synonyms: { type: 'ARRAY', items: { type: 'STRING' } },
+          related: { type: 'ARRAY', items: { type: 'STRING' } },
         },
-        required: ['word', 'synonyms'],
+        required: ['word', 'synonyms', 'related'],
       },
     },
   },
@@ -77,6 +78,7 @@ export const RESPONSE_SCHEMA = {
 
 const MAX_TERMS = 6;
 const MAX_SYNONYMS = 8;
+const MAX_RELATED = 6;
 const MAX_WORD = 40;
 
 function isObject(x: unknown): x is Record<string, unknown> {
@@ -104,13 +106,17 @@ export function parseStructuredQuery(json: unknown): StructuredQuery | null {
     if (!isObject(t) || typeof t.word !== 'string') continue;
     const word = t.word.trim().slice(0, MAX_WORD);
     if (!word) continue;
-    terms.push({
-      word,
-      synonyms: strings(t.synonyms)
-        .map((s) => s.trim().slice(0, MAX_WORD))
-        .filter(Boolean)
-        .slice(0, MAX_SYNONYMS),
-    });
+    const synonyms = strings(t.synonyms)
+      .map((s) => s.trim().slice(0, MAX_WORD))
+      .filter(Boolean)
+      .slice(0, MAX_SYNONYMS);
+    const known = new Set([word, ...synonyms].map(normalize));
+    // Related words are single words: a phrase would match on its first word alone, which is too loose.
+    const related = strings(t.related)
+      .map((s) => s.trim().slice(0, MAX_WORD))
+      .filter((s) => s && !/\s/.test(s) && !known.has(normalize(s)))
+      .slice(0, MAX_RELATED);
+    terms.push({ word, synonyms, related });
     if (terms.length === MAX_TERMS) break;
   }
   return {
@@ -178,7 +184,9 @@ export function toParsedQuery(raw: string, q: StructuredQuery, now: Date): Parse
     chip('category', CATEGORIES[c as Category].label);
   }
   for (const t of q.terms) {
-    parsed.terms.push({ word: t.word, variants: [...new Set([t.word, ...t.synonyms].map(normalize))] });
+    const variants = [...new Set([t.word, ...t.synonyms].map(normalize))];
+    const related = [...new Set(t.related.map(normalize))].filter((r) => !variants.includes(r));
+    parsed.terms.push({ word: t.word, variants, ...(related.length ? { related } : {}) });
     chip('term', `“${t.word}”`);
   }
   return parsed;

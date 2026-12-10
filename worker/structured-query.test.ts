@@ -19,7 +19,7 @@ test('a structured query matches what the rule parser makes of the same phrase',
   const rules = parseQuery('jazz in Sololaki under 30 lari', now);
   const structured = toParsedQuery(
     rules.raw,
-    { ...empty, maxPrice: 30, districts: ['Sololaki'], terms: [{ word: 'jazz', synonyms: ['ჯაზი', 'джаз'] }] },
+    { ...empty, maxPrice: 30, districts: ['Sololaki'], terms: [{ word: 'jazz', synonyms: ['ჯაზი', 'джаз'], related: [] }] },
     now,
   );
   const a = searchEvents(EVENTS, rules, now).results.map((r) => r.event.id);
@@ -121,7 +121,7 @@ test('removing a chip drops exactly the filter it stands for', () => {
   const q: StructuredQuery = {
     when: 'tonight', weekday: null, month: null, day: null, timeOfDay: 'evening', maxPrice: 40,
     districts: ['Vera', 'Vake'], categories: ['music', 'theatre'],
-    terms: [{ word: 'jazz', synonyms: ['blues'] }, { word: 'wine', synonyms: [] }],
+    terms: [{ word: 'jazz', synonyms: ['blues'], related: [] }, { word: 'wine', synonyms: [], related: [] }],
   };
   const chips = toParsedQuery('x', q, now).chips;
   const find = (kind: string, label?: string) => chips.find((c) => c.kind === kind && (!label || c.label === label))!;
@@ -134,4 +134,23 @@ test('removing a chip drops exactly the filter it stands for', () => {
   assert.deepEqual(removeFromStructured(q, find('term', '“jazz”')).terms.map((t) => t.word), ['wine']);
   const without = toParsedQuery('x', removeFromStructured(q, find('price')), now).chips;
   assert.equal(without.length, chips.length - 1);
+});
+
+test('related words are single, deduplicated and capped', () => {
+  const parsed = parseStructuredQuery({
+    ...empty,
+    terms: [{ word: 'jazz', synonyms: ['ჯაზი'], related: ['blues', 'live music', 'Jazz', 'ჯაზი', 4, ...'abcdefgh'] }],
+  })!;
+  assert.deepEqual(parsed.terms[0]!.related, ['blues', 'a', 'b', 'c', 'd', 'e']);
+  // A model that leaves "related" out still gives a usable query.
+  assert.deepEqual(parseStructuredQuery({ ...empty, terms: [{ word: 'jazz', synonyms: [] }] })!.terms[0]!.related, []);
+});
+
+test('related words match, but rank below the word itself', () => {
+  const q: StructuredQuery = { ...empty, terms: [{ word: 'ballet', synonyms: [], related: ['hamlet'] }] };
+  const out = searchEvents(EVENTS, toParsedQuery('x', q, now), now).results;
+  assert.equal(out[0]!.event.id, 'swan-lake');
+  const hamlet = out.find((r) => r.event.id === 'hamlet-rustaveli')!;
+  assert.ok(hamlet, 'the related word finds the play');
+  assert.ok(hamlet.score < out[0]!.score);
 });

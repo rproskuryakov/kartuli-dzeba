@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { EVENTS, MOCK_NOW } from '../data/events.ts';
-import { activeCount, chipsOf, dropChip, emptyFilters, facetCount, fromParsed, resolveAuto, run, sectionsOf, toggle } from './filters.ts';
+import { activeCount, chipsOf, dropChip, emptyFilters, facetCount, fromParsed, resolveAuto, run, runRelaxed, sectionsOf, toggle } from './filters.ts';
 import { parseQuery } from './search.ts';
 
 const now = new Date(MOCK_NOW);
@@ -67,4 +67,13 @@ test('filters survive a trip through URL parameters', async () => {
   const again = applyParams(emptyFilters(), new URLSearchParams(toParams(custom)));
   assert.deepEqual(again.hours, custom.hours);
   assert.equal(again.maxPrice, custom.maxPrice);
+});
+
+test('relaxing leaves the filters alone and says which ones it gave up', () => {
+  const f = fromParsed(parseQuery('jazz in Vera tomorrow', now), now);
+  assert.equal(run(EVENTS, f, now).results.length, 0);
+  const out = runRelaxed(EVENTS, f, now);
+  assert.ok(out.results.length > 0);
+  assert.deepEqual(out.dropped, ['district', 'when']);
+  assert.deepEqual(f.districts, ['Vera']);
 });

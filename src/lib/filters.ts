@@ -5,7 +5,7 @@
  */
 import type { Category, District, TbilisiEvent } from '../data/events.ts';
 import { dayHeading, dayKey, TIME_BANDS, bandOf, type TimeBand } from './days.ts';
-import { resolveWhen, searchEvents, type ParsedQuery, type WhenSpec } from './search.ts';
+import { resolveWhen, searchEvents, searchRelaxed, type ChipKind, type ParsedQuery, type WhenSpec } from './search.ts';
 
 /** `auto` is today when something is on today, else any date. */
 export type WhenKey = 'auto' | 'today' | 'tomorrow' | 'weekend' | 'any' | 'custom';
@@ -102,6 +102,21 @@ export function toQuery(f: Filters, now: Date): ParsedQuery {
 export function run(events: TbilisiEvent[], f: Filters, now: Date) {
   return searchEvents(events, toQuery(f, now), now);
 }
+
+/** Like `run`, but when nothing matches it drops filters until something does; `dropped` names them. */
+export function runRelaxed(events: TbilisiEvent[], f: Filters, now: Date) {
+  return searchRelaxed(events, toQuery(f, now), now);
+}
+
+/** The panel group that a dropped filter kind belongs to. */
+export const GROUP_OF_KIND: Record<ChipKind, Group> = {
+  when: 'when',
+  time: 'time',
+  price: 'price',
+  category: 'cat',
+  district: 'district',
+  term: 'text',
+};
 
 /** `auto` becomes today if anything is on today under the other filters, else any date. */
 export function resolveAuto(events: TbilisiEvent[], f: Filters, now: Date): Filters {
