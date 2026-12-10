@@ -26,6 +26,8 @@ export interface SearchResponse {
   source: 'gemini' | 'rules';
   relaxed: boolean;
   chips: { kind: string; label: string }[];
+  /** What Gemini understood (only when `source` is 'gemini'). The site rebuilds the filters from it, so it can drop one without asking again. */
+  structured?: StructuredQuery;
   results: { id: string; score: number }[];
 }
 
@@ -86,7 +88,10 @@ export function createSearchHandler(deps: SearchDeps): (req: Request) => Promise
       headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', ...corsHeaders, ...extra },
     });
 
-  async function toQuery(phrase: string, now: Date): Promise<{ query: ParsedQuery; source: SearchResponse['source'] }> {
+  async function toQuery(
+    phrase: string,
+    now: Date,
+  ): Promise<{ query: ParsedQuery; source: SearchResponse['source']; structured?: StructuredQuery }> {
     if (deps.gemini?.apiKey && phrase.trim()) {
       try {
         let structured = cache.get(phrase);
@@ -94,7 +99,7 @@ export function createSearchHandler(deps: SearchDeps): (req: Request) => Promise
           structured = await askGemini(phrase, { ...deps.gemini, apiKey: deps.gemini.apiKey });
           cache.set(phrase, structured);
         }
-        return { query: toParsedQuery(phrase, structured, now), source: 'gemini' };
+        return { query: toParsedQuery(phrase, structured, now), source: 'gemini', structured };
       } catch (err) {
         log(`gemini failed, using rules: ${err instanceof GeminiError ? err.message : 'unexpected error'}`);
       }
@@ -130,12 +135,13 @@ export function createSearchHandler(deps: SearchDeps): (req: Request) => Promise
     phrase = phrase.slice(0, MAX_PHRASE_LENGTH);
 
     const { events, now } = await deps.load();
-    const { query, source } = await toQuery(phrase as string, now);
+    const { query, source, structured } = await toQuery(phrase as string, now);
     const { results, relaxed } = searchEvents(events, query, now);
     const body: SearchResponse = {
       source,
       relaxed,
       chips: query.chips.map((c) => ({ kind: c.kind, label: c.label })),
+      ...(structured ? { structured } : {}),
       results: results.map((r) => ({ id: r.event.id, score: Math.round(r.score * 100) / 100 })),
     };
     return json(body);

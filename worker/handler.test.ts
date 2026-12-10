@@ -33,6 +33,7 @@ test('Gemini output drives the search', async () => {
   const { handler } = setup();
   const out = await read(await handler(post('some jazz in old Sololaki, cheap')));
   assert.equal(out.source, 'gemini');
+  assert.ok(out.structured, 'the site rebuilds its filters from this');
   assert.deepEqual(out.results.map((r) => r.id), ['trio-mtkvari']);
   assert.deepEqual(out.chips.map((c) => c.kind), ['price', 'district', 'term']);
 });

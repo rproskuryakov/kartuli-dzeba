@@ -1087,3 +1087,19 @@ h1 {
     transition: none !important;
   }
 }
+
+/* Waiting for the AI's reading of the phrase; the rule-based results stay on screen meanwhile. */
+.search[aria-busy] .search-icon {
+  animation: ask-pulse 0.9s ease-in-out infinite alternate;
+}
+@keyframes ask-pulse {
+  to {
+    opacity: 0.3;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .search[aria-busy] .search-icon {
+    animation: none;
+    opacity: 0.4;
+  }
+}

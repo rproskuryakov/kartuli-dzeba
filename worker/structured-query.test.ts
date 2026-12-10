@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { EVENTS, MOCK_NOW } from '../src/data/events.ts';
 import { parseQuery, searchEvents } from '../src/lib/search.ts';
-import { parseStructuredQuery, toParsedQuery, type StructuredQuery } from './structured-query.ts';
+import { parseStructuredQuery, removeFromStructured, toParsedQuery, type StructuredQuery } from './structured-query.ts';
 
 const now = new Date(MOCK_NOW); // Tuesday 8 Dec 2026, 18:00 in Tbilisi
 
@@ -115,4 +115,23 @@ test('output without a usable "when" is rejected', () => {
 test('term count is capped', () => {
   const terms = Array.from({ length: 20 }, (_, i) => ({ word: `w${i}`, synonyms: [] }));
   assert.equal(parseStructuredQuery({ ...empty, terms })!.terms.length, 6);
+});
+
+test('removing a chip drops exactly the filter it stands for', () => {
+  const q: StructuredQuery = {
+    when: 'tonight', weekday: null, month: null, day: null, timeOfDay: 'evening', maxPrice: 40,
+    districts: ['Vera', 'Vake'], categories: ['music', 'theatre'],
+    terms: [{ word: 'jazz', synonyms: ['blues'] }, { word: 'wine', synonyms: [] }],
+  };
+  const chips = toParsedQuery('x', q, now).chips;
+  const find = (kind: string, label?: string) => chips.find((c) => c.kind === kind && (!label || c.label === label))!;
+
+  assert.equal(removeFromStructured(q, find('when')).when, 'none');
+  assert.equal(removeFromStructured(q, find('time')).timeOfDay, 'none');
+  assert.equal(removeFromStructured(q, find('price')).maxPrice, null);
+  assert.deepEqual(removeFromStructured(q, find('district', 'Vera')).districts, ['Vake']);
+  assert.deepEqual(removeFromStructured(q, find('category', 'Music')).categories, ['theatre']);
+  assert.deepEqual(removeFromStructured(q, find('term', '“jazz”')).terms.map((t) => t.word), ['wine']);
+  const without = toParsedQuery('x', removeFromStructured(q, find('price')), now).chips;
+  assert.equal(without.length, chips.length - 1);
 });

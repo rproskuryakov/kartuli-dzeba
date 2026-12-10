@@ -4,6 +4,7 @@
  */
 import type { TbilisiEvent } from '../data/events.ts';
 import { parseQuery, removeChip, searchEvents, type Chip, type SearchResult } from '../lib/search.ts';
+import { parseStructuredQuery, removeFromStructured, toParsedQuery, type StructuredQuery } from '../../worker/structured-query.ts';
 import { acceptPhrase, suggestEvents, suggestPhrases, type PhraseSuggestion } from '../lib/suggest.ts';
 
 // The page embeds the events it was built from. Fixtures run on a fixed clock; live data on the visitor's.
@@ -37,6 +38,54 @@ const dayFormat = new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Tbilisi', w
 
 let lastResults: SearchResult[] = [];
 
+// Pressing Enter asks the Search Worker (Gemini) what the phrase means. Its answer then replaces
+// the typed-text parser until the text is edited: the chips are the filters, and × drops one
+// without asking again. Without PUBLIC_SEARCH_API the box is rule-based only.
+const SEARCH_API: string | undefined = import.meta.env.PUBLIC_SEARCH_API || undefined;
+let ai: { raw: string; query: StructuredQuery } | null = null;
+let askToken = 0;
+let asking: AbortController | null = null;
+
+function setAsking(on: boolean) {
+  input.closest('form')?.toggleAttribute('aria-busy', on);
+  document.body.classList.toggle('is-asking', on);
+}
+
+async function askAi() {
+  const raw = input.value.trim();
+  if (!SEARCH_API || !raw || ai?.raw === raw) return;
+  asking?.abort();
+  const mine = ++askToken;
+  asking = new AbortController();
+  setAsking(true);
+  try {
+    const res = await fetch(SEARCH_API, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ q: raw }),
+      signal: AbortSignal.any([asking.signal, AbortSignal.timeout(4000)]),
+    });
+    if (!res.ok) return;
+    const body = (await res.json()) as { source?: string; structured?: unknown };
+    const query = body.source === 'gemini' ? parseStructuredQuery(body.structured) : null;
+    // Ignore an answer for text that has changed meanwhile.
+    if (mine !== askToken || input.value.trim() !== raw || !query) return;
+    ai = { raw, query };
+    update();
+  } catch {
+    // Offline, slow or blocked: the rule-based results already on screen stand.
+  } finally {
+    if (mine === askToken) setAsking(false);
+  }
+}
+
+function cancelAi() {
+  askToken++;
+  asking?.abort();
+  ai = null;
+  setAsking(false);
+}
+
 function renderChip(chip: Chip): HTMLLIElement {
   const li = document.createElement('li');
   li.className = 'chip';
@@ -48,7 +97,8 @@ function renderChip(chip: Chip): HTMLLIElement {
   remove.textContent = '×';
   remove.setAttribute('aria-label', `Remove ${chip.label}`);
   remove.addEventListener('click', () => {
-    input.value = removeChip(input.value, chip);
+    if (ai) ai.query = removeFromStructured(ai.query, chip);
+    else input.value = removeChip(input.value, chip);
     update();
     if (!coarsePointer.matches) input.focus();
   });
@@ -58,12 +108,15 @@ function renderChip(chip: Chip): HTMLLIElement {
 
 function update() {
   const raw = input.value;
-  const query = parseQuery(raw, now);
+  // The text changed some other way than typing (an example, Escape): the AI reading no longer applies.
+  if (ai && ai.raw !== raw.trim()) ai = null;
+  const query = ai ? toParsedQuery(raw, ai.query, now) : parseQuery(raw, now);
   const { results, relaxed } = searchEvents(EVENTS, query, now);
   lastResults = results;
 
   chipList.replaceChildren(...query.chips.map(renderChip));
   chipLabel.hidden = query.chips.length === 0;
+  chipLabel.textContent = ai ? 'Understood by AI:' : 'Understood:';
 
   const shown = new Set(results.map((r) => r.event.id));
   for (const [id, el] of cards) el.hidden = !shown.has(id);
@@ -208,6 +261,7 @@ function choose(i: number) {
 // --- Wiring --------------------------------------------------------------------
 
 input.addEventListener('input', () => {
+  cancelAi();
   update();
   openSuggestions();
 });
@@ -233,6 +287,7 @@ input.addEventListener('keydown', (e) => {
         choose(active);
       } else {
         closeSuggestions();
+        void askAi();
         // On phones, Enter ("Search" on the keyboard) puts the keyboard away to show results.
         if (coarsePointer.matches) input.blur();
       }

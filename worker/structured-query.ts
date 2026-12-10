@@ -183,3 +183,25 @@ export function toParsedQuery(raw: string, q: StructuredQuery, now: Date): Parse
   }
   return parsed;
 }
+
+/**
+ * The structured query without the piece a chip stands for, so the site can drop a filter Gemini
+ * chose without asking Gemini again. Chips are matched by kind and label, as `toParsedQuery`
+ * makes them.
+ */
+export function removeFromStructured(q: StructuredQuery, chip: Pick<Chip, 'kind' | 'label'>): StructuredQuery {
+  switch (chip.kind) {
+    case 'when':
+      return { ...q, when: 'none' };
+    case 'time':
+      return { ...q, timeOfDay: 'none' };
+    case 'price':
+      return { ...q, maxPrice: null };
+    case 'district':
+      return { ...q, districts: q.districts.filter((d) => d !== chip.label) };
+    case 'category':
+      return { ...q, categories: q.categories.filter((c) => CATEGORIES[c as Category].label !== chip.label) };
+    case 'term':
+      return { ...q, terms: q.terms.filter((t) => `“${t.word}”` !== chip.label) };
+  }
+}

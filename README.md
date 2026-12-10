@@ -88,7 +88,7 @@ curl 'localhost:8787/api/search?q=jazz+tonight'
 GEMINI_API_KEY=... npm run eval:gemini  # runs the phrases in worker/eval-cases.ts against the real model
 ```
 
-Settings: `GEMINI_API_KEY`, `GEMINI_MODEL` (default `gemini-3.5-flash-lite`; `gemini-flash-latest` has no free-tier quota), `GEMINI_TIMEOUT_MS`, `ALLOWED_ORIGIN` (the site's origin, for CORS). The search phrase is sent to Google, so the privacy notice has to say so. Nothing is deployed: `worker/wrangler.jsonc` is an untested starting point. For now the Worker searches the fixtures against the mock clock, and the site's own search box still runs in the browser.
+Settings: `GEMINI_API_KEY`, `GEMINI_MODEL` (default `gemini-3.5-flash-lite`; `gemini-flash-latest` has no free-tier quota), `GEMINI_TIMEOUT_MS`, `ALLOWED_ORIGIN` (the site's origin, for CORS). The search phrase is sent to Google, so the privacy notice has to say so. Nothing is deployed: `worker/wrangler.jsonc` is an untested starting point. For now the Worker searches the fixtures against the mock clock, and the site's search box asks it only when `PUBLIC_SEARCH_API` is set (for example `http://localhost:8787/api/search` in `.env`, with `npm run worker:dev` running): on Enter, Gemini's reading becomes the chips, × drops one without asking again, and typing goes back to the rule-based parser. The results are always computed in the browser from the page's own events.
 
 ## Collecting real events
 
