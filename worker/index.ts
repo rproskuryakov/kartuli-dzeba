@@ -5,6 +5,7 @@
  */
 import { loadFeed, type Feed } from '../src/data/feed.ts';
 import { createSearchHandler, PhraseCache } from './handler.ts';
+import { createSubmitHandler } from './submit.ts';
 
 export interface Env {
   GEMINI_API_KEY?: string;
@@ -13,6 +14,11 @@ export interface Env {
   GEMINI_TIMEOUT_MS?: string;
   /** The site's origin, for CORS, such as https://example.com. */
   ALLOWED_ORIGIN?: string;
+  /** Sanity project and dataset that receive submitted events (default: this site's). */
+  SANITY_PROJECT_ID?: string;
+  SANITY_DATASET?: string;
+  /** Secret. A token that can create documents (role "Editor"). Without it `/api/submit` answers 503. */
+  SANITY_WRITE_TOKEN?: string;
 }
 
 // Kept across requests while this isolate lives.
@@ -39,6 +45,23 @@ export function handlerFor(env: Env, feed: () => Promise<Feed> = () => loadFeed(
   });
 }
 
+export function submitHandlerFor(env: Env) {
+  return createSubmitHandler({
+    sanity: env.SANITY_WRITE_TOKEN
+      ? { projectId: env.SANITY_PROJECT_ID || 'fvep8sfk', dataset: env.SANITY_DATASET || 'production', token: env.SANITY_WRITE_TOKEN }
+      : undefined,
+    allowedOrigin: env.ALLOWED_ORIGIN,
+    log: (m) => console.warn(m),
+  });
+}
+
+/** Routes by path: `/api/submit` stores a proposed event, everything else is search. */
+export function routerFor(env: Env, feed?: () => Promise<Feed>) {
+  const search = handlerFor(env, feed);
+  const submit = submitHandlerFor(env);
+  return (req: Request) => (new URL(req.url).pathname === '/api/submit' ? submit(req) : search(req));
+}
+
 export default {
-  fetch: (req: Request, env: Env) => handlerFor(env)(req),
+  fetch: (req: Request, env: Env) => routerFor(env)(req),
 };

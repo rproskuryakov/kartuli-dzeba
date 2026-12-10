@@ -1104,6 +1104,158 @@ h1 {
   }
 }
 
+/* Submit page ------------------------------------------------------------- */
+
+.submit {
+  width: 100%;
+  max-width: 640px;
+  margin: 0 auto;
+  padding: 2rem clamp(1rem, 4vw, 3rem) 3rem;
+  flex: 1;
+}
+
+.submit h1 {
+  margin: 0 0 0.5rem;
+  font-size: 1.6rem;
+}
+
+.submit-lead,
+.submit-closed {
+  color: var(--muted-foreground);
+  line-height: 1.5;
+}
+
+.submit .field {
+  margin: 1.1rem 0 0;
+}
+
+.submit label {
+  display: block;
+  margin-bottom: 0.35rem;
+  font-weight: 600;
+  font-size: 0.9rem;
+}
+
+.submit .optional {
+  font-weight: 400;
+  color: var(--muted-foreground);
+}
+
+.submit input,
+.submit textarea {
+  width: 100%;
+  min-height: 44px;
+  padding: 0.7rem 0.85rem;
+  border: 1px solid var(--muted-foreground);
+  border-radius: 4px;
+  background: var(--background);
+  color: var(--foreground);
+  font: inherit;
+  /* At least 16px: iOS Safari zooms the page into smaller inputs on focus. */
+  font-size: max(16px, 1rem);
+}
+
+.submit input:hover,
+.submit textarea:hover,
+.submit input:focus,
+.submit textarea:focus {
+  border-color: var(--accent);
+}
+
+.submit [aria-invalid] {
+  border-color: #b42318;
+}
+
+.field-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0 1rem;
+}
+
+.field-hint,
+.field-error {
+  display: block;
+  margin-top: 0.3rem;
+  font-size: 0.8rem;
+  color: var(--muted-foreground);
+}
+
+.field-error {
+  color: #b42318;
+}
+
+.field-error:empty {
+  display: none;
+}
+
+/* Hidden from people, tempting to bots. */
+.field-trap {
+  position: absolute;
+  left: -10000px;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+}
+
+.form-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem 1rem;
+  margin: 1.5rem 0 0;
+}
+
+.submit-button {
+  min-height: 44px;
+  padding: 0 1.4rem;
+  border: 1px solid var(--accent);
+  border-radius: 4px;
+  background: var(--accent);
+  color: var(--accent-foreground);
+  font: inherit;
+  font-weight: 600;
+}
+
+.submit-button:disabled {
+  opacity: 0.6;
+  cursor: progress;
+}
+
+#submit-status {
+  font-size: 0.85rem;
+  color: var(--muted-foreground);
+}
+
+.submit-done {
+  padding: 1rem;
+  border: 1px solid var(--accent);
+  border-radius: 4px;
+}
+
+.submit-back {
+  margin-top: 2rem;
+  font-size: 0.9rem;
+}
+
+.brand a {
+  color: inherit;
+  text-decoration: none;
+}
+
+@media (max-width: 420px) {
+  .field-row {
+    grid-template-columns: 1fr;
+  }
+}
+
+.foot-link {
+  margin: 0.5rem 0 0;
+}
+.foot-link a {
+  display: inline-block;
+  padding: 0.6rem 0.25rem;
+}
+
 /* Event detail page */
 .event-page-image { width: 100%; height: auto; border-radius: 0.5rem; }
 .event-facts { display: grid; grid-template-columns: max-content 1fr; gap: 0.35rem 1rem; }

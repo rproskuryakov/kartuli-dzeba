@@ -1,5 +1,6 @@
 // Starting point for deploying the Search Worker. Not deployed and not tested with wrangler yet.
-// Set the key with `wrangler secret put GEMINI_API_KEY`; never commit it.
+// Set the secrets with `wrangler secret put GEMINI_API_KEY` and `wrangler secret put SANITY_WRITE_TOKEN`
+// (an Editor-role Sanity token, used only by /api/submit); never commit them.
 {
   "name": "kartuli-search",
   "main": "index.ts",

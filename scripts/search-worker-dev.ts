@@ -4,21 +4,23 @@
  *   GEMINI_API_KEY=... npm run worker:dev        (or put it in .env; Node loads it)
  *   curl 'localhost:8787/api/search?q=jazz+tonight'
  *
+ * `POST /api/submit` stores a proposed event in Sanity when SANITY_WRITE_TOKEN is set (503 otherwise).
  * Without a key it answers with the rule-based parser only. It searches the fixtures, or with
  * EVENTS_SOURCE=postgres the crawled events (read once, at start).
  */
 import { createServer } from 'node:http';
 import { loadFeed } from '../src/data/feed.ts';
-import { handlerFor } from '../worker/index.ts';
+import { routerFor } from '../worker/index.ts';
 
 const port = Number(process.env.PORT) || 8787;
 const feed = loadFeed(process.env);
-const handle = handlerFor(
+const handle = routerFor(
   {
     GEMINI_API_KEY: process.env.GEMINI_API_KEY,
     GEMINI_MODEL: process.env.GEMINI_MODEL,
     GEMINI_TIMEOUT_MS: process.env.GEMINI_TIMEOUT_MS,
     ALLOWED_ORIGIN: process.env.ALLOWED_ORIGIN ?? '*',
+    SANITY_WRITE_TOKEN: process.env.SANITY_WRITE_TOKEN,
   },
   () => feed,
 );
