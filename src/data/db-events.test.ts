@@ -122,12 +122,12 @@ test('postgres feed queries with the clock and fails rather than build an empty 
   const calls: unknown[][] = [];
   const f = await loadFeed(
     { EVENTS_SOURCE: 'postgres' },
-    { clock: () => now, query: async (sql, params) => (calls.push([sql, params]), [row()]) },
+    { clock: () => now, sanityEvents: async () => [], query: async (sql, params) => (calls.push([sql, params]), [row()]) },
   );
   assert.equal(f.live, true);
   assert.equal(f.events.length, 1);
   assert.equal(f.events[0]!.featured, true);
   assert.deepEqual(calls[0], [EVENTS_SQL, [now, 3]]);
-  await assert.rejects(loadFeed({ EVENTS_SOURCE: 'postgres' }, { clock: () => now, query: async () => [] }), /no upcoming events/);
+  await assert.rejects(loadFeed({ EVENTS_SOURCE: 'postgres' }, { clock: () => now, sanityEvents: async () => [], query: async () => [] }), /no upcoming events/);
   await assert.rejects(loadFeed({ EVENTS_SOURCE: 'sqlite' }), /must be/);
 });

@@ -1,7 +1,7 @@
 /**
  * Where the site's events come from. By default the fixtures in `events.ts`, against the mock
  * clock. With `EVENTS_SOURCE=postgres` they are the crawled events in Postgres, against the real
- * clock, read once at build time. In that mode an unreachable database fails the build instead of
+ * clock, read once at build time, with the events curated in Sanity merged over them. In that mode an unreachable database fails the build instead of
  * quietly publishing fixtures.
  *
  *   EVENTS_SOURCE=postgres DATABASE_URL=postgresql://... npm run build
@@ -9,6 +9,7 @@
  * `DATABASE_URL` defaults to the local Docker database (`npm run db:up`).
  */
 import { pickFeatured, rowsToEvents, type EventRow } from './db-events.ts';
+import { mergeSanityEvents, sanityToEvents, SANITY_EVENTS_QUERY, type SanityEventDoc } from './sanity-events.ts';
 import { EVENTS, MOCK_NOW, type TbilisiEvent } from './events.ts';
 
 export const LOCAL_DATABASE_URL = 'postgresql://kartuli:kartuli@localhost:5433/kartuli_dzeba';
@@ -48,9 +49,17 @@ async function pgQuery(url: string): Promise<RunQuery> {
   };
 }
 
+/** Reads the published `event` documents from Sanity. Failing to reach it fails the build. */
+export type FetchSanityEvents = () => Promise<SanityEventDoc[]>;
+
+async function sanityFetch(): Promise<SanityEventDoc[]> {
+  const { sanity } = await import('./sanity.ts');
+  return sanity.fetch<SanityEventDoc[]>(SANITY_EVENTS_QUERY);
+}
+
 export async function loadFeed(
   env: Record<string, string | undefined> = process.env,
-  options: { query?: RunQuery; clock?: () => Date } = {},
+  options: { query?: RunQuery; clock?: () => Date; sanityEvents?: FetchSanityEvents } = {},
 ): Promise<Feed> {
   const source = env.EVENTS_SOURCE ?? 'fixtures';
   if (source === 'fixtures') return { events: EVENTS, now: MOCK_NOW, live: false };
@@ -59,7 +68,11 @@ export async function loadFeed(
   const now = (options.clock ?? (() => new Date()))();
   const query = options.query ?? (await pgQuery(env.DATABASE_URL || LOCAL_DATABASE_URL));
   const rows = await query(EVENTS_SQL, [now, STALE_AFTER_DAYS]);
-  const events = pickFeatured(rowsToEvents(rows, now));
+  // Events checked in the Studio go over the crawled ones. Those placed in the carousel come first;
+  // crawled events with pictures fill the remaining slots.
+  const curated = sanityToEvents(await (options.sanityEvents ?? sanityFetch)(), now);
+  const merged = mergeSanityEvents(rowsToEvents(rows, now), curated);
+  const events = pickFeatured(merged, Math.max(0, 6 - merged.filter((e) => e.featured).length));
   if (events.length === 0) {
     // An empty page would replace a good one, so a build with no events is a failed build.
     throw new Error('The events database has no upcoming events; refusing to build an empty site');

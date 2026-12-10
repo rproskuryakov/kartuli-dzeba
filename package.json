@@ -19,7 +19,9 @@
   "dependencies": {
     "@neon/config": "^1.14.18",
     "@neon/env": "^2.1.21",
+    "@sanity/client": "^8.18.0",
     "astro": "^7.4.14",
+    "groq": "^7.0.0",
     "pg": "^8.23.1"
   },
   "devDependencies": {

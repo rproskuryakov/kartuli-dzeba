@@ -1,0 +1,84 @@
+/**
+ * Events people have written or corrected in the Sanity Studio (`studio-content/`), mapped to the
+ * site's `TbilisiEvent`s and merged over the crawled ones. Plain TypeScript, no Sanity client, so
+ * the tests can feed it documents directly.
+ */
+import { tbilisiIso } from './db-events.ts';
+import { CATEGORIES, DISTRICTS, type BookingKind, type Category, type District, type TbilisiEvent } from './events.ts';
+
+/** Published `event` documents; drafts are invisible without a token. */
+export const SANITY_EVENTS_QUERY = `*[_type == "event" && defined(start)]{
+  _id, title, titleKa, placement, sourceUrl, start, end, moreStarts, venue, district, categories, tags,
+  priceGel, description, soldOut, booking, "image": image{ "url": asset->url, alt }
+} | order(start asc)`;
+
+export interface SanityEventDoc {
+  _id: string;
+  title?: string | null;
+  titleKa?: string | null;
+  placement?: 'main' | 'featured' | null;
+  sourceUrl?: string | null;
+  start?: string | null;
+  end?: string | null;
+  moreStarts?: string[] | null;
+  venue?: string | null;
+  district?: string | null;
+  categories?: string[] | null;
+  tags?: string[] | null;
+  priceGel?: number | null;
+  description?: string | null;
+  soldOut?: boolean | null;
+  booking?: { kind?: string | null; url?: string | null } | null;
+  image?: { url?: string | null; alt?: string | null } | null;
+}
+
+const KINDS: readonly BookingKind[] = ['tickets', 'booking', 'registration'];
+const HOUR = 3_600_000;
+
+/** One event per document; sessions that have ended are dropped, and so is an event with none left. */
+export function sanityToEvents(docs: SanityEventDoc[], now: Date): { event: TbilisiEvent; sourceUrl?: string }[] {
+  const out: { event: TbilisiEvent; sourceUrl?: string }[] = [];
+  for (const d of docs) {
+    if (!d.title?.trim() || !d.start) continue;
+    const primaryEnd = d.end ? Date.parse(d.end) : Date.parse(d.start) + 3 * HOUR;
+    const sessions = [{ start: d.start, end: primaryEnd }]
+      .concat((d.moreStarts ?? []).map((s) => ({ start: s, end: Date.parse(s) + 3 * HOUR })))
+      .filter((s) => Number.isFinite(s.end) && s.end > now.getTime())
+      .sort((a, b) => Date.parse(a.start) - Date.parse(b.start));
+    const next = sessions[0];
+    if (!next) continue;
+
+    const event: TbilisiEvent = {
+      id: `sanity-${d._id.replace(/[^A-Za-z0-9-]+/g, '-')}`,
+      title: d.title.trim(),
+      categories: (d.categories ?? []).filter((c): c is Category => c in CATEGORIES),
+      tags: d.tags ?? [],
+      venue: d.venue?.trim() ?? '',
+      start: tbilisiIso(next.start),
+      priceGel: typeof d.priceGel === 'number' ? d.priceGel : null,
+      description: d.description?.trim() ?? '',
+    };
+    if (d.titleKa?.trim()) event.titleKa = d.titleKa.trim();
+    if (d.district && (DISTRICTS as readonly string[]).includes(d.district)) event.district = d.district as District;
+    // An end time belongs to a single session.
+    if (sessions.length === 1 && d.end && next.start === d.start) event.end = tbilisiIso(d.end);
+    if (sessions.length > 1) event.moreStarts = sessions.slice(1).map((s) => tbilisiIso(s.start));
+    if (d.soldOut) event.soldOut = true;
+    if (d.placement === 'featured') event.featured = true;
+    if (d.image?.url) event.image = { url: `${d.image.url}?w=1200&auto=format`, alt: d.image.alt ?? '' };
+    const kind = KINDS.find((k) => k === d.booking?.kind);
+    if (kind && d.booking?.url?.startsWith('https://')) event.booking = { kind, url: d.booking.url };
+    out.push({ event, sourceUrl: d.sourceUrl ?? undefined });
+  }
+  return out;
+}
+
+/**
+ * Sanity events replace the crawled event whose ticket link is their `sourceUrl`, and join the rest.
+ * Sorted by start.
+ */
+export function mergeSanityEvents(crawled: TbilisiEvent[], curated: { event: TbilisiEvent; sourceUrl?: string }[]): TbilisiEvent[] {
+  const replaced = new Set(curated.map((c) => c.sourceUrl).filter((u): u is string => Boolean(u)));
+  const kept = crawled.filter((e) => !(e.booking && replaced.has(e.booking.url)));
+  return [...kept, ...curated.map((c) => c.event)].sort((a, b) => Date.parse(a.start) - Date.parse(b.start));
+}
