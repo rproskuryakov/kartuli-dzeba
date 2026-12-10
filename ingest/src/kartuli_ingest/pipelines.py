@@ -19,7 +19,7 @@ from scrapy.crawler import Crawler
 
 from .common import merge_languages, tbilisi_now
 from .models import SourceEvent
-from .incremental import record_pages
+from .incremental import MAX_FAILED_SHARE, record_pages
 from .place import in_tbilisi
 from .venues import venue_geo
 from .store import connect_with_retry, database_url, unmapped_categories, upsert_events
@@ -90,7 +90,11 @@ class PostgresPipeline:
                 with conn.transaction():
                     result = upsert_events(conn, events)
                     fetched = getattr(self.crawler.spider, "fetched_pages", set())
-                    record_pages(conn, name_source(self.crawler.spider), fetched)
+                    source = name_source(self.crawler.spider)
+                    record_pages(conn, source, fetched)
+                    failed = getattr(self.crawler.spider, "failed_pages", set()) - fetched
+                    if failed and len(failed) <= MAX_FAILED_SHARE * max(len(fetched), 1):
+                        record_pages(conn, source, failed, ok=False)
         except Exception:
             # Without this, the exception would only be logged and the run would count as a success.
             logger.exception("%s: could not write %d sessions to the database", name, len(events))

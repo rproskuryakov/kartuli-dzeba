@@ -126,3 +126,9 @@ def test_fetched_pages_are_remembered_for_the_pipeline():
     response = HtmlResponse(url=EN_URL, body=b"<html></html>", request=request, encoding="utf-8")
     assert list(spider.parse_show(response, category="opera")) == []
     assert spider.fetched_pages == {EN_URL}
+
+
+def test_failed_show_pages_are_remembered():
+    spider = make(TktSpider)
+    spider.show_failed(type("Failure", (), {"request": Request(EN_URL)})())
+    assert spider.failed_pages == {EN_URL}

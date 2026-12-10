@@ -40,6 +40,7 @@ class TktSpider(Spider):
         self.category_of: dict[str, str] = {}
         self.pages: dict[tuple[str, str], ShowRef] = {}
         self.fetched_pages: set[str] = set()
+        self.failed_pages: set[str] = set()
 
     async def start(self) -> AsyncIterator[Request]:
         yield self._sitemap_request(0)
@@ -89,6 +90,7 @@ class TktSpider(Spider):
                 yield Request(
                     ref.url,
                     callback=self.parse_show,
+                    errback=self.show_failed,
                     cb_kwargs={"category": category},
                     priority=priority,
                     meta={
@@ -101,6 +103,9 @@ class TktSpider(Spider):
                         ],
                     },
                 )
+
+    def show_failed(self, failure: Any) -> None:
+        self.failed_pages.add(failure.request.url)
 
     def parse_show(self, response: Response, category: str) -> Iterable[SourceEvent]:
         records = parse_show_page(response.text, response.url, category)

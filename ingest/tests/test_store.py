@@ -119,6 +119,12 @@ def test_pages_are_fresh_until_they_age_out():
                 assert fresh_pages(conn, "test.example", 0) == set()  # 0 = full crawl
                 conn.execute("UPDATE crawled_pages SET fetched_at = now() - interval '2 days' WHERE url LIKE '%/b'")
                 assert fresh_pages(conn, "test.example", 20) == {"https://test.example/a"}
+                # A failed page is left alone longer than a good one, but not forever.
+                record_pages(conn, "test.example", ["https://test.example/c"], ok=False)
+                conn.execute("UPDATE crawled_pages SET fetched_at = now() - interval '2 days' WHERE url LIKE '%/c'")
+                assert "https://test.example/c" in fresh_pages(conn, "test.example", 20)
+                conn.execute("UPDATE crawled_pages SET fetched_at = now() - interval '4 days' WHERE url LIKE '%/c'")
+                assert "https://test.example/c" not in fresh_pages(conn, "test.example", 20)
                 raise RuntimeError("roll back")
         except RuntimeError:
             pass
