@@ -60,6 +60,7 @@ let query: ParsedQuery = parseQuery('', now);
 let effective: Filters = filters;
 let lastResults: SearchResult[] = [];
 let relaxed = false;
+let loosened = false;
 /** Filter groups given up because nothing matched them all. */
 let dropped: Group[] = [];
 let limit = PAGE;
@@ -143,7 +144,8 @@ function render() {
   const outcome = runRelaxed(EVENTS, effective, now);
   lastResults = outcome.results;
   dropped = outcome.dropped.map((k) => GROUP_OF_KIND[k]);
-  relaxed = outcome.relaxed || dropped.length > 0;
+  relaxed = outcome.relaxed || outcome.loosened || dropped.length > 0;
+  loosened = outcome.loosened;
   const events = lastResults.map((r) => r.event);
   const byRelevance = effective.terms.length > 0;
 
@@ -211,7 +213,9 @@ function render() {
       .map((c) => c.label);
     notice.textContent = left.length
       ? `Nothing matched everything, so these are shown without: ${left.join(', ')}.`
-      : 'Nothing matched every word, so these match some of them.';
+      : loosened
+        ? 'No exact matches, so these are the closest to what you typed.'
+        : 'Nothing matched every word, so these match some of them.';
   }
   emptyEl.hidden = total > 0;
   moreBtn.hidden = total <= limit;

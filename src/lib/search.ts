@@ -52,6 +52,8 @@ export interface SearchOutcome {
   relaxed: boolean;
   /** Filters `searchRelaxed` had to drop to find anything, in the order dropped. Empty for a plain search. */
   dropped: ChipKind[];
+  /** True when `searchRelaxed` had to match the search words loosely (stems, inside words, more typos). */
+  loosened: boolean;
 }
 
 // ---------------------------------------------------------------------------
@@ -533,8 +535,23 @@ export function levenshtein(a: string, b: string): number {
   return prev[b.length]!;
 }
 
-/** How well one query word matches one word of event text, from 0 to 1. */
-function wordMatch(variant: string, token: string): number {
+/** Cuts a common ending, so "concerts" and "dancing" meet "concert" and "dance". */
+function stem(w: string): string {
+  const t = w.replace(/(ing|es|ed|s|ი|ები)$/u, '');
+  return t.length >= 3 ? t : w;
+}
+
+/** How well one query word matches one word of event text, from 0 to 1. `loose` adds weaker matches. */
+function wordMatch(variant: string, token: string, loose = false): number {
+  const strict = strictMatch(variant, token);
+  if (strict > 0 || !loose) return strict;
+  if (variant.length >= 4 && stem(variant) === stem(token)) return 0.5;
+  if (variant.length >= 4 && token.includes(variant)) return 0.35;
+  if (variant.length >= 5 && Math.abs(token.length - variant.length) <= 2 && levenshtein(variant, token) <= 2) return 0.3;
+  return 0;
+}
+
+function strictMatch(variant: string, token: string): number {
   if (token === variant) return 1;
   if (variant.length >= 3 && token.startsWith(variant)) return 0.8;
   const allowed = variant.length >= 8 ? 2 : variant.length >= 4 ? 1 : 0;
@@ -547,13 +564,13 @@ function wordMatch(variant: string, token: string): number {
 /** A match through transliteration counts a little less than the same word in the same script. */
 const LATIN_PENALTY = 0.9;
 
-function bestMatch(fields: Record<Field, string[]>, variants: string[]): number {
+function bestMatch(fields: Record<Field, string[]>, variants: string[], loose: boolean): number {
   let best = 0;
   for (const field of Object.keys(fields) as Field[]) {
     for (const token of fields[field]) {
       for (const v of variants) {
         // Multi-word variants ("new year") match on their first word.
-        const s = wordMatch(v.split(' ')[0]!, token) * FIELD_WEIGHT[field];
+        const s = wordMatch(v.split(' ')[0]!, token, loose) * FIELD_WEIGHT[field];
         if (s > best) best = s;
       }
     }
@@ -564,10 +581,10 @@ function bestMatch(fields: Record<Field, string[]>, variants: string[]): number 
 /** A match on a related word counts half as much as one on the word or its synonyms. */
 export const RELATED_WEIGHT = 0.5;
 
-function termScore(e: TbilisiEvent, term: ParsedQuery['terms'][number]): number {
+function termScore(e: TbilisiEvent, term: ParsedQuery['terms'][number], loose: boolean): number {
   const scoreOf = (variants: string[]) => {
-    const direct = bestMatch(tokens(e), variants);
-    const latin = bestMatch(latinTokens(e), variants.map(latinize)) * LATIN_PENALTY;
+    const direct = bestMatch(tokens(e), variants, loose);
+    const latin = bestMatch(latinTokens(e), variants.map(latinize), loose) * LATIN_PENALTY;
     return Math.max(direct, latin);
   };
   const exact = scoreOf(term.variants);
@@ -604,12 +621,12 @@ function passesFilters(e: TbilisiEvent, q: ParsedQuery): boolean {
   return true;
 }
 
-export function searchEvents(events: TbilisiEvent[], q: ParsedQuery, now: Date): SearchOutcome {
+export function searchEvents(events: TbilisiEvent[], q: ParsedQuery, now: Date, loose = false): SearchOutcome {
   const nowMs = now.getTime();
   const candidates = events.filter((e) => eventEnd(e).getTime() > nowMs && passesFilters(e, q));
 
   const scored = candidates.map((event) => {
-    const perTerm = q.terms.map((t) => termScore(event, t));
+    const perTerm = q.terms.map((t) => termScore(event, t, loose));
     return { event, perTerm, score: perTerm.reduce((a, b) => a + b, 0) };
   });
 
@@ -622,7 +639,7 @@ export function searchEvents(events: TbilisiEvent[], q: ParsedQuery, now: Date):
 
   const when = (e: TbilisiEvent) => Math.max(Date.parse(e.start), nowMs);
   kept.sort((a, b) => b.score - a.score || when(a.event) - when(b.event));
-  return { results: kept.map(({ event, score }) => ({ event, score })), relaxed, dropped: [] };
+  return { results: kept.map(({ event, score }) => ({ event, score })), relaxed, dropped: [], loosened: loose && kept.length > 0 };
 }
 
 /**
@@ -645,14 +662,20 @@ const RELAX_ORDER: { kind: ChipKind; has: (q: ParsedQuery) => boolean; drop: (q:
 export function searchRelaxed(events: TbilisiEvent[], q: ParsedQuery, now: Date): SearchOutcome {
   let outcome = searchEvents(events, q, now);
   if (outcome.results.length > 0) return outcome;
+  // Loosen the words first: a typo or an ending is likelier than a wrong filter.
+  const hasTerms = q.terms.length > 0;
+  if (hasTerms) {
+    outcome = searchEvents(events, q, now, true);
+    if (outcome.results.length > 0) return outcome;
+  }
   const dropped: ChipKind[] = [];
   let current = q;
   for (const step of RELAX_ORDER) {
     if (!step.has(current)) continue;
     current = step.drop(current);
     dropped.push(step.kind);
-    outcome = searchEvents(events, current, now);
+    outcome = searchEvents(events, current, now, hasTerms);
     if (outcome.results.length > 0) return { ...outcome, dropped };
   }
-  return { results: [], relaxed: false, dropped: [] };
+  return { results: [], relaxed: false, dropped: [], loosened: false };
 }

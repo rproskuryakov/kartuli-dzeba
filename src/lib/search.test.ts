@@ -151,3 +151,14 @@ test('rule parser adds related words, which rank below exact hits', () => {
   assert.ok(!q.terms[0]!.related?.includes('techno'));
   assert.equal(parseQuery('khachapuri', now).terms[0]!.related, undefined);
 });
+
+test('searchRelaxed loosens words (endings, bigger typos) before dropping filters', () => {
+  const strict = searchEvents(EVENTS, parseQuery('jazzes', now), now);
+  assert.equal(strict.results.length, 0);
+  const out = searchRelaxed(EVENTS, parseQuery('jazzes', now), now);
+  assert.ok(out.loosened);
+  assert.deepEqual(out.dropped, []);
+  assert.ok(out.results.some((r) => r.event.id === 'trio-mtkvari'));
+  assert.equal(searchRelaxed(EVENTS, parseQuery('jazz', now), now).loosened, false);
+  assert.equal(searchRelaxed(EVENTS, parseQuery('qqqzzz', now), now).results.length, 0);
+});
