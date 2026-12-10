@@ -185,6 +185,23 @@ Open questions:
 - [ ] Gemini API paid or free tier? Google's terms differ on whether prompts may be used to improve its products.
 - [ ] Does Gemini run on every keystroke, or only when the user submits, with the rule-based parser driving suggestions while typing?
 
+## Search engines and answer engines
+
+The site is public at `https://www.kartulidzeba.app` (`SITE_URL` overrides it for other builds). Everything below is generated at build time from the same feed as the page, so it stays in step with the listings.
+
+| Route | What it is for |
+| --- | --- |
+| `/events/<id>/` | One page per event: a plain-language summary (what, where, when in Tbilisi time, price), booking and calendar links, and schema.org `Event` JSON-LD. Card titles link here. |
+| `/sitemap.xml` | The home page, `/submit` and every event page. |
+| `/robots.txt` | Allows crawlers, names the AI assistants' bots (GPTBot, OAI-SearchBot, ChatGPT-User, ClaudeBot, Claude-SearchBot, Claude-User, PerplexityBot, Google-Extended), blocks `/calendar/`, and points to the sitemap. |
+| `/llms.txt` | A short Markdown map of the site for AI assistants, with the 25 soonest events. |
+| `/events.json` | The whole listing as JSON, with a `demo` flag. |
+| `/404` | Error page, `noindex`. |
+
+Every page also gets a canonical link, robots meta, Open Graph and Twitter tags. The home page adds `WebSite` JSON-LD with a `?q=` search action and an `ItemList` of the 50 soonest events. Event pictures appear in link previews only when they are crawled events with a picture URL.
+
+Fixture events are invented, so a build without `EVENTS_SOURCE=postgres` marks every page `noindex`, makes `robots.txt` disallow everything and emits no structured data. Because event pages are static, an event that has passed stays indexed until the next rebuild drops it.
+
 ## Deployment
 
 The site and the backend functions run as Cloudflare Workers, written in TypeScript: the site is a static Astro build served as Worker static assets and rebuilt whenever events change, and a Search Worker answers searches. Ingest is the exception: Python Scrapy spiders, run by a scheduled GitHub Actions workflow (`.github/workflows/crawl.yml`). GitHub's runners come with a browser for tkt.ge, run Python without a Workers port, and are free for this load. Events live in a cloud Postgres.
