@@ -951,3 +951,14 @@ html {
   text-decoration: underline dashed;
   text-underline-offset: 3px;
 }
+
+.glance {
+  margin-top: 1.5rem;
+  font-size: 0.875rem;
+  line-height: 1.55;
+  color: var(--muted-foreground);
+}
+
+.glance p {
+  margin: 0;
+}

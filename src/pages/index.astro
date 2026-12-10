@@ -15,7 +15,7 @@ import { FIXTURE_EXAMPLES, LIVE_CANDIDATES, pickExamples } from '../lib/examples
 import { eventImage } from '../lib/images.ts';
 import { parseQuery, searchEvents } from '../lib/search.ts';
 import { landingPages } from '../lib/landing.ts';
-import { itemListJsonLd, websiteJsonLd } from '../lib/seo.ts';
+import { collectionJsonLd, homeSummary, itemListJsonLd, websiteJsonLd } from '../lib/seo.ts';
 import { SITE_DESCRIPTION, SITE_NAME } from '../config.ts';
 import '../styles/global.css';
 import '../styles/home.css';
@@ -45,6 +45,7 @@ const clock = new Intl.DateTimeFormat('en-GB', {
 }).format(now);
 
 const landings = landingPages(events);
+const { description, glance } = homeSummary(initial, now);
 const examples = live ? pickExamples(LIVE_CANDIDATES, events, new Date()) : FIXTURE_EXAMPLES;
 ---
 
@@ -55,10 +56,10 @@ const examples = live ? pickExamples(LIVE_CANDIDATES, events, new Date()) : FIXT
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <Seo
       title="What's on in Tbilisi · kartuli dzieba"
-      description={SITE_DESCRIPTION}
+      description={description}
       path="/"
       noindex={!live}
-      jsonLd={live ? [websiteJsonLd(Astro.site!, SITE_NAME, SITE_DESCRIPTION), itemListJsonLd(initial.slice(0, 50), Astro.site!)] : []}
+      jsonLd={live ? [websiteJsonLd(Astro.site!, SITE_NAME, SITE_DESCRIPTION), collectionJsonLd(Astro.site!, "What's on in Tbilisi", description, nowIso), itemListJsonLd(initial.slice(0, 50), Astro.site!)] : []}
     />
     <meta name="theme-color" content="#000000" />
     <Font cssVariable="--font-sans" preload />
@@ -117,6 +118,7 @@ const examples = live ? pickExamples(LIVE_CANDIDATES, events, new Date()) : FIXT
         <p id="summary" class="summary" role="status" aria-live="polite"></p>
         {featured.length > 0 && <FeaturedStrip events={featured} />}
         <p class="notice" hidden>Nothing matched every word, so these match some of them.</p>
+        <h2 class="visually-hidden">All upcoming events</h2>
         <div id="list">
           {initial.map((event, i) => <EventRow event={event} eager={i < 3} />)}
         </div>
@@ -127,6 +129,9 @@ const examples = live ? pickExamples(LIVE_CANDIDATES, events, new Date()) : FIXT
           <button type="button" class="mb" id="empty-clear">Clear all filters</button>
         </div>
         <p class="upd">{live ? `Listings updated ${clock}` : `Demo data · clock set to ${clock}`}</p>
+        <section class="glance" aria-label="About this listing">
+          <p>{glance}</p>
+        </section>
         <nav class="browse" aria-label="Browse by category and district">
           <h2>Browse</h2>
           <ul>

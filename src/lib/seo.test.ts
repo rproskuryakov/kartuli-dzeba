@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { EVENTS } from '../data/events.ts';
-import { eventJsonLd, eventPath, eventSummary, jsonLdScript } from './seo.ts';
+import { MOCK_NOW } from '../data/events.ts';
+import { collectionJsonLd, eventJsonLd, eventPath, eventSummary, homeSummary, jsonLdScript } from './seo.ts';
 
 const site = 'https://example.org';
 
@@ -30,4 +31,22 @@ test('summary states place, time zone and price', () => {
 
 test('JSON-LD cannot close its script element', () => {
   assert.ok(!jsonLdScript({ a: '</script>' }).includes('<'));
+});
+
+test('free events are marked accessible for free', () => {
+  assert.equal((eventJsonLd({ ...EVENTS[0]!, priceGel: 0 }, site) as any).isAccessibleForFree, true);
+  assert.equal((eventJsonLd({ ...EVENTS[0]!, priceGel: 20 }, site) as any).isAccessibleForFree, undefined);
+});
+
+test('home summary states true counts and fits a meta description', () => {
+  const { description, glance } = homeSummary(EVENTS, new Date(MOCK_NOW));
+  assert.ok(description.startsWith(`${EVENTS.length} upcoming events in Tbilisi`));
+  assert.ok(description.length <= 200);
+  assert.ok(glance.includes(`${EVENTS.length} upcoming events`));
+  assert.match(glance, /Tbilisi time/);
+  assert.match(homeSummary([], new Date(MOCK_NOW)).glance, /No upcoming events/);
+});
+
+test('collection JSON-LD carries the refresh time', () => {
+  assert.equal((collectionJsonLd(site, 'n', 'd', '2026-12-10T10:00:00Z') as any).dateModified, '2026-12-10T10:00:00Z');
 });
