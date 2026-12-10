@@ -113,7 +113,7 @@ def test_pages_are_fresh_until_they_age_out():
     with psycopg.connect(os.environ["DATABASE_URL"]) as conn:
         try:
             with conn.transaction():
-                assert fresh_pages(conn, "test.example", 20) == set()
+                assert fresh_pages(conn, "test.example", 20.0) == set()  # settings give floats
                 record_pages(conn, "test.example", ["https://test.example/a", "https://test.example/b"])
                 assert fresh_pages(conn, "test.example", 20) == {"https://test.example/a", "https://test.example/b"}
                 assert fresh_pages(conn, "test.example", 0) == set()  # 0 = full crawl

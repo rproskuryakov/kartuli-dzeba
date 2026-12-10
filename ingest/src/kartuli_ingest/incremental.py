@@ -40,7 +40,7 @@ def fresh_pages(conn: psycopg.Connection, source: str, max_age_hours: float) -> 
     with conn.transaction(), conn.cursor() as cur:
         cur.execute(CREATE_SQL)
         cur.execute(
-            "SELECT url FROM crawled_pages WHERE source = %s AND fetched_at > now() - make_interval(hours => %s)",
+            "SELECT url FROM crawled_pages WHERE source = %s AND fetched_at > now() - %s * interval '1 hour'",
             (source, max_age_hours),
         )
         return {row[0] for row in cur.fetchall()}
