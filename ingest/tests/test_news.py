@@ -58,3 +58,23 @@ def test_save_candidates_skips_known_and_keeps_decisions():
 def test_russian_stem_must_start_a_word():
     assert matched_keywords(article("Строительство объездной дороги стоимостью 143 млн")) == []
     assert matched_keywords(article("Главную елку зажгут"))
+
+
+WP_POSTS = """[
+ {"link": "https://georgiatoday.ge/tree/", "date_gmt": "2026-12-10T11:35:30",
+  "title": {"rendered": "Tbilisi&#8217;s Christmas tree to be lit"},
+  "excerpt": {"rendered": "<p>On First Republic Square [&hellip;]</p>\\n"}},
+ {"link": "https://georgiatoday.ge/no-title/", "title": {"rendered": ""}},
+ {"link": "https://georgiatoday.ge/odd/", "date_gmt": "nonsense", "title": {"rendered": "Odd"}}
+]"""
+
+
+def test_parse_wp_posts():
+    from kartuli_ingest.news import parse_wp_posts
+
+    articles = parse_wp_posts("georgiatoday.ge", WP_POSTS)
+    assert [a.url for a in articles] == ["https://georgiatoday.ge/tree/", "https://georgiatoday.ge/odd/"]
+    assert articles[0].title == "Tbilisi’s Christmas tree to be lit"
+    assert articles[0].published_at.isoformat() == "2026-12-10T11:35:30+00:00"
+    assert "christmas tree" in matched_keywords(articles[0])
+    assert articles[1].published_at is None

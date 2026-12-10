@@ -8,18 +8,21 @@ completes or rejects it. Known articles are skipped, and a decision (status) is 
     uv run python -m kartuli_ingest.news            # fetch all feeds, write to DATABASE_URL
     uv run python -m kartuli_ingest.news --dry-run  # print matches, write nothing
 
-Georgia Today, 1tv.ge and Interpressnews have no usable feed yet (docs/system-design.md); only RSS
-sources are read here.
+Georgia Today's RSS feed is broken, so it is read through its WordPress REST API instead
+(`/wp-json/wp/v2/posts`, public JSON). 1tv.ge and Interpressnews have no usable feed yet
+(docs/system-design.md).
 """
 
 from __future__ import annotations
 
 import argparse
+import json
 import logging
 import re
 import sys
 import urllib.request
 import xml.etree.ElementTree as ET
+from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from email.utils import parsedate_to_datetime
@@ -31,10 +34,8 @@ from .store import connect_with_retry, database_url
 
 logger = logging.getLogger(__name__)
 
-FEEDS: dict[str, str] = {
-    "civil.ge": "https://civil.ge/feed",
-    "newsgeorgia.ge": "https://newsgeorgia.ge/feed/",
-}
+#: source -> (url, parser of the response body)
+SOURCES: dict[str, tuple[str, Callable[[str, bytes], list["Article"]]]] = {}
 
 #: Matched case-insensitively as whole words or phrases, in English, Georgian and Russian. Georgian
 #: and Russian are inflected, so those are stems that match any ending.
@@ -112,6 +113,38 @@ def parse_feed(source: str, xml_text: str | bytes) -> list[Article]:
     return articles
 
 
+def parse_wp_posts(source: str, body: str | bytes) -> list[Article]:
+    """Posts from a WordPress REST API (`/wp-json/wp/v2/posts`). `date_gmt` is UTC; `date` is the
+    site's local time with no zone, so it is not used. Posts without a title or link are skipped."""
+    articles = []
+    for post in json.loads(body):
+        title = strip_html((post.get("title") or {}).get("rendered") or "")
+        url = (post.get("link") or "").strip()
+        if not title or not url:
+            continue
+        published = None
+        if post.get("date_gmt"):
+            try:
+                published = datetime.fromisoformat(post["date_gmt"]).replace(tzinfo=timezone.utc)
+            except ValueError:
+                published = None
+        summary = strip_html((post.get("excerpt") or {}).get("rendered") or "")
+        articles.append(Article(source, url, title, summary, published))
+    return articles
+
+
+SOURCES.update(
+    {
+        "civil.ge": ("https://civil.ge/feed", parse_feed),
+        "newsgeorgia.ge": ("https://newsgeorgia.ge/feed/", parse_feed),
+        "georgiatoday.ge": (
+            "https://georgiatoday.ge/wp-json/wp/v2/posts?per_page=50&_fields=link,title,date_gmt,excerpt",
+            parse_wp_posts,
+        ),
+    }
+)
+
+
 def matched_keywords(article: Article, keywords: list[str] = KEYWORDS) -> list[str]:
     """Keywords found in the title or summary. Every keyword must start at a word start ('елк' must
     not match inside another word). Latin phrases must also end at a word end; Georgian and Russian
@@ -154,9 +187,9 @@ def main(argv: list[str] | None = None) -> int:
 
     candidates: list[tuple[Article, list[str]]] = []
     failed = 0
-    for source, url in FEEDS.items():
+    for source, (url, parse) in SOURCES.items():
         try:
-            articles = parse_feed(source, fetch(url))
+            articles = parse(source, fetch(url))
         except Exception as err:  # one broken feed must not stop the others
             logger.error("%s: %s", source, err)
             failed += 1
@@ -171,7 +204,7 @@ def main(argv: list[str] | None = None) -> int:
     elif candidates:
         with connect_with_retry(database_url()) as conn:
             logger.info("%d new candidates", save_candidates(conn, candidates))
-    return 1 if failed == len(FEEDS) else 0
+    return 1 if failed == len(SOURCES) else 0
 
 
 if __name__ == "__main__":
