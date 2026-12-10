@@ -544,12 +544,19 @@ const KA_ENDINGS =
 
 const isGeorgian = (w: string) => /[\u10D0-\u10FF]/u.test(w);
 
+const KA_VOWEL_ENDINGS = /(ებ|ი|ო|ა|ე|უ)$/u;
+
 /** Cuts a common ending, so "concerts" and "ჯაზში" meet "concert" and "ჯაზი". */
-function stem(w: string): string {
+export function stem(w: string): string {
   if (isGeorgian(w)) {
     // Georgian letters carry more than Latin ones, so a two-letter stem is still a stem.
-    const t = w.replace(KA_ENDINGS, '');
-    return t.length >= 2 ? t : w;
+    // Then once more, only a final vowel or ებ, because a case ending can sit on one:
+    // რესპუბლიკა-ში, ღამე-ს, ცხოვრებ-ა-ს. A second case ending would cut თბილისი to თბილ ("warm").
+    let t = w.replace(KA_ENDINGS, '');
+    if (t.length < 2) return w;
+    const bare = t.replace(KA_VOWEL_ENDINGS, '');
+    if (bare.length >= 2) t = bare;
+    return t;
   }
   const t = w.replace(/(ing|es|ed|s)$/u, '');
   return t.length >= 3 ? t : w;

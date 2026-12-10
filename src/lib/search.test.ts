@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { EVENTS, MOCK_NOW } from '../data/events.ts';
-import { parseQuery, removeChip, searchEvents, searchRelaxed } from './search.ts';
+import { parseQuery, removeChip, searchEvents, searchRelaxed, stem } from './search.ts';
 
 const now = new Date(MOCK_NOW); // Tuesday 8 Dec 2026, 18:00 in Tbilisi
 
@@ -172,4 +172,16 @@ test('Georgian endings: ჯაზში and ჯაზების mean jazz, and
   assert.ok(loose.loosened);
   assert.ok(loose.results.length > 0);
   assert.equal(searchRelaxed(EVENTS, parseQuery('ჯაგური', now), now).results.length, 0);
+});
+
+test('Georgian stems join the forms seen in crawled titles, and keep different words apart', () => {
+  const same = [
+    ['რესპუბლიკა', 'რესპუბლიკაში'], ['ღამე', 'ღამეს', 'ღამის'], ['ცხოვრება', 'ცხოვრების'],
+    ['თეატრი', 'თეატრია', 'თეატრში'], ['თბილისი', 'თბილისის', 'თბილისში', 'თბილისიდან'],
+    ['ადამიანი', 'ადამიანები', 'ადამიანის'], ['ღვინო', 'ღვინის'], ['ჯაზი', 'ჯაზში', 'ჯაზების'],
+  ];
+  for (const forms of same) assert.equal(new Set(forms.map(stem)).size, 1, forms.join(' '));
+  assert.notEqual(stem('თბილისი'), stem('თბილი')); // the city is not "warm"
+  assert.notEqual(stem('ღვინო'), stem('ღამე'));
+  assert.equal(stem('concerts'), 'concert');
 });
