@@ -100,8 +100,11 @@ html {
   flex-wrap: nowrap;
   gap: 0.4rem;
   margin-top: 0.4rem;
+  padding: 0.5rem 0 0.6rem;
   overflow-x: auto;
   scrollbar-width: none;
+  background: var(--background);
+  border-bottom: 1px solid var(--border);
 }
 
 .hd-search:focus-within .examples {
@@ -1057,5 +1060,12 @@ html {
 
   .back-d {
     display: inline;
+  }
+}
+
+/* On phones the day strip is the day control, so its chip would only repeat it. */
+@media (max-width: 1039px) {
+  .fchip[data-group='when'] {
+    display: none;
   }
 }
