@@ -153,6 +153,19 @@ flowchart LR
 
 The spiders write merged events to Postgres. Each crawl that changes something, and each Sanity publish, triggers a rebuild, so the first page of events shows without waiting for a search. The browser sends each search phrase to the Search Worker. Search uses Postgres full-text search; Algolia was considered and not chosen (see Search). The site reads fixtures from `src/data/events.ts` by default; a build with `EVENTS_SOURCE=postgres` reads the event store instead (see `src/data/feed.ts`).
 
+## Home page
+
+The home page is one static page with three columns on desktop (filters, list, preview) and one column on phones, where the filters open as a bottom sheet and a tapped event opens full screen. A bottom bar offers Events, Filters, Submit and Tip.
+
+- **One state for search, filters and chips.** Typing a phrase is read into the filters (when, time of day, price, categories, districts, free-text words), so "jazz tomorrow in Vera" ticks Tomorrow, Music and Vera in the panel and shows them as chips above the list. Clicking an option or removing a chip changes the same state, and the list follows. The search itself is the same `searchEvents` on the page, so the typed and the clicked route give the same results. Each option shows how many events it would give with the other filters kept.
+- **Default date.** With no date chosen the page shows today if anything is on today, otherwise every upcoming date. Removing the date chip shows all dates.
+- **The list** is in date order, in sections by day part (morning and afternoon, evening from 18:00, late from 22:00), with the day named when the list spans several days; with free-text words it is in relevance order under "Best matches". It shows 20 events at a time with "Show more".
+- **The URL** keeps the typed text in `?q=` and, once an option was clicked, the filters in `when`, `time`, `price`, `cat` and `district`, so a filtered view can be shared.
+- **Without JavaScript** every event is still in the page as a row with a link to its own page; the script only shows, hides and reorders the rows and fills the preview from the embedded feed.
+- **Editors' picks** (events marked `featured`, up to six) sit in a short strip above the list.
+
+Colours switch between a light theme and a dark one that follows the system setting. Tap targets are at least 40 px on phones.
+
 ## Search
 
 A search phrase becomes a query in two steps: Gemini reads the phrase, and the search index runs it.
@@ -199,13 +212,13 @@ The site is public at `https://www.kartulidzeba.app` (`SITE_URL` overrides it fo
 | `/events.json` | The whole listing as JSON, with a `demo` flag. |
 | `/404` | Error page, `noindex`. |
 
-Every page also gets a canonical link, robots meta, Open Graph and Twitter tags. The home page adds `WebSite` JSON-LD with a `?q=` search action and an `ItemList` of the 50 soonest events. Event pictures appear in link previews only when they are crawled events with a picture URL.
+Every page also gets a canonical link, robots meta, Open Graph and Twitter tags. The home page adds `WebSite` JSON-LD with a `?q=` search action, a `CollectionPage` whose `dateModified` says when the listing was built, and an `ItemList` of the 50 soonest events. Its meta description states the real event count, date span and top categories, and a short visible paragraph at the foot of the list gives the same facts in plain sentences (counts, today, top categories and districts, how many are free) for answer engines to quote. The page has one `h1`, hidden visually, and each row's time carries its date as hidden text, because the day headings are built by script. Event pages mark free events with `isAccessibleForFree`. Event pictures appear in link previews only when they are crawled events with a picture URL.
 
 Fixture events are invented, so a build without `EVENTS_SOURCE=postgres` marks every page `noindex`, makes `robots.txt` disallow everything and emits no structured data. Because event pages are static, an event that has passed stays indexed until the next rebuild drops it.
 
 ## Deployment
 
-The site and the backend functions run as Cloudflare Workers, written in TypeScript: the site is a static Astro build served as Worker static assets and rebuilt whenever events change, and a Search Worker answers searches. Ingest is the exception: Python Scrapy spiders, run by a scheduled GitHub Actions workflow (`.github/workflows/crawl.yml`). GitHub's runners come with a browser for tkt.ge, run Python without a Workers port, and are free for this load. Events live in a cloud Postgres.
+The site and the backend functions run as one Cloudflare Worker (`kartulidzeba`), written in TypeScript, deployed with `npm run deploy` (a live-data build, then `wrangler deploy`): the site is a static Astro build served as Worker static assets and rebuilt whenever events change, and a Search Worker answers searches. Ingest is the exception: Python Scrapy spiders, run by a scheduled GitHub Actions workflow (`.github/workflows/crawl.yml`). GitHub's runners come with a browser for tkt.ge, run Python without a Workers port, and are free for this load. Events live in a cloud Postgres.
 
 | Part | Runs on | Trigger | Secrets |
 | --- | --- | --- | --- |
