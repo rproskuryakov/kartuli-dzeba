@@ -5,6 +5,7 @@
  *   GEMINI_API_KEY=... npm run eval:gemini
  *
  * Uses a few requests per run (one per phrase). Model and timeout: GEMINI_MODEL, GEMINI_TIMEOUT_MS.
+ * GEMINI_EVAL_FILTER=regex runs only the phrases it matches, e.g. '[\u10D0-\u10FF]' for Georgian.
  */
 import { normalize } from '../src/lib/search.ts';
 import { EVAL_CASES } from '../worker/eval-cases.ts';
@@ -40,10 +41,12 @@ function problems(got: StructuredQuery, expect: (typeof EVAL_CASES)[number]['exp
   return out;
 }
 
+const filter = process.env.GEMINI_EVAL_FILTER;
+const cases = filter ? EVAL_CASES.filter((c) => new RegExp(filter, 'iu').test(c.phrase)) : EVAL_CASES;
 let failed = 0;
 // The free tier allows only a few requests a minute.
 const pauseMs = Number(process.env.GEMINI_EVAL_PAUSE_MS ?? 4000);
-for (const { phrase, expect } of EVAL_CASES) {
+for (const { phrase, expect } of cases) {
   await new Promise((r) => setTimeout(r, pauseMs));
   const t0 = Date.now();
   try {
@@ -61,5 +64,5 @@ for (const { phrase, expect } of EVAL_CASES) {
     console.log(`FAIL ${phrase}\n       ${err instanceof Error ? err.message : err}`);
   }
 }
-console.log(`\n${EVAL_CASES.length - failed}/${EVAL_CASES.length} passed`);
+console.log(`\n${cases.length - failed}/${cases.length} passed`);
 process.exit(failed ? 1 : 0);
