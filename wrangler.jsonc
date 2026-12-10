@@ -1,0 +1,8 @@
+// Deploys the static site (dist/) as Workers static assets. The Search Worker has its own config in worker/.
+{
+  "name": "kartulidzeba",
+  "compatibility_date": "2026-12-01",
+  "assets": {
+    "directory": "./dist"
+  }
+}
