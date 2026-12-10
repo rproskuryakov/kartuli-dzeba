@@ -1,8 +1,22 @@
-// Deploys the static site (dist/) as Workers static assets. The Search Worker has its own config in worker/.
+// One Worker, "kartulidzeba": it serves the static site (dist/) and, for /api/* only, runs the Worker
+// code in worker/ (search and event submissions). The site and the API share one origin, so no CORS.
+// Build the site with PUBLIC_SEARCH_API=/api/search and PUBLIC_SUBMIT_API=/api/submit.
+// Secrets, set once with `wrangler secret put <NAME>`; never commit them:
+//   SANITY_WRITE_TOKEN  an Editor-role Sanity token, used only by /api/submit
+//   GEMINI_API_KEY      optional; without it search uses the rule-based parser
 {
   "name": "kartulidzeba",
+  "main": "worker/index.ts",
   "compatibility_date": "2026-12-01",
+  // The feed module imports `pg` lazily (live mode, not used in the Worker).
+  "compatibility_flags": ["nodejs_compat"],
   "assets": {
-    "directory": "./dist"
+    "directory": "./dist",
+    // Only API paths run the code; everything else is served as a static file.
+    "run_worker_first": ["/api/*"]
+  },
+  "vars": {
+    "GEMINI_MODEL": "gemini-3.5-flash-lite",
+    "GEMINI_TIMEOUT_MS": "2500"
   }
 }
