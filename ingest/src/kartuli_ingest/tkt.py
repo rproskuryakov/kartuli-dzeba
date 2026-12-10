@@ -16,11 +16,13 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass
+from html.parser import HTMLParser
 from typing import Any
 from urllib.parse import urlsplit
 
 from .common import (
     all_sold_out,
+    clean_description,
     first,
     json_ld_items,
     is_schema_event,
@@ -118,6 +120,54 @@ def _prices(offers: list[dict[str, Any]]) -> list[float]:
     return [p for o in offers for key in ("price", "lowPrice", "highPrice") if (p := num(o.get(key))) is not None]
 
 
+#: The show text sits in a block styled with these utility classes (a Tailwind layout, so it can
+#: change: the result is then simply no description). The JSON-LD `description` is a sales
+#: template ("Buy tickets for X online"), so it is not used.
+_DESCRIPTION_CLASSES = {"absolute", "left-0", "right-0", "top-0", "leading-6"}
+_VOID = {"br", "img", "hr", "input", "meta", "link", "wbr", "source"}
+
+
+class _DescriptionFinder(HTMLParser):
+    def __init__(self) -> None:
+        super().__init__(convert_charrefs=True)
+        self.depth = 0  # 0 until inside the description block
+        self.parts: list[str] = []
+        self.done = False
+
+    def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+        if self.done or tag in _VOID:
+            return
+        if self.depth:
+            self.depth += 1
+            if tag in ("br", "p", "div", "li"):
+                self.parts.append(" ")
+        elif tag == "div" and _DESCRIPTION_CLASSES <= set((dict(attrs).get("class") or "").split()):
+            self.depth = 1
+
+    def handle_endtag(self, tag: str) -> None:
+        if self.depth and tag not in _VOID:
+            self.depth -= 1
+            self.done = self.depth == 0
+            self.parts.append(" ")
+
+    def handle_data(self, data: str) -> None:
+        if self.depth:
+            self.parts.append(data)
+
+
+def parse_show_description(page: str) -> str | None:
+    """The show's own description from a rendered page's visible text, as plain text, or None.
+
+    The page repeats the block for each layout (phone, desktop); the first copy is enough.
+    """
+    finder = _DescriptionFinder()
+    try:
+        finder.feed(page)
+    except Exception:  # malformed markup: no description rather than a failed page
+        return None
+    return clean_description("".join(finder.parts))
+
+
 _SESSION_RE = re.compile(r"#event-(\d+)$")
 
 
@@ -131,6 +181,7 @@ def parse_show_page(page: str, url: str, category: str | None = None) -> list[So
     if not ref:
         return []
     records: dict[str, SourceEvent] = {}
+    description = parse_show_description(page)
     for item in filter(is_schema_event, json_ld_items(page)):
         start = to_tbilisi(item.get("startDate"))
         title = text(item.get("name"))
@@ -161,6 +212,6 @@ def parse_show_page(page: str, url: str, category: str | None = None) -> list[So
             price_min_gel=min(prices) if prices else None,
             price_max_gel=max(prices) if prices else None,
             image_url=text(first(item.get("image"))),
-            # No description: tkt.ge's JSON-LD one is a sales template ("Buy tickets for X online").
+            description={ref.lang: description} if description else None,
         )
     return sorted(records.values(), key=lambda r: r.start)

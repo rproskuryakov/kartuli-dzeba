@@ -114,3 +114,19 @@ def test_an_unrendered_shell_or_a_page_without_events_gives_nothing():
     assert parse_show_page('<html><head></head><body><div id="__next"></div></body></html>', EN_URL) == []
     assert parse_show_page(BREADCRUMBS, EN_URL) == []
     assert parse_show_page(rendered_page(), "https://tkt.ge/en/theatre") == []
+
+
+def test_the_show_text_is_read_from_the_page_body_not_the_sales_template_in_json_ld():
+    ld_with_template = session("510100", "2026-12-10T15:00:00Z", {"availability": "https://schema.org/InStock"})
+    ld_with_template["description"] = "Buy tickets for Keto and Kote online. View the schedule at the Opera."
+    body = (
+        '<div class="relative grow overflow-hidden"><div class="absolute left-0 right-0 top-0 text-sm leading-6">'
+        "<div>A lyrical comedy about two Tbilisi rascals.</div><div>Cast: <b>Keto</b> and Kote.</div></div></div>"
+        '<div class="absolute left-0 right-0 top-0 leading-6"><div>A second copy for the other layout, should not be read twice.</div></div>'
+    )
+    page = f"<html><head>{ld(ld_with_template)}</head><body>{body}</body></html>"
+    [record] = parse_show_page(page, EN_URL)
+    assert record.description == {"en": "A lyrical comedy about two Tbilisi rascals. Cast: Keto and Kote."}
+    # No such block: no description, and the template is not used as a fallback.
+    [bare] = parse_show_page(f"<html><head>{ld(ld_with_template)}</head><body></body></html>", EN_URL)
+    assert bare.description is None
