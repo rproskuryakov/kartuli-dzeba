@@ -9,6 +9,8 @@ CREATE TABLE IF NOT EXISTS news_candidates (
   published_at timestamptz,
   matched text[] NOT NULL DEFAULT '{}',
   status text NOT NULL DEFAULT 'new' CHECK (status IN ('new', 'accepted', 'rejected')),
+  duplicate_of bigint REFERENCES news_candidates (id), -- the earlier candidate about the same story
   first_seen_at timestamptz NOT NULL DEFAULT now(),
   UNIQUE (source, url)
 );
+ALTER TABLE news_candidates ADD COLUMN IF NOT EXISTS duplicate_of bigint REFERENCES news_candidates (id);

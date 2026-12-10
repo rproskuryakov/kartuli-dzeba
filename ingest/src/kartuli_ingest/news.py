@@ -78,9 +78,11 @@ CREATE_SQL = """
       published_at timestamptz,
       matched text[] NOT NULL DEFAULT '{}',
       status text NOT NULL DEFAULT 'new' CHECK (status IN ('new', 'accepted', 'rejected')),
+      duplicate_of bigint REFERENCES news_candidates (id),
       first_seen_at timestamptz NOT NULL DEFAULT now(),
       UNIQUE (source, url)
-    )
+    );
+    ALTER TABLE news_candidates ADD COLUMN IF NOT EXISTS duplicate_of bigint REFERENCES news_candidates (id)
 """
 
 
@@ -263,6 +265,101 @@ def save_candidates(conn: psycopg.Connection, candidates: list[tuple[Article, li
     return new
 
 
+# --- duplicates -------------------------------------------------------------------------------
+
+#: Month stems in English, Russian and Georgian, to read "13 декабря", "December 13", "13 დეკემბერს".
+MONTH_STEMS: dict[int, tuple[str, ...]] = {
+    1: ("january", "jan", "январ", "იანვარ"),
+    2: ("february", "feb", "феврал", "თებერვალ"),
+    3: ("march", "mar", "март", "მარტ"),
+    4: ("april", "apr", "апрел", "აპრილ"),
+    5: ("may", "ма[яй]", "მაის"),
+    6: ("june", "jun", "июн", "ივნის"),
+    7: ("july", "jul", "июл", "ივლის"),
+    8: ("august", "aug", "август", "აგვისტო"),
+    9: ("september", "sep", "сентябр", "სექტემბერ"),
+    10: ("october", "oct", "октябр", "ოქტომბერ"),
+    11: ("november", "nov", "ноябр", "ნოემბერ"),
+    12: ("december", "dec", "декабр", "დეკემბერ"),
+}
+MONTH_PATTERN = "|".join(f"(?P<m{n}>{'|'.join(stems)})" for n, stems in MONTH_STEMS.items())
+DATE_MENTION = re.compile(
+    rf"(?<!\d)(?P<d1>\d{{1,2}})(?:st|nd|rd|th)?\s+(?:{MONTH_PATTERN})\w*|(?:{MONTH_PATTERN.replace('?P<m', '?P<n')})\w*\.?\s+(?P<d2>\d{{1,2}})(?!\d)",
+    re.I,
+)
+#: Two articles about one story are published within this many days of each other.
+DUPLICATE_WINDOW_DAYS = 3
+TITLE_SIMILARITY = 0.5
+
+
+def mentioned_dates(text: str) -> set[tuple[int, int]]:
+    """(month, day) pairs written out in `text`: "13 декабря", "December 13", "13 დეკემბერს"."""
+    found = set()
+    for m in DATE_MENTION.finditer(text.lower()):
+        day = int(m.group("d1") or m.group("d2"))
+        for n in MONTH_STEMS:
+            if m.group(f"m{n}") or m.group(f"n{n}"):
+                if 1 <= day <= 31:
+                    found.add((n, day))
+    return found
+
+
+def title_words(title: str) -> set[str]:
+    return {w for w in re.findall(r"\w+", title.lower()) if len(w) >= 4}
+
+
+def same_story(a: Article, b: Article) -> bool:
+    """True when two articles probably report the same event. Either the titles share at least half
+    of their words (the same outlet or language), or both name the same calendar date, which is how
+    a Russian and an English article about one tree lighting find each other. Articles more than
+    DUPLICATE_WINDOW_DAYS apart are never the same story. Heuristic: a person reviews the result."""
+    if a.published_at and b.published_at:
+        if abs(a.published_at - b.published_at) > timedelta(days=DUPLICATE_WINDOW_DAYS):
+            return False
+    wa, wb = title_words(a.title), title_words(b.title)
+    if wa and wb and len(wa & wb) / min(len(wa), len(wb)) >= TITLE_SIMILARITY:
+        return True
+    return bool(mentioned_dates(f"{a.title} {a.summary}") & mentioned_dates(f"{b.title} {b.summary}"))
+
+
+def duplicate_groups(items: list[tuple[int, Article]]) -> dict[int, int]:
+    """Maps each id that repeats an earlier story to the lowest id of its group. Ids that stand
+    alone, or are the first of their group, are absent."""
+    parent = {i: i for i, _ in items}
+
+    def root(i: int) -> int:
+        while parent[i] != i:
+            parent[i] = parent[parent[i]]
+            i = parent[i]
+        return i
+
+    for n, (i, a) in enumerate(items):
+        for j, b in items[n + 1 :]:
+            if same_story(a, b):
+                ri, rj = root(i), root(j)
+                parent[max(ri, rj)] = min(ri, rj)
+    return {i: root(i) for i, _ in items if root(i) != i}
+
+
+def mark_duplicates(conn: psycopg.Connection) -> int:
+    """Sets `duplicate_of` on candidates that repeat an earlier one (recomputed over the last 30
+    days, so it also fixes earlier marks) and returns how many are marked."""
+    with conn.transaction(), conn.cursor() as cur:
+        cur.execute(
+            "SELECT id, source, url, title, coalesce(summary, ''), published_at FROM news_candidates "
+            "WHERE first_seen_at > now() - interval '30 days' ORDER BY id"
+        )
+        items = [(r[0], Article(r[1], r[2], r[3], r[4], r[5])) for r in cur.fetchall()]
+        groups = duplicate_groups(items)
+        cur.execute(
+            "UPDATE news_candidates SET duplicate_of = NULL WHERE duplicate_of IS NOT NULL "
+            "AND first_seen_at > now() - interval '30 days'"
+        )
+        for dup, canonical in groups.items():
+            cur.execute("UPDATE news_candidates SET duplicate_of = %s WHERE id = %s", (canonical, dup))
+    return len(groups)
+
+
 def fetch(url: str) -> bytes:
     request = urllib.request.Request(url, headers={"User-Agent": "kartuli-dzeba-news-watcher"})
     with urllib.request.urlopen(request, timeout=30) as response:
@@ -294,6 +391,7 @@ def main(argv: list[str] | None = None) -> int:
     elif candidates:
         with connect_with_retry(database_url()) as conn:
             logger.info("%d new candidates", save_candidates(conn, candidates))
+            logger.info("%d marked as duplicates", mark_duplicates(conn))
     return 1 if failed == len(SOURCES) else 0
 
 

@@ -1,6 +1,7 @@
 """Feed parsing and keyword matching; the database test runs only when DATABASE_URL is set."""
 
 import os
+from datetime import datetime, timezone
 
 import psycopg
 import pytest
@@ -143,3 +144,58 @@ def test_parse_businessinsider():
     ]
     assert articles[0].title == "Tree lit on Rustaveli"
     assert articles[0].published_at is None
+
+
+def story(title, day=9, summary="", source="x"):
+    return Article(source, f"https://{source}/{title}", title, summary, datetime(2026, 12, day, 12, tzinfo=timezone.utc))
+
+
+def test_mentioned_dates_in_three_languages():
+    from kartuli_ingest.news import mentioned_dates
+
+    assert mentioned_dates("зажгут 13 декабря на площади") == {(12, 13)}
+    assert mentioned_dates("lit on December 13 under a slogan") == {(12, 13)}
+    assert mentioned_dates("13th of nothing, May 5 and 3 დეკემბერს") == {(5, 5), (12, 3)}
+    assert mentioned_dates("It cost 13 dollars in 2026") == set()
+
+
+def test_same_story_across_languages_by_date_and_within_a_language_by_title():
+    from kartuli_ingest.news import same_story
+
+    ru = story("Главную ёлку зажгут 13 декабря")
+    en = story("Tbilisi to light main Christmas tree on December 13")
+    assert same_story(ru, en)
+    assert same_story(story("Tbilisi lights the main Christmas tree tonight"), story("Main Christmas tree lights up in Tbilisi tonight"))
+    assert not same_story(ru, story("TBC loan promo for the New Year"))
+    assert not same_story(ru, story("Главную ёлку зажгут 13 декабря", day=20))  # too far apart
+
+
+def test_duplicate_groups_point_to_the_lowest_id():
+    from kartuli_ingest.news import duplicate_groups
+
+    items = [
+        (4, story("Главную ёлку зажгут 13 декабря")),
+        (7, story("Tree lighting on December 13")),
+        (9, story("Ёлка на площади: 13 декабря")),
+        (11, story("Unrelated road closure")),
+    ]
+    assert duplicate_groups(items) == {7: 4, 9: 4}
+
+
+@pytest.mark.skipif(not os.environ.get("DATABASE_URL"), reason="DATABASE_URL not set")
+def test_mark_duplicates_in_the_database():
+    from kartuli_ingest.news import mark_duplicates
+
+    with psycopg.connect(os.environ["DATABASE_URL"]) as conn:
+        with conn.transaction(force_rollback=True):
+            conn.execute("DELETE FROM news_candidates WHERE source LIKE 'dup-test%'") if False else None
+            save_candidates(conn, [
+                (story("Фестиваль зажжётся 27 июня", day=20, source="dup-test-a"), ["ёлк"]),
+                (story("Festival opens on June 27", day=20, source="dup-test-b"), ["tree"]),
+                (story("Unrelated road closure", day=20, source="dup-test-c"), ["x"]),
+            ])
+            mark_duplicates(conn)
+            rows = conn.execute(
+                "SELECT source, duplicate_of IS NOT NULL FROM news_candidates WHERE source LIKE 'dup-test%' ORDER BY id"
+            ).fetchall()
+            assert rows == [("dup-test-a", False), ("dup-test-b", True), ("dup-test-c", False)]
