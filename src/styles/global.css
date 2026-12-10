@@ -15,6 +15,12 @@
   --price: #1c7a3c;
   --danger: #b42318;
   --shadow: rgb(60 40 20 / 0.25);
+  /* Home page layout */
+  --surface: #faf7f4;
+  --chip: #fdece8;
+  --line-strong: #d6cdc3;
+  --soft: #4d443b;
+  --accent-text: #8f2a17; /* on --chip: 7:1 */
 
   /* Georgian first: its faces cover only Georgian characters, so all other text uses Inter. */
   --font: var(--font-georgian), var(--font-sans), system-ui, sans-serif;
@@ -31,9 +37,14 @@
     --muted: #2a2623;
     --muted-foreground: #b9ad9f;
     --border: #2f2a26;
-    --price: var(--price);
-    --danger: var(--danger);
-    --shadow: var(--shadow);
+    --price: #4cc27a;
+    --danger: #f97066;
+    --shadow: rgb(0 0 0 / 0.6);
+    --surface: #171412;
+    --chip: #3a1e18;
+    --line-strong: #4a423b;
+    --soft: #d6cbbf;
+    --accent-text: #ff9c86;
   }
 }
 

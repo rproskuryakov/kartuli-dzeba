@@ -1,28 +1,40 @@
 ---
-import { Font } from 'astro:assets';
-import EventCard from '../components/EventCard.astro';
-import FeaturedCarousel from '../components/FeaturedCarousel.astro';
-import Seo from '../components/Seo.astro';
+import { Font, getImage } from 'astro:assets';
+import EventRow from '../components/EventRow.astro';
+import FeaturedStrip from '../components/FeaturedStrip.astro';
+import FilterPanel from '../components/FilterPanel.astro';
 import LangMenu from '../components/LangMenu.astro';
+import MobileNav from '../components/MobileNav.astro';
+import PreviewPanel from '../components/PreviewPanel.astro';
+import Seo from '../components/Seo.astro';
 import SiteFooter from '../components/SiteFooter.astro';
 import SubmitLink from '../components/SubmitLink.astro';
 import TipMenu from '../components/TipMenu.astro';
 import { feed } from '../data/feed.ts';
 import { FIXTURE_EXAMPLES, LIVE_CANDIDATES, pickExamples } from '../lib/examples.ts';
+import { eventImage } from '../lib/images.ts';
 import { parseQuery, searchEvents } from '../lib/search.ts';
 import { landingPages } from '../lib/landing.ts';
 import { itemListJsonLd, websiteJsonLd } from '../lib/seo.ts';
 import { SITE_DESCRIPTION, SITE_NAME } from '../config.ts';
 import '../styles/global.css';
+import '../styles/home.css';
 
 const { events, now: nowIso, live } = await feed();
 const now = new Date(nowIso);
 const initial = searchEvents(events, parseQuery('', now), now).results.map((r) => r.event);
-// What the search script needs; cards, images and links are already in the page.
+// What the search script needs; rows, images and links are already in the page.
 const searchable = events.map(({ image, booking, featured, ...rest }) => rest);
+// What only the preview panel needs: the large picture and the booking link.
+const extras: Record<string, { img?: string; alt?: string; booking?: { kind: string; url: string } }> = {};
+for (const e of events) {
+  const pic = eventImage(e);
+  const img = pic ? (pic.remote ? pic.src : (await getImage({ src: pic.src, width: 760 })).src) : undefined;
+  extras[e.id] = { img, alt: pic?.alt, booking: e.booking };
+}
 // `<` is escaped so no event text can close the script element.
-const feedJson = JSON.stringify({ now: nowIso, live, events: searchable }).replace(/</g, '\\u003c');
-const featured = initial.filter((e) => e.featured);
+const feedJson = JSON.stringify({ now: nowIso, live, events: searchable, extras }).replace(/</g, '\\u003c');
+const featured = initial.filter((e) => e.featured).slice(0, 6);
 const clock = new Intl.DateTimeFormat('en-GB', {
   timeZone: 'Asia/Tbilisi',
   weekday: 'short',
@@ -53,26 +65,12 @@ const examples = live ? pickExamples(LIVE_CANDIDATES, events, new Date()) : FIXT
     <Font cssVariable="--font-code" />
     <Font cssVariable="--font-georgian" />
   </head>
-  <body>
-    <header class="masthead">
-      <div class="masthead-id">
-        <p class="brand">kartuli dzieba <span lang="ka">ქართული ძიება</span></p>
-        <p class="clock">{live ? `Listings updated ${clock}` : `Demo data · clock set to ${clock}`}</p>
-      </div>
-      <div class="header-actions">
-        <SubmitLink />
-        <LangMenu />
-        <TipMenu />
-      </div>
-    </header>
+  <body class="home">
+    <a class="skip" href="#results">Skip to events</a>
+    <header class="hd">
+      <p class="logo"><a href="/">kartuli dzieba</a> <span lang="ka">ქართული ძიება</span></p>
 
-    <main>
-      <section class="hero">
-        <h1>
-          <span class="hero-ka" lang="ka" aria-hidden="true">თბილისი</span>
-          What's on in Tbilisi
-        </h1>
-
+      <div class="hd-search">
         <form class="search" role="search" action="" onsubmit="return false">
           <label for="q" class="visually-hidden">Search events</label>
           <svg class="search-icon" viewBox="0 0 24 24" aria-hidden="true">
@@ -97,49 +95,50 @@ const examples = live ? pickExamples(LIVE_CANDIDATES, events, new Date()) : FIXT
           <ul id="suggestions" class="suggestions" role="listbox" aria-label="Suggestions" hidden></ul>
         </form>
         <p id="suggest-status" class="visually-hidden" aria-live="polite"></p>
-
-        <div class="understood" aria-live="polite">
-          <span class="understood-label" hidden>Understood:</span>
-          <ul class="chips"></ul>
-        </div>
-
         <div class="examples">
           <span>Try</span>
           {examples.map((q) => <button type="button" class="example" data-q={q}>{q}</button>)}
         </div>
-      </section>
+      </div>
 
-      {featured.length > 0 && <FeaturedCarousel events={featured} />}
+      <div class="header-actions">
+        <SubmitLink />
+        <LangMenu />
+        <TipMenu />
+      </div>
+    </header>
 
-      <section class="results" aria-labelledby="results-heading">
-        <div class="results-head">
-          <h2 id="results-heading" tabindex="-1">
-            <span class="results-title">All events</span> <span class="count">{initial.length}</span>
-          </h2>
-          <p class="results-sort">Soonest first</p>
-        </div>
+    <div class="app">
+      <FilterPanel events={events} />
+
+      <main class="center" id="results" tabindex="-1" aria-label="Events">
+        <div class="fchips" id="chips" aria-label="Active filters"></div>
+        <p id="summary" class="summary" role="status" aria-live="polite"></p>
+        {featured.length > 0 && <FeaturedStrip events={featured} />}
         <p class="notice" hidden>Nothing matched every word, so these match some of them.</p>
-        <div class="grid">
-          {initial.map((event, i) => <EventCard event={event} eager={i < 3} />)}
+        <div id="list">
+          {initial.map((event, i) => <EventRow event={event} eager={i < 3} />)}
         </div>
-        <nav class="pager" aria-label="Pages of events" hidden>
-          <button type="button" class="pager-btn pager-prev" aria-label="Previous page">‹ <span>Prev</span></button>
-          <ol class="pager-pages"></ol>
-          <button type="button" class="pager-btn pager-next" aria-label="Next page"><span>Next</span> ›</button>
-          <p class="pager-status" aria-live="polite"></p>
+        <div class="more"><button type="button" id="more" class="mb" hidden>Show more</button></div>
+        <div id="empty" class="empty" hidden>
+          <p>No events match these filters.</p>
+          <button type="button" class="mb" id="empty-any">Show any date</button>
+          <button type="button" class="mb" id="empty-clear">Clear all filters</button>
+        </div>
+        <p class="upd">{live ? `Listings updated ${clock}` : `Demo data · clock set to ${clock}`}</p>
+        <nav class="browse" aria-label="Browse by category and district">
+          <h2>Browse</h2>
+          <ul>
+            {landings.map((p) => <li><a href={p.path}>{p.label}</a></li>)}
+          </ul>
         </nav>
-        <div class="empty" hidden>
-          <p class="empty-title">Nothing on for that.</p>
-          <p>Try removing a filter above, or a wider time such as “this week”.</p>
-        </div>
-      </section>
-      <nav class="browse" aria-label="Browse by category and district">
-        <h2>Browse</h2>
-        <ul>
-          {landings.map((p) => <li><a href={p.path}>{p.label}</a></li>)}
-        </ul>
-      </nav>
-    </main>
+      </main>
+
+      <PreviewPanel />
+    </div>
+
+    <div id="scrim" class="scrim" hidden></div>
+    <MobileNav />
 
     <button type="button" class="to-top" aria-label="Back to top" hidden>
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 15 6-6 6 6"></path></svg>

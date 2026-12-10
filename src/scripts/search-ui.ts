@@ -1,12 +1,19 @@
 /**
- * Client side of the page: runs the search as you type, shows and hides the server-rendered
- * cards, renders the "Understood" chips, and drives the suggestion list (ARIA combobox pattern).
+ * Client side of the page. The search box, the filter panel and the chips share one state
+ * (`Filters`): typing fills it in, clicking an option changes it, and the list, the counts and the
+ * URL follow. The rows are server-rendered; this script only shows, hides and reorders them, fills
+ * in the preview panel, and drives the suggestion list (ARIA combobox pattern).
  */
-import type { TbilisiEvent } from '../data/events.ts';
-import { parseQuery, removeChip, searchEvents, type Chip, type SearchResult } from '../lib/search.ts';
-import { parseStructuredQuery, removeFromStructured, toParsedQuery, type StructuredQuery } from '../../worker/structured-query.ts';
-import { dayHeading, dayKey } from '../lib/days.ts';
-import { clampPage, pageCount, pageOf, pageRange, pageSizeFor, pageWindow } from '../lib/paginate.ts';
+import { CATEGORIES, type Category, type TbilisiEvent } from '../data/events.ts';
+import { googleCalendarUrl } from '../lib/calendar.ts';
+import { dayKey } from '../lib/days.ts';
+import {
+  activeCount, applyParams, chipsOf, dropChip, emptyFilters, facetCount, fromParsed, resolveAuto, run,
+  sectionsOf, toggle, toParams, withDate, type Filters, type Group,
+} from '../lib/filters.ts';
+import { parseQuery, type ParsedQuery, type SearchResult } from '../lib/search.ts';
+import { parseStructuredQuery, toParsedQuery, type StructuredQuery } from '../../worker/structured-query.ts';
+import { priceLabel, startLabel, timeLabel } from '../lib/format.ts';
 import { acceptPhrase, suggestEvents, suggestPhrases, type PhraseSuggestion } from '../lib/suggest.ts';
 
 // The page embeds the events it was built from. Fixtures run on a fixed clock; live data on the visitor's.
@@ -14,45 +21,48 @@ const feed = JSON.parse(document.getElementById('feed-data')!.textContent!) as {
   now: string;
   live: boolean;
   events: TbilisiEvent[];
+  extras: Record<string, { img?: string; alt?: string; booking?: { kind: 'tickets' | 'booking' | 'registration'; url: string } }>;
 };
 const EVENTS = feed.events;
+const byId = new Map(EVENTS.map((e) => [e.id, e]));
 const now = feed.live ? new Date() : new Date(feed.now);
 const $ = <T extends Element>(selector: string) => document.querySelector<T>(selector)!;
+const $$ = <T extends Element>(selector: string) => [...document.querySelectorAll<T>(selector)];
 
 const input = $<HTMLInputElement>('#q');
-const grid = $<HTMLElement>('.grid');
-const chipList = $<HTMLUListElement>('.chips');
-const chipLabel = $<HTMLElement>('.understood-label');
-const count = $<HTMLElement>('.count');
-const resultsTitle = $<HTMLElement>('.results-title');
-const sortNote = $<HTMLElement>('.results-sort');
-const notice = $<HTMLElement>('.notice');
-const empty = $<HTMLElement>('.empty');
-const pager = $<HTMLElement>('.pager');
-const pagerPages = $<HTMLElement>('.pager-pages');
-const pagerStatus = $<HTMLElement>('.pager-status');
-const pagerPrev = $<HTMLButtonElement>('.pager-prev');
-const pagerNext = $<HTMLButtonElement>('.pager-next');
-const resultsHeading = $<HTMLElement>('#results-heading');
 const list = $<HTMLUListElement>('#suggestions');
 const status = $<HTMLElement>('#suggest-status');
-const cards = new Map([...grid.querySelectorAll<HTMLElement>('.card')].map((el) => [el.dataset.id!, el] as const));
+const listEl = $<HTMLElement>('#list');
+const moreBtn = $<HTMLButtonElement>('#more');
+const emptyEl = $<HTMLElement>('#empty');
+const notice = $<HTMLElement>('.notice');
+const summary = $<HTMLElement>('#summary');
+const chipsEl = $<HTMLElement>('#chips');
+const filtersEl = $<HTMLElement>('#filters');
+const previewEl = $<HTMLElement>('#preview');
+const scrim = $<HTMLElement>('#scrim');
+const rows = new Map($$<HTMLElement>('.row').map((el) => [el.dataset.id!, el] as const));
 
 const coarsePointer = matchMedia('(pointer: coarse)');
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+const narrow = matchMedia('(max-width: 1039px)');
 const dayFormat = new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Tbilisi', weekday: 'short', day: 'numeric', month: 'short' });
+const PAGE = 20;
 
-// --- Search -----------------------------------------------------------------
+// --- State ------------------------------------------------------------------
 
+let filters: Filters = emptyFilters();
+/** True once an option or chip was clicked: the filters then go into the URL, not only the text. */
+let clicked = false;
+let query: ParsedQuery = parseQuery('', now);
+let effective: Filters = filters;
 let lastResults: SearchResult[] = [];
-// The page of the list being shown: 10 events on a phone, 30 on a larger screen. A new search goes back to page 1.
-let page = 1;
-const phone = matchMedia('(max-width: 720px)');
-let pageSize = pageSizeFor(phone.matches);
+let relaxed = false;
+let limit = PAGE;
+let selected: string | null = null;
 
 // Pressing Enter asks the Search Worker (Gemini) what the phrase means. Its answer then replaces
-// the typed-text parser until the text is edited: the chips are the filters, and × drops one
-// without asking again. Without PUBLIC_SEARCH_API the box is rule-based only.
+// the typed-text parser until the text is edited. Without PUBLIC_SEARCH_API the box is rule-based only.
 const SEARCH_API: string | undefined = import.meta.env.PUBLIC_SEARCH_API || undefined;
 let ai: { raw: string; query: StructuredQuery } | null = null;
 let askToken = 0;
@@ -79,10 +89,10 @@ async function askAi() {
     });
     if (!res.ok) return;
     const body = (await res.json()) as { source?: string; structured?: unknown };
-    const query = body.source === 'gemini' ? parseStructuredQuery(body.structured) : null;
+    const parsed = body.source === 'gemini' ? parseStructuredQuery(body.structured) : null;
     // Ignore an answer for text that has changed meanwhile.
-    if (mine !== askToken || input.value.trim() !== raw || !query) return;
-    ai = { raw, query };
+    if (mine !== askToken || input.value.trim() !== raw || !parsed) return;
+    ai = { raw, query: parsed };
     update();
   } catch {
     // Offline, slow or blocked: the rule-based results already on screen stand.
@@ -98,153 +108,244 @@ function cancelAi() {
   setAsking(false);
 }
 
-function renderChip(chip: Chip): HTMLLIElement {
-  const li = document.createElement('li');
-  li.className = 'chip';
-  li.dataset.kind = chip.kind;
-  const text = document.createElement('span');
-  text.textContent = chip.label;
-  const remove = document.createElement('button');
-  remove.type = 'button';
-  remove.textContent = '×';
-  remove.setAttribute('aria-label', `Remove ${chip.label}`);
-  remove.addEventListener('click', () => {
-    if (ai) ai.query = removeFromStructured(ai.query, chip);
-    else input.value = removeChip(input.value, chip);
-    update();
-    if (!coarsePointer.matches) input.focus();
-  });
-  li.append(text, remove);
-  return li;
-}
-
-function update({ keepPage = false } = {}) {
+/** The text changed: read it into the filters afresh, dropping what was clicked. */
+function update({ keepFilters = false } = {}) {
   const raw = input.value;
-  // The text changed some other way than typing (an example, Escape): the AI reading no longer applies.
   if (ai && ai.raw !== raw.trim()) ai = null;
-  const query = ai ? toParsedQuery(raw, ai.query, now) : parseQuery(raw, now);
-  const { results, relaxed } = searchEvents(EVENTS, query, now);
-  lastResults = results;
+  query = ai ? toParsedQuery(raw, ai.query, now) : parseQuery(raw, now);
+  if (!keepFilters) {
+    filters = fromParsed(query, now);
+    clicked = false;
+  }
+  limit = PAGE;
+  render();
+}
 
-  chipList.replaceChildren(...query.chips.map(renderChip));
-  chipLabel.hidden = query.chips.length === 0;
-  chipLabel.textContent = ai ? 'Understood by AI:' : 'Understood:';
+/** A filter was clicked: change the filters, leave the text. */
+function change(next: Filters) {
+  filters = next;
+  clicked = true;
+  limit = PAGE;
+  render();
+}
 
-  if (!keepPage) page = 1;
-  renderList();
+// --- Rendering ----------------------------------------------------------------
 
-  const searching = raw.trim() !== '';
-  resultsTitle.textContent = searching ? 'Matches' : 'All events';
-  count.textContent = String(results.length);
-  sortNote.textContent = query.terms.length ? 'Best match first' : 'Soonest first';
+const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
+const plural = (n: number) => `${n} event${n === 1 ? '' : 's'}`;
+
+function render() {
+  effective = resolveAuto(EVENTS, filters, now);
+  const outcome = run(EVENTS, effective, now);
+  lastResults = outcome.results;
+  relaxed = outcome.relaxed;
+  const events = lastResults.map((r) => r.event);
+  const byRelevance = effective.terms.length > 0;
+
+  // Sections, and the rows that fit under "show more".
+  const sections = byRelevance
+    ? [{ key: 'best', label: relaxed ? 'Partial matches' : 'Best matches', ids: events.map((e) => e.id), total: events.length }]
+    : sectionsOf(events, now);
+  $$('.bh').forEach((h) => h.remove());
+  const shown = new Set<string>();
+  let room = limit;
+  for (const section of sections) {
+    const ids = section.ids.slice(0, room);
+    if (ids.length === 0) break;
+    room -= ids.length;
+    const h = document.createElement('h2');
+    h.className = 'bh';
+    h.innerHTML = `<span>${esc(section.label)}</span><span>${section.total}</span>`;
+    listEl.append(h);
+    for (const id of ids) {
+      shown.add(id);
+      listEl.append(rows.get(id)!);
+    }
+  }
+  for (const [id, el] of rows) el.hidden = !shown.has(id);
+
+  // Panel: pressed state and counts.
+  const state: Record<string, (v: string) => boolean> = {
+    when: (v) => effective.when === v,
+    time: (v) => effective.time === v,
+    price: (v) => effective.price === v,
+    cat: (v) => effective.categories.includes(v as Category),
+    district: (v) => effective.districts.includes(v as never),
+  };
+  for (const b of $$<HTMLButtonElement>('.opt[data-k]')) {
+    const group = b.dataset.k as Exclude<Group, 'text'>;
+    const value = b.dataset.v!;
+    const active = state[group]!(value);
+    const n = facetCount(EVENTS, effective, group, value, now);
+    b.setAttribute('aria-pressed', String(active));
+    b.querySelector('i')!.textContent = String(n);
+    b.toggleAttribute('data-empty', n === 0 && !active);
+  }
+  $<HTMLElement>('.pick').toggleAttribute('data-on', effective.when === 'custom');
+  $<HTMLElement>('.pick').firstChild!.textContent = effective.when === 'custom' ? `${effective.whenLabel ?? 'Dates'} ` : 'Pick a date… ';
+
+  renderChips();
+  const total = events.length;
+  summary.textContent = `${plural(total)}${byRelevance ? ' · best match first' : ''}`;
+  $('#apply').textContent = total ? `Show ${plural(total)}` : 'No events';
+  const n = activeCount(effective);
+  const badge = $<HTMLElement>('#fcount');
+  badge.hidden = n === 0;
+  badge.textContent = String(n);
   notice.hidden = !relaxed;
-  empty.hidden = results.length > 0;
+  emptyEl.hidden = total > 0;
+  moreBtn.hidden = total <= limit;
+  moreBtn.textContent = `Show ${Math.min(PAGE, total - limit)} more`;
+
+  if (selected && !byId.has(selected)) selected = null;
+  if (!narrow.matches && !(selected && shown.has(selected)) && events[0]) select(events[0].id, { open: false });
+  else markSelected();
+  syncUrl();
 }
 
-/**
- * Sticky day headings ("Today", "Tomorrow", "Sat 13 Dec") before the first card of each day on the
- * page. Only when the page is in date order; a relevance-ordered result would repeat them.
- */
-function renderDayHeadings(shown: { id: string; start: string }[]) {
-  grid.querySelectorAll('.day-head').forEach((h) => h.remove());
-  const keys = shown.map((e) => dayKey(new Date(e.start)));
-  if (keys.some((k, i) => i > 0 && k < keys[i - 1]!)) return;
-  let previous = '';
-  shown.forEach((e) => {
-    const heading = dayHeading(new Date(e.start), now);
-    if (heading === previous) return;
-    previous = heading;
-    const h = document.createElement('h3');
-    h.className = 'day-head';
-    h.textContent = heading;
-    grid.insertBefore(h, cards.get(e.id)!);
-  });
-}
-
-/** Shows the cards of the current page, in result order, and updates the pager and the URL. */
-function renderList() {
-  const pages = pageCount(lastResults.length, pageSize);
-  page = clampPage(page, pages);
-  const [start, end] = pageRange(page, lastResults.length, pageSize);
-  const visible = new Set(lastResults.slice(start, end).map((r) => r.event.id));
-  for (const [id, el] of cards) el.hidden = !visible.has(id);
-  for (const r of lastResults) grid.append(cards.get(r.event.id)!);
-  renderDayHeadings(lastResults.slice(start, end).map((r) => r.event));
-
-  pager.hidden = pages === 1;
-  pagerPrev.disabled = page === 1;
-  pagerNext.disabled = page === pages;
-  pagerPages.replaceChildren(
-    ...pageWindow(page, pages).map((p) => {
-      const li = document.createElement('li');
-      if (p === null) {
-        li.textContent = '…';
-        li.className = 'pager-gap';
-        return li;
-      }
+function renderChips() {
+  const chips = chipsOf(effective, { cat: (c) => CATEGORIES[c].label });
+  chipsEl.replaceChildren(
+    ...chips.map((chip) => {
       const b = document.createElement('button');
       b.type = 'button';
-      b.className = 'pager-btn pager-num';
-      b.textContent = String(p);
-      b.setAttribute('aria-label', `Page ${p}`);
-      if (p === page) b.setAttribute('aria-current', 'page');
-      b.addEventListener('click', () => goToPage(p));
-      li.append(b);
-      return li;
+      b.className = 'fchip';
+      b.dataset.group = chip.group;
+      b.textContent = `${chip.label} ×`;
+      b.setAttribute('aria-label', `Remove filter: ${chip.label}`);
+      b.addEventListener('click', () => {
+        if (chip.group === 'text') {
+          input.value = '';
+          cancelAi();
+          update();
+        } else change(dropChip(effective, chip));
+      });
+      return b;
     }),
   );
-  pagerStatus.textContent = lastResults.length ? `Showing ${start + 1}–${end} of ${lastResults.length}` : '';
+}
 
+function syncUrl() {
   const url = new URL(location.href);
+  const keep = ['q', 'when', 'time', 'price', 'cat', 'district', 'page'];
+  keep.forEach((k) => url.searchParams.delete(k));
   if (input.value.trim() !== '') url.searchParams.set('q', input.value);
-  else url.searchParams.delete('q');
-  if (page > 1) url.searchParams.set('page', String(page));
-  else url.searchParams.delete('page');
+  if (clicked) for (const [k, v] of Object.entries(toParams(effective))) url.searchParams.set(k, v);
   url.hash = '';
   history.replaceState(null, '', url);
 }
 
-function goToPage(p: number) {
-  page = p;
-  renderList();
-  resultsHeading.scrollIntoView({ behavior: reducedMotion.matches ? 'auto' : 'smooth', block: 'start' });
-  resultsHeading.focus({ preventScroll: true });
+// --- Preview ------------------------------------------------------------------
+
+function markSelected() {
+  rows.forEach((el, id) => el.toggleAttribute('data-selected', id === selected));
 }
 
-/** Opens the page that holds the event, then scrolls to its card. A search that hides it is cleared first. */
+function select(id: string, { open = true } = {}) {
+  const e = byId.get(id);
+  if (!e) return;
+  selected = id;
+  markSelected();
+  const x = feed.extras[id] ?? {};
+  const start = new Date(e.start);
+  const today = dayKey(new Date(now.getTime() + 5 * 3_600_000)) === dayKey(start);
+  const long = Boolean(e.end) && Date.parse(e.end!) - start.getTime() > 86_400_000;
+  const when = long ? `Now on · ${timeLabel(e).toLowerCase()}` : `${today ? 'Today' : dayFormat.format(start)} ${startLabel(e)}`;
+  const more = e.moreStarts?.length ?? 0;
+  const cats = e.categories.map((c) => CATEGORIES[c].label).join(', ');
+  const place = [e.venue, e.district].filter(Boolean).join(', ');
+  const price = priceLabel(e);
+  const label = { tickets: 'Buy tickets', booking: 'Book a place', registration: 'Register' };
+  const hash = [...id].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 0);
+  const gcal = googleCalendarUrl({ ...e, booking: x.booking });
+  $('#pv-body').innerHTML = `
+    <div class="img" style="background: var(--g${(hash % 6) + 1})">${x.img ? `<img src="${esc(x.img)}" alt="${esc(x.alt ?? '')}" referrerpolicy="no-referrer">` : ''}</div>
+    <h2 id="pv-title">${esc(e.title)}</h2>${e.titleKa ? `<p class="ka" lang="ka">${esc(e.titleKa)}</p>` : ''}
+    <dl><dt>When</dt><dd>${esc(when)}${more ? ` · +${more} more ${more === 1 ? 'date' : 'dates'}` : ''}</dd>
+    <dt>Where</dt><dd>${esc(place)}<br><a class="map" href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${e.venue} Tbilisi`)}" target="_blank" rel="noopener">Open in Google Maps ↗<span class="visually-hidden"> (new tab)</span></a></dd>
+    ${cats ? `<dt>Type</dt><dd>${esc(cats)}</dd>` : ''}<dt>Price</dt><dd>${esc(price || 'Not listed')}</dd></dl>
+    ${e.description ? `<p class="pv-desc">${esc(e.description)}</p>` : ''}
+    ${x.booking ? `<a class="cta" href="${esc(x.booking.url)}" target="_blank" rel="noopener">${label[x.booking.kind]} ↗<span class="visually-hidden"> (new tab)</span></a>` : `<span class="cta ghost">${e.priceGel === 0 ? 'No booking needed' : 'Pay at the door'}</span>`}
+    <details class="pv-cal"><summary>Add to calendar ▾</summary><a href="${esc(gcal)}" target="_blank" rel="noopener">Google Calendar</a><a href="/calendar/${esc(id)}.ics" download="${esc(id)}.ics">.ics (Apple / Outlook)</a></details>
+    <a class="pv-page" href="/events/${esc(id)}">Event page →</a>`;
+  if (open && narrow.matches) {
+    previewEl.setAttribute('data-open', '');
+    previewEl.setAttribute('role', 'dialog');
+    previewEl.setAttribute('aria-modal', 'true');
+    previewEl.setAttribute('aria-labelledby', 'pv-title');
+    previewEl.scrollTop = 0;
+    document.body.style.overflow = 'hidden';
+    $<HTMLElement>('#preview .back').focus();
+  }
+}
+
+function closePreview() {
+  previewEl.removeAttribute('data-open');
+  previewEl.removeAttribute('role');
+  previewEl.removeAttribute('aria-modal');
+  document.body.style.overflow = '';
+  if (selected) rows.get(selected)?.querySelector<HTMLElement>('.rl')?.focus();
+}
+
+// --- Filter sheet (phones) --------------------------------------------------------
+
+let sheetOpener: HTMLElement | null = null;
+
+function openSheet(from: HTMLElement) {
+  sheetOpener = from;
+  filtersEl.setAttribute('data-open', '');
+  filtersEl.setAttribute('role', 'dialog');
+  filtersEl.setAttribute('aria-modal', 'true');
+  scrim.hidden = false;
+  document.body.style.overflow = 'hidden';
+  $<HTMLElement>('#filters .opt').focus();
+}
+
+function closeSheet() {
+  filtersEl.removeAttribute('data-open');
+  filtersEl.removeAttribute('role');
+  filtersEl.removeAttribute('aria-modal');
+  scrim.hidden = true;
+  document.body.style.overflow = '';
+  sheetOpener?.focus();
+}
+
+/** Keeps Tab inside the open sheet or preview. */
+function trapTab(e: KeyboardEvent, root: HTMLElement) {
+  const items = [...root.querySelectorAll<HTMLElement>('a[href], button:not(:disabled), input, summary')].filter((el) => el.offsetParent !== null);
+  if (items.length === 0) return;
+  const first = items[0]!;
+  const last = items[items.length - 1]!;
+  if (e.shiftKey && document.activeElement === first) {
+    e.preventDefault();
+    last.focus();
+  } else if (!e.shiftKey && document.activeElement === last) {
+    e.preventDefault();
+    first.focus();
+  }
+}
+
+/** Shows an event in the list and the preview, clearing a search or filter that hides it. */
 function goToCard(id: string) {
   if (!lastResults.some((r) => r.event.id === id)) {
     input.value = '';
-    update();
+    cancelAi();
+    filters = { ...emptyFilters(), when: 'any' };
+    clicked = true;
+    update({ keepFilters: true });
   }
   const index = lastResults.findIndex((r) => r.event.id === id);
   if (index < 0) return;
-  if (pageOf(index, pageSize) !== page) {
-    page = pageOf(index, pageSize);
-    renderList();
+  if (index >= limit) {
+    limit = index + 1;
+    render();
   }
-  showCard(id);
-}
-
-// Turning the phone or resizing the window changes the page size: stay on the same first event.
-phone.addEventListener('change', () => {
-  const first = (page - 1) * pageSize;
-  pageSize = pageSizeFor(phone.matches);
-  page = pageOf(first, pageSize);
-  renderList();
-});
-
-pagerPrev.addEventListener('click', () => goToPage(page - 1));
-pagerNext.addEventListener('click', () => goToPage(page + 1));
-
-function showCard(id: string) {
-  const card = cards.get(id);
-  if (!card) return;
-  card.scrollIntoView({ behavior: reducedMotion.matches ? 'auto' : 'smooth', block: 'start' });
-  card.focus({ preventScroll: true });
-  card.classList.remove('flash');
-  void card.offsetWidth; // restart the animation
-  card.classList.add('flash');
+  select(id, { open: false });
+  const row = rows.get(id)!;
+  row.scrollIntoView({ behavior: reducedMotion.matches ? 'auto' : 'smooth', block: 'center' });
+  row.classList.remove('flash');
+  void row.offsetWidth; // restart the animation
+  row.classList.add('flash');
 }
 
 // --- Suggestions ------------------------------------------------------------------
@@ -403,6 +504,7 @@ input.addEventListener('keydown', (e) => {
       if (open) closeSuggestions();
       else {
         input.value = '';
+        cancelAi();
         update();
       }
       break;
@@ -415,31 +517,104 @@ document.addEventListener('keydown', (e) => {
     e.preventDefault();
     input.focus();
   }
+  if (e.key === 'Escape' && target !== input) {
+    if (filtersEl.hasAttribute('data-open')) closeSheet();
+    else if (previewEl.hasAttribute('data-open')) closePreview();
+  }
+  if (e.key === 'Tab') {
+    if (filtersEl.hasAttribute('data-open')) trapTab(e, filtersEl);
+    else if (previewEl.hasAttribute('data-open')) trapTab(e, previewEl);
+  }
 });
 
-for (const button of document.querySelectorAll<HTMLButtonElement>('.example')) {
+for (const button of $$<HTMLButtonElement>('.example')) {
   button.addEventListener('click', () => {
     input.value = button.dataset.q!;
+    cancelAi();
     update();
     closeSuggestions();
   });
 }
 
-for (const link of document.querySelectorAll<HTMLAnchorElement>('.slide-link')) {
+filtersEl.addEventListener('click', (e) => {
+  const b = (e.target as HTMLElement).closest<HTMLElement>('.opt[data-k]');
+  if (!b) return;
+  change(toggle(effective, b.dataset.k as Exclude<Group, 'text'>, b.dataset.v!));
+});
+$<HTMLInputElement>('#pick-date').addEventListener('change', (e) => {
+  const v = (e.target as HTMLInputElement).value;
+  if (v) change(withDate(effective, v, now));
+});
+const clearAll = () => {
+  input.value = '';
+  cancelAi();
+  update();
+};
+$('#clear').addEventListener('click', clearAll);
+$('#empty-clear').addEventListener('click', clearAll);
+$('#empty-any').addEventListener('click', () => change({ ...effective, when: 'any', range: undefined }));
+moreBtn.addEventListener('click', () => {
+  limit += PAGE;
+  render();
+});
+
+listEl.addEventListener('click', (e) => {
+  const t = e.target as HTMLElement;
+  if (t.closest('.bk')) return;
+  const row = t.closest<HTMLElement>('.row');
+  if (!row) return;
+  const link = t.closest('a');
+  // Ctrl/Cmd/middle clicks on the title still open the event page.
+  if (link && (e.ctrlKey || e.metaKey || e.shiftKey || e.button !== 0)) return;
+  e.preventDefault();
+  select(row.dataset.id!);
+});
+
+for (const link of $$<HTMLAnchorElement>('.fcard-link')) {
   link.addEventListener('click', (e) => {
+    if (e.ctrlKey || e.metaKey || e.shiftKey || e.button !== 0) return;
     e.preventDefault();
-    const id = link.dataset.event!;
-    // Featured stays visible during a search, so its event may be filtered out of the list.
-    goToCard(id);
+    select(link.dataset.event!);
   });
 }
 
+document.addEventListener('click', (e) => {
+  const t = e.target as HTMLElement;
+  const opener = t.closest<HTMLElement>('[data-open-filters]');
+  if (opener) openSheet(opener);
+  if (t.closest('[data-close-filters]') || t === scrim) closeSheet();
+  if (t.closest('[data-close-preview]')) closePreview();
+  if (t.closest('[data-open-tip]')) {
+    scrollTo({ top: 0, behavior: reducedMotion.matches ? 'auto' : 'smooth' });
+    const tip = document.querySelector<HTMLDetailsElement>('.hdr-menu.tip');
+    if (tip) {
+      tip.open = true;
+      tip.querySelector('summary')?.focus();
+    }
+  }
+});
+
+// Leaving the phone layout (rotating, resizing) closes what was open on top of the page.
+narrow.addEventListener('change', () => {
+  if (!narrow.matches) {
+    closeSheet();
+    closePreview();
+  }
+  render();
+});
+
+// Start from the address: the text first, then any filters that were clicked.
 const params = new URLSearchParams(location.search);
 input.value = params.get('q') ?? '';
-page = Number(params.get('page')) || 1;
-// Always: the list shows one page of it, and live pages were built earlier, so what has ended is hidden.
+query = parseQuery(input.value, now);
+filters = fromParsed(query, now);
+if (['when', 'time', 'price', 'cat', 'district'].some((k) => params.has(k))) {
+  filters = applyParams(filters, params);
+  clicked = true;
+}
+limit = PAGE;
+render();
 const linked = location.hash.startsWith('#event-') ? decodeURIComponent(location.hash.slice('#event-'.length)) : '';
-update({ keepPage: true });
 if (linked) goToCard(linked);
 
 // "Back to top" appears once the list is well below the fold.

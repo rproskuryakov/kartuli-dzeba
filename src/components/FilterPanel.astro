@@ -1,0 +1,67 @@
+---
+/**
+ * The filters: a left column on desktop, a bottom sheet on phones. Options carry a count, filled
+ * in by the script from the other active filters. Without script the buttons do nothing and the
+ * whole list shows.
+ */
+import { CATEGORIES, DISTRICTS, type Category, type TbilisiEvent } from '../data/events.ts';
+import { TIME_BANDS } from '../lib/days.ts';
+
+interface Props {
+  events: TbilisiEvent[];
+}
+const { events } = Astro.props;
+const cats = Object.keys(CATEGORIES)
+  .map((c) => [c as Category, events.filter((e) => e.categories.includes(c as Category)).length] as const)
+  .filter(([, n]) => n > 0)
+  .sort((a, b) => b[1] - a[1])
+  .map(([c]) => c);
+const districts = DISTRICTS.map((d) => [d, events.filter((e) => e.district === d).length] as const)
+  .filter(([, n]) => n > 0)
+  .sort((a, b) => b[1] - a[1])
+  .map(([d]) => d);
+const WHEN = [
+  ['today', 'Today'],
+  ['tomorrow', 'Tomorrow'],
+  ['weekend', 'This weekend'],
+  ['any', 'Any date'],
+] as const;
+---
+
+<aside id="filters" class="fp" aria-label="Filters" aria-modal="false">
+  <div class="grab" aria-hidden="true"></div>
+  <div class="fhead">
+    <h2>Filters</h2>
+    <button type="button" class="x" data-close-filters aria-label="Close filters">×</button>
+  </div>
+  <div class="grp" role="group" aria-labelledby="g-when">
+    <h3 id="g-when">When</h3>
+    {WHEN.map(([v, label]) => <button type="button" class="opt" data-k="when" data-v={v} aria-pressed="false">{label}<i></i></button>)}
+    <label class="opt pick">Pick a date…<input type="date" id="pick-date" aria-label="Pick a date" /></label>
+  </div>
+  <div class="grp" role="group" aria-labelledby="g-time">
+    <h3 id="g-time">Time</h3>
+    {(['day', 'evening', 'late'] as const).map((v) => <button type="button" class="opt" data-k="time" data-v={v} aria-pressed="false">{TIME_BANDS[v].label}<i></i></button>)}
+  </div>
+  <div class="grp" role="group" aria-labelledby="g-price">
+    <h3 id="g-price">Price</h3>
+    <button type="button" class="opt" data-k="price" data-v="free" aria-pressed="false">Free<i></i></button>
+    <button type="button" class="opt" data-k="price" data-v="u30" aria-pressed="false">Under ₾30<i></i></button>
+  </div>
+  <div class="grp" role="group" aria-labelledby="g-cat">
+    <h3 id="g-cat">Category</h3>
+    {cats.map((c) => <button type="button" class="opt" data-k="cat" data-v={c} aria-pressed="false">{CATEGORIES[c].label}<i></i></button>)}
+  </div>
+  {
+    districts.length > 0 && (
+      <div class="grp" role="group" aria-labelledby="g-dist">
+        <h3 id="g-dist">District</h3>
+        {districts.map((d) => <button type="button" class="opt" data-k="district" data-v={d} aria-pressed="false">{d}<i></i></button>)}
+      </div>
+    )
+  }
+  <div class="apply">
+    <button type="button" class="ap" data-close-filters id="apply">Show events</button>
+    <button type="button" class="clr" id="clear">Clear all</button>
+  </div>
+</aside>
