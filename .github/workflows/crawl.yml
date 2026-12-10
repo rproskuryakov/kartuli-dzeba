@@ -64,4 +64,7 @@ jobs:
           exit $status
       - name: Watch news feeds for city events
         if: always() && steps.config.outputs.skip != 'true'
+        env:
+          # Optional: with it Gemini groups duplicate articles; without it simple rules do.
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
         run: uv run python -m kartuli_ingest.news

@@ -199,3 +199,38 @@ def test_mark_duplicates_in_the_database():
                 "SELECT source, duplicate_of IS NOT NULL FROM news_candidates WHERE source LIKE 'dup-test%' ORDER BY id"
             ).fetchall()
             assert rows == [("dup-test-a", False), ("dup-test-b", True), ("dup-test-c", False)]
+
+
+def test_parse_gemini_groups_ignores_unknown_and_repeated_ids():
+    from kartuli_ingest.news import GeminiError, parse_gemini_groups
+
+    answer = {"groups": [{"ids": [9, 4, 7, 99]}, {"ids": [7, 11]}, {"ids": [11]}, {"ids": "x"}]}
+    # 99 is unknown; 7 already belongs to the first group, which leaves 11 alone.
+    assert parse_gemini_groups(answer, {4, 7, 9, 11}) == {7: 4, 9: 4}
+    with pytest.raises(GeminiError):
+        parse_gemini_groups({"nope": 1}, {1})
+
+
+def test_gemini_duplicate_groups_sends_titles_and_never_leaks_the_key():
+    import json as _json
+
+    from kartuli_ingest.news import GeminiError, gemini_duplicate_groups
+
+    items = [(1, story("Главную ёлку зажгут 13 декабря")), (2, story("Tree lighting on December 13"))]
+    seen = {}
+
+    def ok(request):
+        seen["body"] = _json.loads(request.data)
+        seen["key"] = request.get_header("X-goog-api-key")
+        return {"candidates": [{"content": {"parts": [{"text": '{"groups": [{"ids": [1, 2]}]}'}]}}]}
+
+    assert gemini_duplicate_groups(items, "SECRET", fetch_json=ok) == {2: 1}
+    assert seen["key"] == "SECRET"
+    assert "Tree lighting" in seen["body"]["contents"][0]["parts"][0]["text"]
+
+    def broken(request):
+        raise OSError(f"cannot reach {request.full_url} with {request.get_header('X-goog-api-key')}")
+
+    with pytest.raises(GeminiError) as err:
+        gemini_duplicate_groups(items, "SECRET", fetch_json=broken)
+    assert "SECRET" not in str(err.value)
