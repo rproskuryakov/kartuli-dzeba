@@ -123,3 +123,10 @@ test('a month name after "in" means the whole month', () => {
   assert.equal(parseQuery('may i find jazz', now).range, undefined);
   assert.equal(parseQuery('in december', now).range!.from.toISOString(), '2026-12-07T20:00:00.000Z'); // today, not the 1st
 });
+
+test('two words for one category make one chip, and removing it removes both', () => {
+  const q = parseQuery('wine tasting', new Date(MOCK_NOW));
+  const wine = q.chips.filter((c) => c.kind === 'category');
+  assert.equal(wine.length, 1);
+  assert.equal(removeChip('wine tasting', wine[0]), '');
+});

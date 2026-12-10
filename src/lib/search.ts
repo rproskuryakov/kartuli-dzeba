@@ -401,7 +401,7 @@ export function parseQuery(raw: string, now: Date): ParsedQuery {
   for (const [district, words] of Object.entries(DISTRICT_WORDS) as [District, string[]][]) {
     text.take(phrase(words, ['in', 'near', 'around', 'в', 'на']), (_m, span) => {
       if (!q.districts.includes(district)) q.districts.push(district);
-      q.chips.push({ kind: 'district', label: district, spans: [span] });
+      addChip(q, 'district', district, span);
     });
   }
 
@@ -409,7 +409,7 @@ export function parseQuery(raw: string, now: Date): ParsedQuery {
   for (const [category, words] of Object.entries(CATEGORY_WORDS) as [Category, string[]][]) {
     text.take(phrase(words), (_m, span) => {
       if (!q.categories.includes(category)) q.categories.push(category);
-      q.chips.push({ kind: 'category', label: CATEGORIES[category].label, spans: [span] });
+      addChip(q, 'category', CATEGORIES[category].label, span);
     });
   }
 
@@ -437,6 +437,13 @@ function addTerm(q: ParsedQuery, word: string, variants: string[], span: Span) {
 }
 
 /** The query with the given chip's text cut out. */
+/** Adds a chip, or the span to the chip that already says the same ("wine tasting" is one category twice). */
+function addChip(q: ParsedQuery, kind: ChipKind, label: string, span: Span): void {
+  const same = q.chips.find((c) => c.kind === kind && c.label === label);
+  if (same) same.spans.push(span);
+  else q.chips.push({ kind, label, spans: [span] });
+}
+
 export function removeChip(raw: string, chip: Chip): string {
   let out = raw;
   for (const [start, end] of [...chip.spans].sort((a, b) => b[0] - a[0])) {
