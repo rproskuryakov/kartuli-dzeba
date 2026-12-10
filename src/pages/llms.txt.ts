@@ -1,6 +1,7 @@
 import type { APIRoute } from 'astro';
 import { SITE_DESCRIPTION, SITE_NAME } from '../config.ts';
 import { feed } from '../data/feed.ts';
+import { landingPages } from '../lib/landing.ts';
 import { absoluteUrl, eventPath } from '../lib/seo.ts';
 
 /** llms.txt: a short, Markdown map of the site for AI assistants. */
@@ -20,6 +21,10 @@ All times are Tbilisi time (UTC+4, no daylight saving). Prices are in Georgian l
 - [Submit an event](${u('/submit')}): tell us about an event that is missing
 - [Events as JSON](${u('/events.json')}): the full listing in a machine-readable form
 - [Sitemap](${u('/sitemap.xml')})
+
+## Browse
+
+${landingPages(events).map((p) => `- [${p.heading}](${u(p.path)}): ${p.events.length} upcoming`).join('\n')}
 
 ## Soonest events
 

@@ -1,0 +1,17 @@
+---
+import type { GetStaticPaths } from 'astro';
+import LandingPage from '../../components/LandingPage.astro';
+import { feed } from '../../data/feed.ts';
+import { landingPages, type Landing } from '../../lib/landing.ts';
+
+export const getStaticPaths = (async () => {
+  const { events, live } = await feed();
+  return landingPages(events)
+    .filter((p) => p.kind === 'category')
+    .map((page) => ({ params: { slug: page.slug }, props: { page, live } }));
+}) satisfies GetStaticPaths;
+
+const { page, live } = Astro.props as { page: Landing; live: boolean };
+---
+
+<LandingPage page={page} live={live} />

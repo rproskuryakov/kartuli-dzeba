@@ -1,0 +1,77 @@
+---
+import { Font } from 'astro:assets';
+import { SITE_NAME } from '../config.ts';
+import { feed } from '../data/feed.ts';
+import { landingPages, type Landing } from '../lib/landing.ts';
+import { absoluteUrl, itemListJsonLd } from '../lib/seo.ts';
+import EventCard from './EventCard.astro';
+import Seo from './Seo.astro';
+import '../styles/global.css';
+
+interface Props {
+  page: Landing;
+  live: boolean;
+}
+const { page, live } = Astro.props;
+const site = Astro.site!;
+const { events } = await feed();
+const others = landingPages(events).filter((p) => p.path !== page.path);
+const breadcrumb = {
+  '@context': 'https://schema.org',
+  '@type': 'BreadcrumbList',
+  itemListElement: [
+    { '@type': 'ListItem', position: 1, name: SITE_NAME, item: absoluteUrl(site, '/') },
+    { '@type': 'ListItem', position: 2, name: page.heading, item: absoluteUrl(site, page.path) },
+  ],
+};
+---
+
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <Seo
+      title={page.title}
+      description={page.description}
+      path={page.path}
+      noindex={!live}
+      jsonLd={live ? [breadcrumb, itemListJsonLd(page.events.slice(0, 50), site)] : []}
+    />
+    <meta name="theme-color" content="#fdfdfd" />
+    <Font cssVariable="--font-code" preload />
+    <Font cssVariable="--font-georgian" />
+  </head>
+  <body>
+    <header class="masthead">
+      <div class="masthead-id">
+        <p class="brand"><a href="/">kartuli dzeba</a> <span lang="ka">ქართული ძებნა</span></p>
+      </div>
+    </header>
+
+    <main>
+      <section class="hero">
+        <p><a href="/">← All events in Tbilisi</a></p>
+        <h1>{page.heading}</h1>
+        <p>{page.description}</p>
+      </section>
+
+      <section class="results" aria-labelledby="results-heading">
+        <div class="results-head">
+          <h2 id="results-heading"><span class="results-title">Upcoming</span> <span class="count">{page.events.length}</span></h2>
+          <p class="results-sort">Soonest first</p>
+        </div>
+        <div class="grid">
+          {page.events.map((event) => <EventCard event={event} />)}
+        </div>
+      </section>
+
+      <nav class="browse" aria-label="Browse more">
+        <h2>Browse more</h2>
+        <ul>
+          {others.map((p) => <li><a href={p.path}>{p.label}</a></li>)}
+        </ul>
+      </nav>
+    </main>
+  </body>
+</html>

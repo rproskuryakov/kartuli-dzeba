@@ -1,5 +1,6 @@
 import type { APIRoute } from 'astro';
 import { feed } from '../data/feed.ts';
+import { landingPages } from '../lib/landing.ts';
 import { eventPath } from '../lib/seo.ts';
 
 const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
@@ -7,7 +8,7 @@ const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replac
 export const GET: APIRoute = async ({ site }) => {
   const { events, now } = await feed();
   const lastmod = now.slice(0, 10);
-  const paths = ['/', '/submit', ...events.map(eventPath)];
+  const paths = ['/', '/submit', ...landingPages(events).map((p) => p.path), ...events.map(eventPath)];
   const urls = paths
     .map((p) => `  <url><loc>${esc(new URL(p, site).href)}</loc><lastmod>${lastmod}</lastmod></url>`)
     .join('\n');

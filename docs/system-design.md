@@ -192,7 +192,8 @@ The site is public at `https://www.kartulidzeba.app` (`SITE_URL` overrides it fo
 | Route | What it is for |
 | --- | --- |
 | `/events/<id>/` | One page per event: a plain-language summary (what, where, when in Tbilisi time, price), booking and calendar links, and schema.org `Event` JSON-LD. Card titles link here. |
-| `/sitemap.xml` | The home page, `/submit` and every event page. |
+| `/category/<slug>/`, `/district/<slug>/` | A landing page per category and per district that has at least one upcoming event: a one-line summary, the events soonest first, `BreadcrumbList` and `ItemList` JSON-LD. Linked from the home page's Browse list. |
+| `/sitemap.xml` | The home page, `/submit`, the landing pages and every event page. |
 | `/robots.txt` | Allows crawlers, names the AI assistants' bots (GPTBot, OAI-SearchBot, ChatGPT-User, ClaudeBot, Claude-SearchBot, Claude-User, PerplexityBot, Google-Extended), blocks `/calendar/`, and points to the sitemap. |
 | `/llms.txt` | A short Markdown map of the site for AI assistants, with the 25 soonest events. |
 | `/events.json` | The whole listing as JSON, with a `demo` flag. |

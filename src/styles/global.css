@@ -1261,3 +1261,8 @@ h1 {
 .event-facts { display: grid; grid-template-columns: max-content 1fr; gap: 0.35rem 1rem; }
 .event-facts dt { font-weight: 600; }
 .event-facts dd { margin: 0; }
+
+/* Browse links (category and district pages) */
+.browse { margin: 2rem 0; }
+.browse ul { display: flex; flex-wrap: wrap; gap: 0.5rem; list-style: none; padding: 0; }
+.browse a { display: inline-block; padding: 0.6rem 0.85rem; }

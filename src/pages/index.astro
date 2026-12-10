@@ -8,6 +8,7 @@ import TipMenu from '../components/TipMenu.astro';
 import { feed } from '../data/feed.ts';
 import { FIXTURE_EXAMPLES, LIVE_CANDIDATES, pickExamples } from '../lib/examples.ts';
 import { parseQuery, searchEvents } from '../lib/search.ts';
+import { landingPages } from '../lib/landing.ts';
 import { itemListJsonLd, websiteJsonLd } from '../lib/seo.ts';
 import { SITE_DESCRIPTION, SITE_NAME } from '../config.ts';
 import '../styles/global.css';
@@ -29,6 +30,7 @@ const clock = new Intl.DateTimeFormat('en-GB', {
   minute: '2-digit',
 }).format(now);
 
+const landings = landingPages(events);
 const examples = live ? pickExamples(LIVE_CANDIDATES, events, new Date()) : FIXTURE_EXAMPLES;
 ---
 
@@ -121,6 +123,12 @@ const examples = live ? pickExamples(LIVE_CANDIDATES, events, new Date()) : FIXT
           <p>Try removing a filter above, or a wider time such as “this week”.</p>
         </div>
       </section>
+      <nav class="browse" aria-label="Browse by category and district">
+        <h2>Browse</h2>
+        <ul>
+          {landings.map((p) => <li><a href={p.path}>{p.label}</a></li>)}
+        </ul>
+      </nav>
     </main>
 
     <footer class="foot">
