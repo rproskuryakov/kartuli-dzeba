@@ -633,28 +633,25 @@ h1 {
   text-decoration-color: currentColor;
 }
 
-/* On phones the examples scroll sideways in one row instead of taking five lines. */
+/* On phones the examples wrap onto a few rows so they are all visible, as tappable pills. */
 @media (max-width: 640px) {
   .examples {
-    flex-wrap: nowrap;
-    margin-inline: -1rem;
-    padding-inline: 1rem;
-    overflow-x: auto;
-    scrollbar-width: none;
-    mask-image: linear-gradient(to right, #000 85%, transparent);
+    gap: 0.5rem;
   }
 
-  .examples::-webkit-scrollbar {
-    display: none;
-  }
-
-  .examples > * {
-    flex: none;
+  .examples > span {
+    flex-basis: 100%;
   }
 
   .example {
+    display: inline-flex;
+    align-items: center;
     min-height: 40px;
-    white-space: nowrap;
+    padding: 0 0.8rem;
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    background: var(--background);
+    text-decoration: none;
   }
 }
 
