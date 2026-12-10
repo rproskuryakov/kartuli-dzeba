@@ -70,3 +70,9 @@ def test_other_errors_are_not_retried():
 
     with pytest.raises(psycopg.ProgrammingError):
         connect_with_retry("x", connect=bad, sleep=lambda s: pytest.fail("slept"))
+
+
+def test_an_incremental_run_with_everything_fresh_is_healthy():
+    assert crawl_problems({"kartuli/pages_skipped": 400}, "finished") == []
+    # But skipping some pages doesn't excuse fetching others and finding nothing.
+    assert crawl_problems({"kartuli/pages_skipped": 400, "kartuli/pages_empty": 3}, "finished")

@@ -104,3 +104,21 @@ def test_upsert_inserts_then_updates_in_place(conn):
         (EVENT.source_id,),
     ).fetchone()
     assert found == (1,)
+
+
+@pytest.mark.skipif(not os.environ.get("DATABASE_URL"), reason="DATABASE_URL not set")
+def test_pages_are_fresh_until_they_age_out():
+    from kartuli_ingest.incremental import fresh_pages, record_pages
+
+    with psycopg.connect(os.environ["DATABASE_URL"]) as conn:
+        try:
+            with conn.transaction():
+                assert fresh_pages(conn, "test.example", 20) == set()
+                record_pages(conn, "test.example", ["https://test.example/a", "https://test.example/b"])
+                assert fresh_pages(conn, "test.example", 20) == {"https://test.example/a", "https://test.example/b"}
+                assert fresh_pages(conn, "test.example", 0) == set()  # 0 = full crawl
+                conn.execute("UPDATE crawled_pages SET fetched_at = now() - interval '2 days' WHERE url LIKE '%/b'")
+                assert fresh_pages(conn, "test.example", 20) == {"https://test.example/a"}
+                raise RuntimeError("roll back")
+        except RuntimeError:
+            pass

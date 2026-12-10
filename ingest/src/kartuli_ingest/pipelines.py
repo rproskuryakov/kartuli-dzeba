@@ -19,6 +19,7 @@ from scrapy.crawler import Crawler
 
 from .common import merge_languages, tbilisi_now
 from .models import SourceEvent
+from .incremental import record_pages
 from .place import in_tbilisi
 from .store import connect_with_retry, database_url, unmapped_categories, upsert_events
 
@@ -45,6 +46,11 @@ def select_events(records: Iterable[SourceEvent], now: datetime) -> Selection:
         else:
             out.events.append(e)
     return out
+
+
+def name_source(spider: Any) -> str:
+    """The `source` value of the pages a spider fetches (its `source` attribute, else its name)."""
+    return getattr(spider, "source", None) or spider.name
 
 
 class PostgresPipeline:
@@ -78,7 +84,10 @@ class PostgresPipeline:
             return
         try:
             with connect_with_retry(database_url()) as conn:
-                result = upsert_events(conn, events)
+                with conn.transaction():
+                    result = upsert_events(conn, events)
+                    fetched = getattr(self.crawler.spider, "fetched_pages", set())
+                    record_pages(conn, name_source(self.crawler.spider), fetched)
         except Exception:
             # Without this, the exception would only be logged and the run would count as a success.
             logger.exception("%s: could not write %d sessions to the database", name, len(events))

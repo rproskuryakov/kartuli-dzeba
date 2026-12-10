@@ -18,8 +18,14 @@ def urlset(*locs: str) -> str:
     return "<urlset>" + "".join(f"<url><loc>{loc}</loc></url>" for loc in locs) + "</urlset>"
 
 
+def make(spider_class, **kwargs):
+    """A spider with a crawler; RECRAWL_AFTER_HOURS=0 means no database lookup."""
+    crawler = get_crawler(spider_class, {"RECRAWL_AFTER_HOURS": 0})
+    return spider_class.from_crawler(crawler, **kwargs)
+
+
 def test_biletebi_follows_chosen_sitemaps_and_keeps_event_pages():
-    spider = BiletebiSpider(categories="theatres", languages="en")
+    spider = make(BiletebiSpider, categories="theatres", languages="en")
     assert spider.sitemap_follow == [r"/sitemaps/(theatres)\.xml$"]
     entries = [
         {"loc": "https://biletebi.ge/sitemaps/theatres.xml"},
@@ -34,7 +40,7 @@ def test_biletebi_follows_chosen_sitemaps_and_keeps_event_pages():
 
 
 def test_tkt_reads_all_sitemaps_then_renders_each_show_once_per_language():
-    spider = TktSpider(categories="opera,newyear")
+    spider = make(TktSpider, categories="opera,newyear")
     assert [url for _, _, url in spider.sitemaps] == [
         "https://tkt.ge/en/opera/sitemap.xml",
         "https://tkt.ge/en/newyear/sitemap.xml",
@@ -84,3 +90,39 @@ def test_tkt_show_page_yields_sessions():
     assert event.source_id == "show/2#7"
     assert event.source_category == "newyear"
     assert spider.crawler.stats.get_value("kartuli/pages_ok") == 1
+
+
+def test_biletebi_skips_pages_fetched_recently(monkeypatch):
+    spider = make(BiletebiSpider, categories="theatres", languages="en")
+    spider._fresh = {"https://biletebi.ge/en/theatres/old-show"}
+    entries = [
+        {"loc": "https://biletebi.ge/sitemaps/theatres.xml"},
+        {"loc": "https://biletebi.ge/en/theatres/old-show"},
+        {"loc": "https://biletebi.ge/en/theatres/new-show"},
+    ]
+    assert [e["loc"] for e in spider.sitemap_filter(entries)] == [
+        "https://biletebi.ge/sitemaps/theatres.xml",
+        "https://biletebi.ge/en/theatres/new-show",
+    ]
+    assert spider.crawler.stats.get_value("kartuli/pages_skipped") == 1
+
+
+def test_tkt_skips_pages_fetched_recently(monkeypatch):
+    monkeypatch.setattr("kartuli_ingest.spiders.tkt.load_fresh_pages", lambda source, hours: {EN_URL})
+    spider = make(TktSpider, categories="opera", languages="en,ka")
+    spider.category_of = {"33586": "opera"}
+    spider.pages = {
+        ("en", "33586"): type("R", (), {"url": EN_URL})(),
+        ("ka", "33586"): type("R", (), {"url": KA_URL})(),
+    }
+    out = list(spider._next(len(spider.sitemaps) - 1))
+    assert [r.url for r in out] == [KA_URL]
+    assert spider.crawler.stats.get_value("kartuli/pages_skipped") == 1
+
+
+def test_fetched_pages_are_remembered_for_the_pipeline():
+    spider = make(TktSpider)
+    request = Request(EN_URL)
+    response = HtmlResponse(url=EN_URL, body=b"<html></html>", request=request, encoding="utf-8")
+    assert list(spider.parse_show(response, category="opera")) == []
+    assert spider.fetched_pages == {EN_URL}

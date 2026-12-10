@@ -17,6 +17,7 @@ from scrapy import Request, Spider
 from scrapy.http import Response
 from scrapy_playwright.page import PageMethod
 
+from ..incremental import DEFAULT_RECRAWL_AFTER_HOURS, load_fresh_pages
 from ..models import SourceEvent
 from ..tkt import DEFAULT_CATEGORIES, ShowRef, category_sitemap_url, parse_show_page, parse_show_sitemap
 
@@ -28,6 +29,7 @@ EVENT_JSON_LD_PRESENT = """() => [...document.querySelectorAll('script[type="app
 
 class TktSpider(Spider):
     name = "tkt"
+    source = "tkt.ge"
     allowed_domains = ["tkt.ge"]
 
     def __init__(self, categories: str | None = None, languages: str = "en,ka", **kwargs: Any) -> None:
@@ -37,6 +39,7 @@ class TktSpider(Spider):
         self.sitemaps = [(lang, c, category_sitemap_url(c, lang)) for lang in self.languages for c in self.categories]
         self.category_of: dict[str, str] = {}
         self.pages: dict[tuple[str, str], ShowRef] = {}
+        self.fetched_pages: set[str] = set()
 
     async def start(self) -> AsyncIterator[Request]:
         yield self._sitemap_request(0)
@@ -71,6 +74,8 @@ class TktSpider(Spider):
             return
         # All sitemaps read: render show by show, each show's languages together, so a trial
         # run cut short by CLOSESPIDER_PAGECOUNT still merges.
+        hours = self.crawler.settings.getfloat("RECRAWL_AFTER_HOURS", DEFAULT_RECRAWL_AFTER_HOURS)
+        fresh = load_fresh_pages(self.source, hours)
         priority = len(self.category_of) * len(self.languages)
         for show_id, category in self.category_of.items():
             for lang in self.languages:
@@ -78,6 +83,9 @@ class TktSpider(Spider):
                 if ref is None:
                     continue
                 priority -= 1
+                if ref.url in fresh:
+                    self.crawler.stats.inc_value("kartuli/pages_skipped")
+                    continue
                 yield Request(
                     ref.url,
                     callback=self.parse_show,
@@ -96,6 +104,7 @@ class TktSpider(Spider):
 
     def parse_show(self, response: Response, category: str) -> Iterable[SourceEvent]:
         records = parse_show_page(response.text, response.url, category)
+        self.fetched_pages.add(response.url)
         self.crawler.stats.inc_value("kartuli/pages_ok" if records else "kartuli/pages_empty")
         if not records:
             self.logger.warning("no sessions on %s (not rendered, or nothing on sale)", response.url)

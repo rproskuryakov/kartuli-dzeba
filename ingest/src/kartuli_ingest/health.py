@@ -38,7 +38,9 @@ def crawl_problems(stats: Mapping[str, Any], reason: str) -> list[str]:
     if reason != "finished":
         return problems
 
-    if not stats.get("kartuli/records"):
+    # An incremental run where every page was fetched recently legitimately finds nothing new.
+    all_fresh = stats.get("kartuli/pages_skipped") and not stats.get("kartuli/pages_ok", 0) + stats.get("kartuli/pages_empty", 0)
+    if not stats.get("kartuli/records") and not all_fresh:
         problems.append("no events were found at all; the site may have changed its pages or be blocking us")
     ok, empty = stats.get("kartuli/pages_ok", 0), stats.get("kartuli/pages_empty", 0)
     if ok + empty >= MIN_PAGES and empty / (ok + empty) > MAX_EMPTY_SHARE:
