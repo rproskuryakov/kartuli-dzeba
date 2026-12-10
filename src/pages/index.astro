@@ -114,8 +114,15 @@ const examples = live ? pickExamples(LIVE_CANDIDATES, events, new Date()) : FIXT
 
       <main class="center" id="results" tabindex="-1" aria-label="Events">
         <h1 class="visually-hidden">What's on in Tbilisi</h1>
-        <div class="fchips" id="chips" aria-label="Active filters"></div>
-        <p id="summary" class="summary" role="status" aria-live="polite"></p>
+        <div class="days" role="group" aria-label="Day">
+          {([['today', 'Today'], ['tomorrow', 'Tomorrow'], ['weekend', 'This weekend'], ['any', 'Any date']] as const).map(([v, label]) => (
+            <button type="button" class="opt" data-k="when" data-v={v} aria-pressed="false">{label}<i></i></button>
+          ))}
+        </div>
+        <div class="fbar">
+          <div class="fchips" id="chips" aria-label="Active filters"></div>
+          <p id="summary" class="summary" role="status" aria-live="polite"></p>
+        </div>
         {featured.length > 0 && <FeaturedStrip events={featured} />}
         <p class="notice" hidden>Nothing matched every word, so these match some of them.</p>
         <h2 class="visually-hidden">All upcoming events</h2>

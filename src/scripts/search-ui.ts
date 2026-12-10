@@ -40,6 +40,8 @@ const summary = $<HTMLElement>('#summary');
 const chipsEl = $<HTMLElement>('#chips');
 const filtersEl = $<HTMLElement>('#filters');
 const previewEl = $<HTMLElement>('#preview');
+const appEl = $<HTMLElement>('.app');
+const featEl = document.querySelector<HTMLElement>('.feat');
 const scrim = $<HTMLElement>('#scrim');
 const rows = new Map($$<HTMLElement>('.row').map((el) => [el.dataset.id!, el] as const));
 
@@ -181,6 +183,12 @@ function render() {
     b.querySelector('i')!.textContent = String(n);
     b.toggleAttribute('data-empty', n === 0 && !active);
   }
+  // A collapsed group opens by itself when one of its options is on.
+  for (const d of $$<HTMLDetailsElement>('details.fold')) {
+    if (d.querySelector('.opt[aria-pressed="true"]')) d.open = true;
+  }
+  // The picks only help when nothing narrower is asked for: any date, no search words.
+  if (featEl) featEl.hidden = !(effective.when === 'any' && !byRelevance);
   $<HTMLElement>('.pick').toggleAttribute('data-on', effective.when === 'custom');
   $<HTMLElement>('.pick').firstChild!.textContent = effective.when === 'custom' ? `${effective.whenLabel ?? 'Dates'} ` : 'Pick a date… ';
 
@@ -188,7 +196,7 @@ function render() {
   const total = events.length;
   summary.textContent = `${plural(total)}${byRelevance ? ' · best match first' : ''}`;
   $('#apply').textContent = total ? `Show ${plural(total)}` : 'No events';
-  const n = activeCount(effective);
+  const n = activeCount(filters);
   const badge = $<HTMLElement>('#fcount');
   badge.hidden = n === 0;
   badge.textContent = String(n);
@@ -198,7 +206,8 @@ function render() {
   moreBtn.textContent = `Show ${Math.min(PAGE, total - limit)} more`;
 
   if (selected && !byId.has(selected)) selected = null;
-  if (!narrow.matches && !(selected && shown.has(selected)) && events[0]) select(events[0].id, { open: false });
+  // The preview column appears when an event is chosen; it goes away if that event leaves the list.
+  if (selected && !shown.has(selected) && !narrow.matches) closePreview({ refocus: false });
   else markSelected();
   syncUrl();
 }
@@ -268,6 +277,7 @@ function select(id: string, { open = true } = {}) {
     ${x.booking ? `<a class="cta" href="${esc(x.booking.url)}" target="_blank" rel="noopener">${label[x.booking.kind]} ↗<span class="visually-hidden"> (new tab)</span></a>` : `<span class="cta ghost">${e.priceGel === 0 ? 'No booking needed' : 'Pay at the door'}</span>`}
     <details class="pv-cal"><summary>Add to calendar ▾</summary><a href="${esc(gcal)}" target="_blank" rel="noopener">Google Calendar</a><a href="/calendar/${esc(id)}.ics" download="${esc(id)}.ics">.ics (Apple / Outlook)</a></details>
     <a class="pv-page" href="/events/${esc(id)}">Event page →</a>`;
+  if (!narrow.matches) appEl.setAttribute('data-pv', '');
   if (open && narrow.matches) {
     previewEl.setAttribute('data-open', '');
     previewEl.setAttribute('role', 'dialog');
@@ -279,12 +289,19 @@ function select(id: string, { open = true } = {}) {
   }
 }
 
-function closePreview() {
+function closePreview({ refocus = true } = {}) {
+  const wide = !narrow.matches;
+  appEl.removeAttribute('data-pv');
   previewEl.removeAttribute('data-open');
   previewEl.removeAttribute('role');
   previewEl.removeAttribute('aria-modal');
   document.body.style.overflow = '';
-  if (selected) rows.get(selected)?.querySelector<HTMLElement>('.rl')?.focus();
+  const was = selected;
+  if (wide) {
+    selected = null;
+    markSelected();
+  }
+  if (was && refocus) rows.get(was)?.querySelector<HTMLElement>('.rl')?.focus({ preventScroll: true });
 }
 
 // --- Filter sheet (phones) --------------------------------------------------------
@@ -536,11 +553,13 @@ for (const button of $$<HTMLButtonElement>('.example')) {
   });
 }
 
-filtersEl.addEventListener('click', (e) => {
-  const b = (e.target as HTMLElement).closest<HTMLElement>('.opt[data-k]');
-  if (!b) return;
-  change(toggle(effective, b.dataset.k as Exclude<Group, 'text'>, b.dataset.v!));
-});
+for (const root of [filtersEl, $<HTMLElement>('.days')]) {
+  root.addEventListener('click', (e) => {
+    const b = (e.target as HTMLElement).closest<HTMLElement>('.opt[data-k]');
+    if (!b) return;
+    change(toggle(effective, b.dataset.k as Exclude<Group, 'text'>, b.dataset.v!));
+  });
+}
 $<HTMLInputElement>('#pick-date').addEventListener('change', (e) => {
   const v = (e.target as HTMLInputElement).value;
   if (v) change(withDate(effective, v, now));

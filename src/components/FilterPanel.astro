@@ -48,16 +48,20 @@ const WHEN = [
     <button type="button" class="opt" data-k="price" data-v="free" aria-pressed="false">Free<i></i></button>
     <button type="button" class="opt" data-k="price" data-v="u30" aria-pressed="false">Under ₾30<i></i></button>
   </div>
-  <div class="grp" role="group" aria-labelledby="g-cat">
-    <h3 id="g-cat">Category</h3>
-    {cats.map((c) => <button type="button" class="opt" data-k="cat" data-v={c} aria-pressed="false">{CATEGORIES[c].label}<i></i></button>)}
-  </div>
+  <details class="grp fold" data-fold="cat">
+    <summary><h3 id="g-cat">Category</h3></summary>
+    <div class="opts" role="group" aria-labelledby="g-cat">
+      {cats.map((c) => <button type="button" class="opt" data-k="cat" data-v={c} aria-pressed="false">{CATEGORIES[c].label}<i></i></button>)}
+    </div>
+  </details>
   {
     districts.length > 0 && (
-      <div class="grp" role="group" aria-labelledby="g-dist">
-        <h3 id="g-dist">District</h3>
-        {districts.map((d) => <button type="button" class="opt" data-k="district" data-v={d} aria-pressed="false">{d}<i></i></button>)}
-      </div>
+      <details class="grp fold" data-fold="district">
+        <summary><h3 id="g-dist">District</h3></summary>
+        <div class="opts" role="group" aria-labelledby="g-dist">
+          {districts.map((d) => <button type="button" class="opt" data-k="district" data-v={d} aria-pressed="false">{d}<i></i></button>)}
+        </div>
+      </details>
     )
   }
   <div class="apply">

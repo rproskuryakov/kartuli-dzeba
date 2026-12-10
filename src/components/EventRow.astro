@@ -1,6 +1,6 @@
 ---
-/** One event as a row of the list. Phones: thumbnail left, details stacked. Desktop: one line. */
-import { CATEGORIES, type BookingKind, type TbilisiEvent } from '../data/events.ts';
+/** One event as a row of the list: thumbnail left; time and price, title, then venue stacked. The booking link is a quiet text link. */
+import { type BookingKind, type TbilisiEvent } from '../data/events.ts';
 import { dateBlock, priceLabel, startLabel } from '../lib/format.ts';
 import { eventPath } from '../lib/seo.ts';
 import EventImage from './EventImage.astro';
@@ -16,34 +16,35 @@ const hash = [...e.id].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 0);
 const ongoing = Boolean(e.end) && Date.parse(e.end!) - Date.parse(e.start) > 86_400_000;
 const date = dateBlock(e);
 const more = e.moreStarts?.length ?? 0;
-const meta = [e.venue, e.categories[0] && CATEGORIES[e.categories[0]].label, more > 0 && `+${more} ${more === 1 ? 'date' : 'dates'}`]
-  .filter(Boolean)
-  .join(' · ');
+// Emoji in titles are clutter in a scanning list; the event page keeps the original.
+const title = e.title.replace(/\p{Extended_Pictographic}\uFE0F?/gu, '').replace(/\s+/g, ' ').trim() || e.title;
 ---
 
 <article class="row" id={`event-${e.id}`} data-id={e.id}>
-  {ongoing ? <span class="t">Now on</span> : <time class="t" datetime={e.start}>
-      <span class="visually-hidden">{`${date.weekday} ${date.day} ${date.month}, `}</span>{startLabel(e)}
-    </time>}
   <div class="im" style={`background: var(--g${(hash % 6) + 1})`}>
-    <EventImage event={e} class="im-img" sizes="76px" widths={[152, 228]} loading={eager ? 'eager' : 'lazy'} />
+    <EventImage event={e} class="im-img" sizes="72px" widths={[144, 216]} loading={eager ? 'eager' : 'lazy'} />
   </div>
-  <div class="n">
-    <h3>
-      <a class="rl" href={eventPath(e)}>{e.title}</a>
-      {e.titleKa && <span lang="ka">{e.titleKa}</span>}
-    </h3>
-    <p class="m">{meta}</p>
+  <div class="top">
+    {ongoing ? <span class="t">Now on</span> : <time class="t" datetime={e.start}>
+        <span class="visually-hidden">{`${date.weekday} ${date.day} ${date.month}, `}</span>{startLabel(e)}
+      </time>}
+    {!e.soldOut && <span class:list={['p', { free: e.priceGel === 0 }]}>{priceLabel(e)}</span>}
   </div>
-  <span class:list={['p', { free: e.priceGel === 0 }]}>{priceLabel(e)}</span>
   {
-    e.booking ? (
-      <a class="bk" href={e.booking.url} target="_blank" rel="noopener">
-        {SHORT[e.booking.kind]}
-        <span class="visually-hidden"> (opens in a new tab): {e.title}</span>
-      </a>
+    e.soldOut ? (
+      <span class="sold">Sold out</span>
     ) : (
-      <span class="bk ghost">Walk in</span>
+      e.booking && (
+        <a class="bk" href={e.booking.url} target="_blank" rel="noopener">
+          {SHORT[e.booking.kind]} ↗
+          <span class="visually-hidden"> (opens in a new tab): {title}</span>
+        </a>
+      )
     )
   }
+  <h3><a class="rl" href={eventPath(e)}>{title}</a></h3>
+  <p class="m">
+    {e.venue}
+    {more > 0 && <span class="tag">+{more} {more === 1 ? 'date' : 'dates'}</span>}
+  </p>
 </article>
