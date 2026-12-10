@@ -33,7 +33,7 @@ export interface Filters {
 }
 
 export function emptyFilters(): Filters {
-  return { when: 'auto', time: null, price: null, categories: [], districts: [], terms: [], text: '' };
+  return { when: 'any', time: null, price: null, categories: [], districts: [], terms: [], text: '' };
 }
 
 const SPECS: Record<'today' | 'tomorrow' | 'weekend', WhenSpec> = {
@@ -281,7 +281,7 @@ export function rangeText(range: { from: Date; to: Date }): string {
 export function toParams(f: Filters): Record<string, string> {
   const p: Record<string, string> = {};
   if (f.when === 'custom' && f.range) p.when = `r:${f.range.from.getTime()}-${f.range.to.getTime()}`;
-  else if (f.when !== 'auto') p.when = f.when;
+  else if (f.when !== 'any') p.when = f.when;
   if (f.time === 'custom' && f.hours) p.time = `h:${f.hours[0]}-${f.hours[1]}`;
   else if (f.time) p.time = f.time;
   if (f.price === 'custom' && f.maxPrice !== undefined) p.price = `p:${f.maxPrice}`;
