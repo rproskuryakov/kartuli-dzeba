@@ -38,7 +38,7 @@ const { events } = Astro.props;
                 event={event}
                 class="slide-image"
                 sizes="(max-width: 720px) 85vw, 380px"
-                loading={i < 2 ? 'eager' : 'lazy'}
+                loading={i < 3 ? 'eager' : 'lazy'}
               />
               <span class="slide-price">{priceLabel(event)}</span>
               <span class="slide-meta">

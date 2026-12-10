@@ -49,7 +49,8 @@ const starts = [event.start, ...(event.moreStarts ?? [])];
       jsonLd={live ? [eventJsonLd(event, Astro.site!)] : []}
     />
     <meta name="theme-color" content="#000000" />
-    <Font cssVariable="--font-code" preload />
+    <Font cssVariable="--font-sans" preload />
+    <Font cssVariable="--font-code" />
     <Font cssVariable="--font-georgian" />
   </head>
   <body>

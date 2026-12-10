@@ -5,6 +5,7 @@
 import type { TbilisiEvent } from '../data/events.ts';
 import { parseQuery, removeChip, searchEvents, type Chip, type SearchResult } from '../lib/search.ts';
 import { parseStructuredQuery, removeFromStructured, toParsedQuery, type StructuredQuery } from '../../worker/structured-query.ts';
+import { dayHeading, dayKey } from '../lib/days.ts';
 import { clampPage, pageCount, pageOf, pageRange, pageSizeFor, pageWindow } from '../lib/paginate.ts';
 import { acceptPhrase, suggestEvents, suggestPhrases, type PhraseSuggestion } from '../lib/suggest.ts';
 
@@ -140,6 +141,26 @@ function update({ keepPage = false } = {}) {
   empty.hidden = results.length > 0;
 }
 
+/**
+ * Sticky day headings ("Today", "Tomorrow", "Sat 13 Dec") before the first card of each day on the
+ * page. Only when the page is in date order; a relevance-ordered result would repeat them.
+ */
+function renderDayHeadings(shown: { id: string; start: string }[]) {
+  grid.querySelectorAll('.day-head').forEach((h) => h.remove());
+  const keys = shown.map((e) => dayKey(new Date(e.start)));
+  if (keys.some((k, i) => i > 0 && k < keys[i - 1]!)) return;
+  let previous = '';
+  shown.forEach((e) => {
+    const heading = dayHeading(new Date(e.start), now);
+    if (heading === previous) return;
+    previous = heading;
+    const h = document.createElement('h3');
+    h.className = 'day-head';
+    h.textContent = heading;
+    grid.insertBefore(h, cards.get(e.id)!);
+  });
+}
+
 /** Shows the cards of the current page, in result order, and updates the pager and the URL. */
 function renderList() {
   const pages = pageCount(lastResults.length, pageSize);
@@ -148,6 +169,7 @@ function renderList() {
   const visible = new Set(lastResults.slice(start, end).map((r) => r.event.id));
   for (const [id, el] of cards) el.hidden = !visible.has(id);
   for (const r of lastResults) grid.append(cards.get(r.event.id)!);
+  renderDayHeadings(lastResults.slice(start, end).map((r) => r.event));
 
   pager.hidden = pages === 1;
   pagerPrev.disabled = page === 1;
@@ -419,3 +441,12 @@ page = Number(params.get('page')) || 1;
 const linked = location.hash.startsWith('#event-') ? decodeURIComponent(location.hash.slice('#event-'.length)) : '';
 update({ keepPage: true });
 if (linked) goToCard(linked);
+
+// "Back to top" appears once the list is well below the fold.
+const toTop = document.querySelector<HTMLButtonElement>('.to-top');
+if (toTop) {
+  const sync = () => (toTop.hidden = window.scrollY < window.innerHeight * 1.5);
+  window.addEventListener('scroll', sync, { passive: true });
+  toTop.addEventListener('click', () => window.scrollTo({ top: 0, behavior: reducedMotion.matches ? 'auto' : 'smooth' }));
+  sync();
+}

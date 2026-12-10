@@ -7,12 +7,22 @@ export default defineConfig({
   site: process.env.SITE_URL || 'https://www.kartulidzeba.app',
   fonts: [
     {
-      // AstroPaper's typeface. It has no Georgian or Cyrillic letters: Georgian comes from
-      // Noto Sans Georgian (first in the stack), Cyrillic from the system monospace font.
+      // Body text. Covers Latin and Cyrillic; Georgian comes from Noto Sans Georgian (first in the stack).
+      name: 'Inter',
+      cssVariable: '--font-sans',
+      provider: fontProviders.google(),
+      weights: [400, 500, 600],
+      styles: ['normal'],
+      subsets: ['latin', 'latin-ext', 'cyrillic'],
+      fallbacks: ['system-ui', 'sans-serif'],
+    },
+    {
+      // Accent face for times and prices. AstroPaper's typeface. It has no Georgian or Cyrillic letters: Georgian comes from
+      // Noto Sans Georgian (first in the stack).
       name: 'Google Sans Code',
       cssVariable: '--font-code',
       provider: fontProviders.google(),
-      weights: [400, 500, 600, 700],
+      weights: [400, 600],
       styles: ['normal'],
       subsets: ['latin', 'latin-ext'],
       fallbacks: ['monospace'],
@@ -21,7 +31,7 @@ export default defineConfig({
       name: 'Noto Sans Georgian',
       cssVariable: '--font-georgian',
       provider: fontProviders.google(),
-      weights: [400, 600, 700],
+      weights: [400, 500, 600],
       styles: ['normal'],
       subsets: ['georgian'],
       // No fallbacks: this family comes first in the font stack and covers only Georgian

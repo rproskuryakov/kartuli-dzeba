@@ -14,11 +14,11 @@ const { event } = Astro.props;
 ---
 
 <details class="cal-menu">
-  <summary aria-label={`Add ${event.title} to calendar`}>
+  <summary aria-label={`Add ${event.title} to calendar`} title="Add to calendar">
     <svg viewBox="0 0 24 24" aria-hidden="true">
       <rect x="4" y="5" width="16" height="15" rx="2"></rect><path d="M8 3v4M16 3v4M4 10h16M12 13v4M10 15h4"></path>
     </svg>
-    Add to calendar
+    <span class="cal-label">Add to calendar</span>
   </summary>
   <ul class="cal-panel">
     <li><a href={googleCalendarUrl(event)} target="_blank" rel="noopener">Google Calendar</a></li>

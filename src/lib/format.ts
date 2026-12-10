@@ -28,3 +28,17 @@ export function priceLabel(e: TbilisiEvent): string {
   if (e.priceGel === null) return 'See site';
   return e.priceGel === 0 ? 'Free' : `₾${e.priceGel}`;
 }
+
+/** Just the start: "19:30", used in the card's date pill. */
+export function startLabel(e: TbilisiEvent): string {
+  return time.format(new Date(e.start));
+}
+
+/** "until 20:20" for an event that ends the same day, else empty (long runs are shown as "Until 10 Jan" elsewhere). */
+export function endLabel(e: TbilisiEvent): string {
+  if (!e.end) return '';
+  const start = new Date(e.start);
+  const end = new Date(e.end);
+  if (end.getTime() - start.getTime() > 24 * 3_600_000) return `until ${short.format(end)}`;
+  return `until ${time.format(end)}`;
+}

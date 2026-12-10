@@ -21,7 +21,7 @@ const image = eventImage(event);
 {
   image &&
     (image.remote ? (
-      <img class={className} src={image.src} alt={image.alt} loading={loading} decoding="async" referrerpolicy="no-referrer" />
+      <img class={className} src={image.src} alt={image.alt} width="760" height="428" loading={loading} decoding="async" referrerpolicy="no-referrer" />
     ) : (
       <Image class={className} src={image.src} alt={image.alt} widths={[480, 760]} sizes={sizes} loading={loading} />
     ))

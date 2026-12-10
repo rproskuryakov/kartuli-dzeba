@@ -49,7 +49,8 @@ const examples = live ? pickExamples(LIVE_CANDIDATES, events, new Date()) : FIXT
       jsonLd={live ? [websiteJsonLd(Astro.site!, SITE_NAME, SITE_DESCRIPTION), itemListJsonLd(initial.slice(0, 50), Astro.site!)] : []}
     />
     <meta name="theme-color" content="#000000" />
-    <Font cssVariable="--font-code" preload />
+    <Font cssVariable="--font-sans" preload />
+    <Font cssVariable="--font-code" />
     <Font cssVariable="--font-georgian" />
   </head>
   <body>
@@ -119,7 +120,7 @@ const examples = live ? pickExamples(LIVE_CANDIDATES, events, new Date()) : FIXT
         </div>
         <p class="notice" hidden>Nothing matched every word, so these match some of them.</p>
         <div class="grid">
-          {initial.map((event) => <EventCard event={event} />)}
+          {initial.map((event, i) => <EventCard event={event} eager={i < 3} />)}
         </div>
         <nav class="pager" aria-label="Pages of events" hidden>
           <button type="button" class="pager-btn pager-prev" aria-label="Previous page">‹ <span>Prev</span></button>
@@ -139,6 +140,10 @@ const examples = live ? pickExamples(LIVE_CANDIDATES, events, new Date()) : FIXT
         </ul>
       </nav>
     </main>
+
+    <button type="button" class="to-top" aria-label="Back to top" hidden>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 15 6-6 6 6"></path></svg>
+    </button>
 
     <SiteFooter live={live} />
 

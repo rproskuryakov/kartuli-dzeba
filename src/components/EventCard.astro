@@ -1,15 +1,16 @@
 ---
 import { BOOKING_LABELS, CATEGORIES, type TbilisiEvent } from '../data/events.ts';
 import AddToCalendar from './AddToCalendar.astro';
-import { dateBlock, priceLabel, timeLabel } from '../lib/format.ts';
+import { dateBlock, endLabel, priceLabel, startLabel } from '../lib/format.ts';
 import { eventPath } from '../lib/seo.ts';
 import EventImage from './EventImage.astro';
 
 interface Props {
   event: TbilisiEvent;
+  eager?: boolean;
 }
 
-const { event } = Astro.props;
+const { event, eager = false } = Astro.props;
 const date = dateBlock(event);
 const ongoing = Boolean(event.end) && Date.parse(event.end!) - Date.parse(event.start) > 86_400_000;
 const titleId = `title-${event.id}`;
@@ -21,16 +22,16 @@ const more = event.moreStarts?.length ?? 0;
 
 <article class="card" id={`event-${event.id}`} data-id={event.id} aria-labelledby={titleId} tabindex="-1">
   <div class="card-media" style={`--tint: var(--g${(hash(event.id) % 6) + 1})`}>
-    <EventImage event={event} class="card-image" sizes="(max-width: 720px) calc(100vw - 2rem), 380px" />
+    <EventImage event={event} class="card-image" sizes="(max-width: 720px) calc(100vw - 2rem), 380px" loading={eager ? 'eager' : 'lazy'} />
     <span class="card-pill">
-      {ongoing ? 'Now on' : `${date.weekday} ${date.day} ${date.month}`}{' · '}<time datetime={event.start}>{timeLabel(event)}</time>
+      {ongoing ? 'Now on' : <>{date.weekday} <time datetime={event.start}>{startLabel(event)}</time></>}
     </span>
   </div>
   <div class="card-body">
     <h3 class="card-title" id={titleId}><a href={eventPath(event)}>{event.title}</a></h3>
     {event.titleKa && <p class="card-ka" lang="ka">{event.titleKa}</p>}
     <p class="card-meta">
-      {[event.venue, event.district].filter(Boolean).join(', ')}
+      {[`${date.day} ${date.month}`, endLabel(event), [event.venue, event.district].filter(Boolean).join(', ')].filter(Boolean).join(' · ')}
       {more > 0 && ` · +${more} more ${more === 1 ? 'date' : 'dates'}`}
     </p>
     {event.description && <p class="card-desc">{event.description}</p>}
