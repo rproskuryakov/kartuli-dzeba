@@ -96,6 +96,8 @@ biletebi.ge works with plain HTTP: its event data is embedded in the page's Next
 
 News never publishes an event by itself. It creates a draft that an editor completes in Sanity, because articles rarely give an exact time and venue.
 
+Built so far: `ingest/src/kartuli_ingest/news.py` polls the Civil.ge and newsgeorgia.ge feeds, keeps items that match the keywords (English, Georgian, Russian stems) and writes them to the Postgres table `news_candidates` with status `new`, until Sanity exists. `uv run python -m kartuli_ingest.news` (`--dry-run` prints matches); the crawl workflow runs it after the spiders. Pages without a feed are not covered yet.
+
 ### Adapter contract
 
 Every spider yields the same record (`SourceEvent` in `ingest/src/kartuli_ingest/models.py`), so the merge step never knows where an event came from:

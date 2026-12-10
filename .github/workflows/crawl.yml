@@ -62,3 +62,6 @@ jobs:
             echo "::endgroup::"
           done
           exit $status
+      - name: Watch news feeds for city events
+        if: always() && steps.config.outputs.skip != 'true'
+        run: uv run python -m kartuli_ingest.news
