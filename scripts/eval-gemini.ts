@@ -33,7 +33,11 @@ function problems(got: StructuredQuery, expect: (typeof EVAL_CASES)[number]['exp
 }
 
 let failed = 0;
+// The free tier allows only a few requests a minute.
+const pauseMs = Number(process.env.GEMINI_EVAL_PAUSE_MS ?? 4000);
 for (const { phrase, expect } of EVAL_CASES) {
+  await new Promise((r) => setTimeout(r, pauseMs));
+  const t0 = Date.now();
   try {
     const got = await askGemini(phrase, {
       apiKey,
@@ -42,7 +46,7 @@ for (const { phrase, expect } of EVAL_CASES) {
     });
     const bad = problems(got, expect);
     if (bad.length) failed++;
-    console.log(`${bad.length ? 'FAIL' : 'ok  '} ${phrase}`);
+    console.log(`${bad.length ? 'FAIL' : 'ok  '} ${phrase} (${Date.now() - t0} ms)`);
     for (const b of bad) console.log(`       ${b}`);
   } catch (err) {
     failed++;
