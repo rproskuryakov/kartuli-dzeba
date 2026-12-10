@@ -1,0 +1,52 @@
+---
+/** The footer shared by every page. `live` says whether the page shows crawled events or demo data. */
+import { SUPPORT_LINKS } from '../config.ts';
+
+interface Props {
+  live?: boolean;
+}
+const { live = false } = Astro.props;
+const year = new Date().getFullYear();
+---
+
+<footer class="foot">
+  <div class="foot-grid">
+    <section class="foot-about">
+      <p class="foot-brand">kartuli dzeba <span lang="ka">ქართული ძებნა</span></p>
+      <p>
+        What's on in Tbilisi, searchable in plain words.{' '}
+        {
+          live ? (
+            <>Listings are collected from the public pages of Georgian ticket sellers; prices, details and tickets are on the seller's page.</>
+          ) : (
+            <>This is demo data for a design mockup: venues are real or invented, the events are not real, and the images are generated placeholders.</>
+          )
+        }
+      </p>
+    </section>
+
+    <nav class="foot-links" aria-label="Site">
+      <h2>Site</h2>
+      <ul>
+        <li><a href="/">All events</a></li>
+        <li><a href="/submit">Submit an event</a></li>
+      </ul>
+    </nav>
+
+    <nav class="foot-links" aria-label="Support">
+      <h2>Support the site</h2>
+      <ul>
+        {
+          SUPPORT_LINKS.map((link) => (
+            <li>
+              <a href={link.url} target="_blank" rel="noopener">
+                {link.name}<span class="visually-hidden"> (opens in a new tab)</span>
+              </a>
+            </li>
+          ))
+        }
+      </ul>
+    </nav>
+  </div>
+  <p class="foot-small">All times are Tbilisi time (UTC+4). Submitted events are reviewed by a person before they are listed. © {year} kartuli dzeba</p>
+</footer>

@@ -4,6 +4,8 @@ import EventCard from '../components/EventCard.astro';
 import FeaturedCarousel from '../components/FeaturedCarousel.astro';
 import Seo from '../components/Seo.astro';
 import LangMenu from '../components/LangMenu.astro';
+import SiteFooter from '../components/SiteFooter.astro';
+import SubmitLink from '../components/SubmitLink.astro';
 import TipMenu from '../components/TipMenu.astro';
 import { feed } from '../data/feed.ts';
 import { FIXTURE_EXAMPLES, LIVE_CANDIDATES, pickExamples } from '../lib/examples.ts';
@@ -57,6 +59,7 @@ const examples = live ? pickExamples(LIVE_CANDIDATES, events, new Date()) : FIXT
         <p class="clock">{live ? `Listings updated ${clock}` : `Demo data · clock set to ${clock}`}</p>
       </div>
       <div class="header-actions">
+        <SubmitLink />
         <LangMenu />
         <TipMenu />
       </div>
@@ -131,16 +134,7 @@ const examples = live ? pickExamples(LIVE_CANDIDATES, events, new Date()) : FIXT
       </nav>
     </main>
 
-    <footer class="foot">
-      {
-        live ? (
-          <>Listings are collected from the public pages of Georgian ticket sellers. Times are Tbilisi time; prices, details and tickets are on the seller's page.</>
-        ) : (
-          <>Fixture data for a design mockup. Venues are real or invented; the events are not real. Images are generated placeholders.</>
-        )
-      }
-      <p class="foot-link"><a href="/submit">Know of an event? Submit it</a></p>
-    </footer>
+    <SiteFooter live={live} />
 
     <script id="feed-data" type="application/json" set:html={feedJson} />
 

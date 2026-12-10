@@ -1,6 +1,7 @@
 ---
 import { Font } from 'astro:assets';
 import Seo from '../components/Seo.astro';
+import SiteFooter from '../components/SiteFooter.astro';
 import '../styles/global.css';
 
 // Full URL of the Worker's /api/submit. Without it the form says submissions are not open.
@@ -85,7 +86,7 @@ const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Tbilisi' }).for
       <p class="submit-back"><a href="/">← Back to events</a></p>
     </main>
 
-    <footer class="foot">Submissions are reviewed by a person before anything appears on the site.</footer>
+    <SiteFooter />
 
     <script>
       import '../scripts/submit-ui.ts';

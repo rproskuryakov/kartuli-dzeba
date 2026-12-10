@@ -10,6 +10,7 @@ An events listing for Tbilisi with a natural-language search bar. Astro 7 + Type
 
 - `npm run dev`: dev server. Astro 7 runs it as a background daemon and prints the URL; it moves to the next free port if 4321 is taken. Stop it with `npx astro dev stop`.
 - `npm run build` / `npm run preview`: static build to `dist/`.
+- `npm run deploy`: builds with live data (`EVENTS_SOURCE=postgres`, `DATABASE_URL` from `.env`) and the same-origin `/api/*` paths, then `wrangler deploy` (needs `wrangler login`). A plain `npm run build && wrangler deploy` publishes the fixture demo data instead.
 - `npm run check`: type-check (`astro check`), including `.astro` files.
 - `npm run images:placeholders`: draws placeholder art for events that name an image file that doesn't exist yet, into `src/assets/events/`. It never overwrites existing files unless you pass `-- --force`, so real photos are safe.
 - `npm run db:up` / `db:down` / `db:psql`: local Postgres 17 in Docker (`docker-compose.yml`), on host port 5433 because 5432 may belong to another project. `db/init/*.sql` runs only when the volume is first created; after changing it, run `docker compose down -v && npm run db:up`.
