@@ -11,3 +11,9 @@ test('eval cases only expect values the schema allows', () => {
     for (const c of expect.categories ?? []) assert.ok(CATEGORY_VALUES.includes(c as never), phrase);
   }
 });
+
+test('eval cases that expect related words or translations also expect a term', () => {
+  for (const { phrase, expect } of EVAL_CASES) {
+    if (expect.related || expect.translations) assert.ok(expect.terms?.length, phrase);
+  }
+});

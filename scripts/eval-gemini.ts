@@ -29,6 +29,14 @@ function problems(got: StructuredQuery, expect: (typeof EVAL_CASES)[number]['exp
   }
   const words = got.terms.flatMap((t) => [t.word, ...t.synonyms]).map(normalize);
   for (const want of expect.terms ?? []) if (!words.includes(normalize(want))) out.push(`terms: missing ${want}`);
+  const synonyms = got.terms.flatMap((t) => t.synonyms).map(normalize);
+  for (const want of expect.translations ?? []) if (!synonyms.includes(normalize(want))) out.push(`synonyms: missing ${want}`);
+  if (expect.related?.length) {
+    const related = got.terms.flatMap((t) => t.related).map(normalize);
+    if (!expect.related.some((w) => related.includes(normalize(w)))) {
+      out.push(`related: none of ${expect.related.join(', ')}; got ${related.join(', ') || 'nothing'}`);
+    }
+  }
   return out;
 }
 
