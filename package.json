@@ -17,6 +17,8 @@
     "db:psql": "docker compose exec db psql -U kartuli -d kartuli_dzeba"
   },
   "dependencies": {
+    "@neon/config": "^1.14.18",
+    "@neon/env": "^2.1.21",
     "astro": "^7.4.14",
     "pg": "^8.23.1"
   },
