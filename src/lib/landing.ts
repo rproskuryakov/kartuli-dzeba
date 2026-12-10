@@ -25,7 +25,7 @@ function text(kind: Landing['kind'], label: string, events: TbilisiEvent[]) {
   const what = kind === 'category' ? `upcoming ${label.toLowerCase()} ${noun} in Tbilisi` : `upcoming ${noun} in ${label}, Tbilisi`;
   return {
     heading,
-    title: `${heading} · kartuli dzeba`,
+    title: `${heading} · kartuli dzieba`,
     description: `${n} ${what}, soonest first: ${names}${n > 3 ? ' and more' : ''}.`,
   };
 }

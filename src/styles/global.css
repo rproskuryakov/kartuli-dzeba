@@ -341,7 +341,27 @@ main {
 /* Hero and search ------------------------------------------------------- */
 
 .hero {
-  padding: clamp(2rem, 6vw, 4.5rem) 0 2.5rem;
+  padding: clamp(1.5rem, 4vw, 3rem) 0 1.75rem;
+  /* A soft tint that runs the full width of the window, behind the centred column. */
+  background: var(--muted);
+  box-shadow: 0 0 0 100vmax var(--muted);
+  clip-path: inset(0 -100vmax);
+  margin-bottom: 1.5rem;
+}
+
+@media (min-width: 721px) {
+  .hero {
+    text-align: center;
+  }
+
+  .hero .search {
+    margin-inline: auto;
+  }
+
+  .hero .examples,
+  .hero .understood {
+    justify-content: center;
+  }
 }
 
 h1 {
@@ -367,6 +387,7 @@ h1 {
   display: flex;
   align-items: center;
   max-width: 760px;
+  text-align: left;
   background: var(--background);
   border: 1px solid var(--muted-foreground);
   border-radius: 4px;
@@ -748,8 +769,9 @@ h1 {
   display: block;
   width: 100%;
   height: auto;
-  aspect-ratio: 16 / 10;
+  aspect-ratio: 2 / 1;
   object-fit: cover;
+  object-position: center top;
   margin-bottom: 0.4rem;
   border: 1px solid var(--border);
   border-radius: 12px;
@@ -953,14 +975,14 @@ h1 {
 
 .card-pill {
   position: absolute;
-  bottom: 0.5rem;
+  top: 0.5rem;
   left: 0.5rem;
   z-index: 1;
-  padding: 0.2rem 0.6rem;
+  padding: 0.15rem 0.55rem;
   border-radius: 999px;
   background: var(--accent);
   color: var(--accent-foreground);
-  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
   font-size: 0.8125rem;
   font-weight: 600;
   line-height: 1.3;
@@ -1010,6 +1032,18 @@ h1 {
   margin: 0.25rem 0 0;
   font-size: 0.8125rem;
   color: var(--muted-foreground);
+}
+
+.card-more {
+  display: inline-block;
+  margin: 0.35rem 0 0;
+  padding: 0.05rem 0.55rem;
+  border-radius: 999px;
+  background: var(--muted);
+  font-size: 0.8125rem;
+  font-weight: 500;
+  color: var(--foreground);
+  align-self: flex-start;
 }
 
 .card-desc {
@@ -1064,8 +1098,13 @@ h1 {
 .card-actions .cal-menu summary {
   width: 44px;
   padding: 0;
-  border-color: transparent;
-  color: var(--muted-foreground);
+  border-color: var(--border);
+  color: var(--foreground);
+}
+
+.card-actions .cal-menu summary svg {
+  width: 1.35rem;
+  height: 1.35rem;
 }
 
 .card-actions .cal-menu summary:hover,
@@ -1117,7 +1156,7 @@ h1 {
 
 .card-price {
   margin: 0;
-  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
   font-weight: 600;
   font-size: 0.9375rem;
   color: var(--price);

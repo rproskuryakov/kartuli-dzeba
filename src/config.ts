@@ -9,6 +9,6 @@ export const SUPPORT_LINKS = [
   { name: 'Patreon', url: 'https://www.patreon.com/' },
 ] as const;
 
-export const SITE_NAME = 'kartuli dzeba';
+export const SITE_NAME = 'kartuli dzieba';
 export const SITE_DESCRIPTION =
   "What's on in Tbilisi: concerts, theatre, nightlife and more, with plain-language search.";

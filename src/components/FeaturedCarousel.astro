@@ -42,7 +42,7 @@ const { events } = Astro.props;
               />
               <span class="slide-price">{priceLabel(event)}</span>
               <span class="slide-meta">
-                {date.weekday} {date.day} {date.month} · {[timeLabel(event), event.district].filter(Boolean).join(' · ')}
+                {date.weekday} {date.day} {date.month} · {[timeLabel(event), event.venue].filter(Boolean).join(' · ')}
               </span>
               <span class="slide-title">{event.title}</span>
             </a>

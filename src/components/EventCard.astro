@@ -24,7 +24,7 @@ const more = event.moreStarts?.length ?? 0;
   <div class="card-media" style={`--tint: var(--g${(hash(event.id) % 6) + 1})`}>
     <EventImage event={event} class="card-image" sizes="(max-width: 720px) calc(100vw - 2rem), 380px" loading={eager ? 'eager' : 'lazy'} />
     <span class="card-pill">
-      {ongoing ? 'Now on' : <>{date.weekday} <time datetime={event.start}>{startLabel(event)}</time></>}
+      {ongoing ? 'Now on' : <time datetime={event.start}>{startLabel(event)}</time>}
     </span>
   </div>
   <div class="card-body">
@@ -32,8 +32,8 @@ const more = event.moreStarts?.length ?? 0;
     {event.titleKa && <p class="card-ka" lang="ka">{event.titleKa}</p>}
     <p class="card-meta">
       {[`${date.day} ${date.month}`, endLabel(event), [event.venue, event.district].filter(Boolean).join(', ')].filter(Boolean).join(' · ')}
-      {more > 0 && ` · +${more} more ${more === 1 ? 'date' : 'dates'}`}
     </p>
+    {more > 0 && <p class="card-more">+{more} more {more === 1 ? 'date' : 'dates'}</p>}
     {event.description && <p class="card-desc">{event.description}</p>}
     <ul class="card-cats">
       {event.categories.map((c) => <li>{CATEGORIES[c].label}</li>)}
