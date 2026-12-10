@@ -35,7 +35,7 @@ html {
 .hd {
   position: sticky;
   /* On phones the logo row scrolls away and only the search box stays pinned. */
-  top: calc(-1 * var(--logo-row, 48px));
+  top: calc(-1 * var(--logo-row, 56px));
   z-index: 20;
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
