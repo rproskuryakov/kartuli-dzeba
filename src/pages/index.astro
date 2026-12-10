@@ -112,6 +112,7 @@ const examples = live ? pickExamples(LIVE_CANDIDATES, events, new Date()) : FIXT
       <FilterPanel events={events} />
 
       <main class="center" id="results" tabindex="-1" aria-label="Events">
+        <h1 class="visually-hidden">What's on in Tbilisi</h1>
         <div class="fchips" id="chips" aria-label="Active filters"></div>
         <p id="summary" class="summary" role="status" aria-live="polite"></p>
         {featured.length > 0 && <FeaturedStrip events={featured} />}

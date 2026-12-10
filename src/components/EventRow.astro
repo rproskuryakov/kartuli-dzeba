@@ -1,7 +1,7 @@
 ---
 /** One event as a row of the list. Phones: thumbnail left, details stacked. Desktop: one line. */
 import { CATEGORIES, type BookingKind, type TbilisiEvent } from '../data/events.ts';
-import { priceLabel, startLabel } from '../lib/format.ts';
+import { dateBlock, priceLabel, startLabel } from '../lib/format.ts';
 import { eventPath } from '../lib/seo.ts';
 import EventImage from './EventImage.astro';
 
@@ -14,6 +14,7 @@ const { event: e, eager = false } = Astro.props;
 const SHORT: Record<BookingKind, string> = { tickets: 'Tickets', booking: 'Book', registration: 'Register' };
 const hash = [...e.id].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 0);
 const ongoing = Boolean(e.end) && Date.parse(e.end!) - Date.parse(e.start) > 86_400_000;
+const date = dateBlock(e);
 const more = e.moreStarts?.length ?? 0;
 const meta = [e.venue, e.categories[0] && CATEGORIES[e.categories[0]].label, more > 0 && `+${more} ${more === 1 ? 'date' : 'dates'}`]
   .filter(Boolean)
@@ -21,7 +22,9 @@ const meta = [e.venue, e.categories[0] && CATEGORIES[e.categories[0]].label, mor
 ---
 
 <article class="row" id={`event-${e.id}`} data-id={e.id}>
-  {ongoing ? <span class="t">Now on</span> : <time class="t" datetime={e.start}>{startLabel(e)}</time>}
+  {ongoing ? <span class="t">Now on</span> : <time class="t" datetime={e.start}>
+      <span class="visually-hidden">{`${date.weekday} ${date.day} ${date.month}, `}</span>{startLabel(e)}
+    </time>}
   <div class="im" style={`background: var(--g${(hash % 6) + 1})`}>
     <EventImage event={e} class="im-img" sizes="76px" widths={[152, 228]} loading={eager ? 'eager' : 'lazy'} />
   </div>

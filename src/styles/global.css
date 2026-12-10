@@ -369,8 +369,7 @@ main {
     margin-inline: auto;
   }
 
-  .hero .examples,
-  .hero .understood {
+  .hero .examples {
     justify-content: center;
   }
 }
@@ -382,15 +381,6 @@ h1 {
   font-weight: 600;
   line-height: 1.1;
   letter-spacing: -0.02em;
-}
-
-.hero-ka {
-  display: block;
-  margin-bottom: 0.25em;
-  font-size: 0.5em;
-  font-weight: 400;
-  letter-spacing: 0.02em;
-  color: var(--accent);
 }
 
 .search {
@@ -533,86 +523,6 @@ h1 {
   color: var(--muted-foreground);
 }
 
-.understood {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.5rem 0.75rem;
-  margin-top: 1rem;
-}
-
-.understood:not(:has(.chip)) {
-  display: none;
-}
-
-.understood-label {
-  font-size: 0.85rem;
-  color: var(--muted-foreground);
-}
-
-.chips {
-  display: contents;
-  list-style: none;
-}
-
-/* Chips read like AstroPaper's tags: a dashed underline that turns accent on hover. */
-.chip {
-  display: inline-flex;
-  align-items: center;
-  max-width: 100%;
-  white-space: nowrap;
-  gap: 0.15rem;
-  padding-bottom: 0.1rem;
-  border-bottom: 2px dashed var(--foreground);
-  font-size: 0.9rem;
-  animation: pop 0.18s ease-out;
-}
-
-.chip::before {
-  margin-right: 0.15rem;
-  color: var(--muted-foreground);
-}
-
-.chip[data-kind='when']::before { content: 'when:'; }
-.chip[data-kind='time']::before { content: 'time:'; }
-.chip[data-kind='price']::before { content: 'price:'; }
-.chip[data-kind='district']::before { content: 'where:'; }
-.chip[data-kind='category']::before { content: '#'; }
-.chip[data-kind='term']::before { content: 'text:'; }
-
-.chip:hover {
-  border-color: var(--accent);
-  color: var(--accent);
-}
-
-.chip button {
-  display: grid;
-  place-items: center;
-  width: 1.3rem;
-  height: 1.3rem;
-  padding: 0;
-  border: 0;
-  border-radius: 2px;
-  background: transparent;
-  color: var(--muted-foreground);
-  font: inherit;
-  font-size: 1rem;
-  line-height: 1;
-}
-
-.chip button:hover {
-  color: var(--accent);
-}
-
-/* Bigger tap targets for the remove buttons on touch screens. */
-@media (pointer: coarse) {
-  .chip button {
-    width: 2rem;
-    height: 2rem;
-    margin: -0.4rem -0.4rem -0.4rem 0;
-  }
-}
-
 @keyframes pop {
   from {
     transform: translateY(2px);
@@ -664,158 +574,6 @@ h1 {
     background: var(--background);
     text-decoration: none;
   }
-}
-
-/* Featured ------------------------------------------------------------------ */
-
-.featured {
-  padding-bottom: 2.5rem;
-}
-
-.featured-head {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  padding-bottom: 0.5rem;
-  margin-bottom: 1rem;
-  border-bottom: 1px solid var(--border);
-}
-
-.featured-head h2 {
-  margin: 0;
-  font-size: 1.5rem;
-  font-weight: 600;
-}
-
-.featured-nav {
-  display: flex;
-  gap: 0.5rem;
-}
-
-.featured-btn {
-  display: grid;
-  place-items: center;
-  width: 44px;
-  height: 44px;
-  padding: 0;
-  border: 1px solid var(--border);
-  border-radius: 4px;
-  background: var(--background);
-  color: var(--foreground);
-}
-
-.featured-btn svg {
-  width: 1.25rem;
-  height: 1.25rem;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 2;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
-
-.featured-btn:hover:not(:disabled) {
-  border-color: var(--accent);
-  color: var(--accent);
-}
-
-.featured-btn:disabled {
-  opacity: 0.35;
-  cursor: default;
-}
-
-.featured-track {
-  display: grid;
-  grid-auto-flow: column;
-  /* Phones: one slide and a peek of the next, which shows the row can be swiped. */
-  grid-auto-columns: 82%;
-  gap: 1rem;
-  margin: 0 -1rem;
-  padding: 0 1rem 0.5rem;
-  overflow-x: auto;
-  overscroll-behavior-x: contain;
-  scroll-snap-type: x mandatory;
-  scroll-padding-inline: 1rem;
-  scrollbar-width: none;
-  list-style: none;
-}
-
-.featured-track::-webkit-scrollbar {
-  display: none;
-}
-
-@media (min-width: 640px) {
-  .featured-track {
-    grid-auto-columns: calc((100% - 1rem) / 2);
-    margin: 0;
-    padding: 0 0 0.5rem;
-    scroll-padding-inline: 0;
-  }
-}
-
-@media (min-width: 1000px) {
-  .featured-track {
-    grid-auto-columns: calc((100% - 2rem) / 3);
-  }
-}
-
-.slide {
-  scroll-snap-align: start;
-}
-
-.slide-link {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  gap: 0.3rem;
-  height: 100%;
-  color: inherit;
-  text-decoration: none;
-}
-
-.slide-image {
-  display: block;
-  width: 100%;
-  height: auto;
-  aspect-ratio: 2 / 1;
-  object-fit: cover;
-  object-position: center top;
-  margin-bottom: 0.4rem;
-  border: 1px solid var(--border);
-  border-radius: 12px;
-  background: var(--g2);
-}
-
-.slide-price {
-  position: absolute;
-  top: 0.6rem;
-  right: 0.6rem;
-  padding: 0.25rem 0.65rem;
-  border-radius: 999px;
-  background: var(--accent);
-  color: var(--accent-foreground);
-  font-size: 0.85rem;
-  font-weight: 600;
-}
-
-.slide-meta {
-  font-size: 0.8125rem;
-  color: var(--muted-foreground);
-}
-
-.slide-title {
-  font-size: 1.05rem;
-  font-weight: 500;
-  line-height: 1.35;
-  color: var(--foreground);
-  text-decoration: underline dashed transparent;
-  text-underline-offset: 4px;
-}
-
-.slide-link:hover .slide-title,
-.slide-link:focus-visible .slide-title {
-  color: var(--accent);
-  text-decoration-color: currentColor;
 }
 
 /* Results ---------------------------------------------------------------- */
@@ -901,24 +659,6 @@ h1 {
     border-color: var(--accent);
     box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 25%, transparent);
   }
-}
-
-/* Day headings in the list: sticky, spanning the grid. */
-.day-head {
-  position: sticky;
-  top: 0;
-  z-index: 5;
-  grid-column: 1 / -1;
-  margin: 0.5rem 0 0;
-  padding: 0.55rem 0;
-  background: var(--background);
-  border-bottom: 1px solid var(--border);
-  font-size: 1rem;
-  font-weight: 600;
-}
-
-.day-head:first-child {
-  margin-top: 0;
 }
 
 .to-top {
@@ -1318,13 +1058,6 @@ h1 {
   color: var(--muted-foreground);
 }
 
-.empty-title {
-  margin: 0 0 0.25rem;
-  font-size: 1.3rem;
-  font-weight: 600;
-  color: var(--foreground);
-}
-
 .foot {
   margin-top: auto;
   padding: 2rem clamp(1rem, 4vw, 3rem) 1.5rem;
@@ -1587,90 +1320,6 @@ h1 {
 
 .hdr-link:hover {
   text-decoration: none;
-}
-
-/* Pager under the list of events ------------------------------------------ */
-
-.pager {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: center;
-  gap: 0.5rem;
-  margin-top: 1.5rem;
-}
-
-.pager-pages {
-  display: flex;
-  gap: 0.35rem;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.pager-pages li {
-  display: flex;
-}
-
-.pager-gap {
-  align-items: center;
-  padding: 0 0.25rem;
-  color: var(--muted-foreground);
-}
-
-.pager-btn {
-  min-width: 44px;
-  min-height: 44px;
-  padding: 0 0.8rem;
-  border: 1px solid var(--border);
-  border-radius: 4px;
-  background: var(--background);
-  color: var(--foreground);
-  font: inherit;
-  font-weight: 500;
-}
-
-.pager-btn:hover:not(:disabled) {
-  border-color: var(--accent);
-  color: var(--accent);
-}
-
-.pager-btn[aria-current='page'] {
-  border-color: var(--accent);
-  background: var(--accent);
-  color: var(--accent-foreground);
-}
-
-.pager-btn:disabled {
-  opacity: 0.4;
-  cursor: default;
-}
-
-.pager-status {
-  flex-basis: 100%;
-  margin: 0;
-  text-align: center;
-  font-size: 0.8rem;
-  color: var(--muted-foreground);
-}
-
-/* Phones: the numbers would not fit, so Prev / Next and the "Showing 11–20 of 443" line carry it. */
-@media (max-width: 720px) {
-  .pager {
-    justify-content: space-between;
-  }
-
-  .pager-pages {
-    display: none;
-  }
-
-  .pager-btn {
-    flex: 1;
-  }
-
-  .pager-status {
-    order: 3;
-  }
 }
 
 /* Buttons inside .submit pages (event pages) keep their own colours, not the link style. */
