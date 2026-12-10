@@ -88,7 +88,7 @@ curl 'localhost:8787/api/search?q=jazz+tonight'
 GEMINI_API_KEY=... npm run eval:gemini  # runs the phrases in worker/eval-cases.ts against the real model
 ```
 
-Settings: `GEMINI_API_KEY`, `GEMINI_MODEL` (default `gemini-flash-latest`), `GEMINI_TIMEOUT_MS`, `ALLOWED_ORIGIN` (the site's origin, for CORS). The search phrase is sent to Google, so the privacy notice has to say so. Nothing is deployed: `worker/wrangler.jsonc` is an untested starting point. For now the Worker searches the fixtures against the mock clock, and the site's own search box still runs in the browser.
+Settings: `GEMINI_API_KEY`, `GEMINI_MODEL` (default `gemini-3.5-flash-lite`; `gemini-flash-latest` has no free-tier quota), `GEMINI_TIMEOUT_MS`, `ALLOWED_ORIGIN` (the site's origin, for CORS). The search phrase is sent to Google, so the privacy notice has to say so. Nothing is deployed: `worker/wrangler.jsonc` is an untested starting point. For now the Worker searches the fixtures against the mock clock, and the site's own search box still runs in the browser.
 
 ## Collecting real events
 

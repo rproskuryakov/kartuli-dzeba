@@ -10,7 +10,7 @@ import {
   type StructuredQuery,
 } from './structured-query.ts';
 
-export const DEFAULT_MODEL = 'gemini-flash-latest';
+export const DEFAULT_MODEL = 'gemini-3.5-flash-lite';
 export const DEFAULT_TIMEOUT_MS = 2500;
 /** Longer phrases are cut, which also bounds what we send to Google. */
 export const MAX_PHRASE_LENGTH = 200;
