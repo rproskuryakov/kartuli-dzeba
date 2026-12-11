@@ -57,12 +57,12 @@ export function eventJsonLd(e: TbilisiEvent, site: string | URL): Record<string,
     description: e.description || eventSummary(e),
     ...(e.priceGel === 0 && { isAccessibleForFree: true }),
     ...(image && { image: [image] }),
-    ...(e.priceGel != null && {
+    // A known price, or a booking link (then the offer just points at the tickets, without a price).
+    ...((e.priceGel != null || e.booking) && {
       offers: {
         '@type': 'Offer',
         url: offerUrl,
-        price: e.priceGel,
-        priceCurrency: 'GEL',
+        ...(e.priceGel != null && { price: e.priceGel, priceCurrency: 'GEL' }),
         availability: e.soldOut ? 'https://schema.org/SoldOut' : 'https://schema.org/InStock',
       },
     }),

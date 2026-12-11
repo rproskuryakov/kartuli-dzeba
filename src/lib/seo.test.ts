@@ -16,9 +16,13 @@ test('event JSON-LD has the fields Google requires', () => {
   assert.equal(ld.url, `https://example.org${eventPath(e)}`);
 });
 
-test('unknown price gives no offer; sold out is marked', () => {
-  const e = { ...EVENTS[0]!, priceGel: null };
+test('unknown price without booking gives no offer; a booking link gives a priceless one; sold out is marked', () => {
+  const e = { ...EVENTS[0]!, priceGel: null, booking: undefined };
   assert.equal((eventJsonLd(e, site) as any).offers, undefined);
+  const b = { ...EVENTS[0]!, priceGel: null, booking: { kind: 'tickets' as const, url: 'https://t.example/x' } };
+  const o = (eventJsonLd(b, site) as any).offers;
+  assert.equal(o.url, 'https://t.example/x');
+  assert.equal(o.price, undefined);
   const sold = eventJsonLd({ ...EVENTS[0]!, priceGel: 20, soldOut: true }, site) as any;
   assert.equal(sold.offers.availability, 'https://schema.org/SoldOut');
 });
