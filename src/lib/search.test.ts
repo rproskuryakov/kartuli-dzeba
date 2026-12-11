@@ -35,7 +35,7 @@ test('friday night finds the club night that starts just before midnight', () =>
 });
 
 test('Samgori is a district in three scripts', () => {
-  for (const w of ['samgori', 'самгори', 'სამგორი']) assert.deepEqual(parseQuery(`film in ${w}`).districts, ['Samgori']);
+  for (const w of ['samgori', 'самгори', 'სამგორი']) assert.deepEqual(parseQuery(`film in ${w}`, now).districts, ['Samgori']);
 });
 
 test('price, district and category combine', () => {

@@ -3,7 +3,7 @@ import LangMenu from './LangMenu.astro';
 import SubmitLink from './SubmitLink.astro';
 import TipMenu from './TipMenu.astro';
 import { Font } from 'astro:assets';
-import { SITE_NAME } from '../config.ts';
+import { SITE_NAME, SITE_NAME_KA } from '../config.ts';
 import { feed } from '../data/feed.ts';
 import { landingPages, type Landing } from '../lib/landing.ts';
 import { absoluteUrl, itemListJsonLd } from '../lib/seo.ts';
@@ -51,7 +51,7 @@ const breadcrumb = {
   <body>
     <header class="masthead">
       <div class="masthead-id">
-        <p class="brand"><a href="/">kartuli dzieba</a> <span lang="ka">ქართული ძიება</span></p>
+        <p class="brand"><a href="/">{SITE_NAME}</a> <span lang="ka">{SITE_NAME_KA}</span></p>
       </div>
       <div class="header-actions">
         <SubmitLink />

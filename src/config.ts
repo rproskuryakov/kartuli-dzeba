@@ -10,5 +10,7 @@ export const SUPPORT_LINKS = [
 ] as const;
 
 export const SITE_NAME = 'kartuli dzieba';
+/** The name in Georgian, shown beside the Latin one. */
+export const SITE_NAME_KA = 'ქართული ძიება';
 export const SITE_DESCRIPTION =
   "What's on in Tbilisi: concerts, theatre, nightlife and more, with plain-language search.";

@@ -203,6 +203,12 @@ function render() {
     b.setAttribute('aria-pressed', String(active));
     b.querySelector('i')!.textContent = String(n);
     b.toggleAttribute('data-empty', n === 0 && !active);
+    // An option with only a couple of events (often "Free") goes after the useful ones, not first.
+    if (group === 'price') b.dataset.few = n > 0 && n < 3 && !active ? '1' : '';
+  }
+  for (const group of $$<HTMLElement>('.grp')) {
+    const few = [...group.querySelectorAll<HTMLElement>('.opt[data-few="1"]')];
+    for (const b of few) group.append(b);
   }
   // A collapsed group opens by itself when one of its options is on.
   for (const d of $$<HTMLDetailsElement>('details.fold')) {
@@ -622,7 +628,6 @@ moreBtn.addEventListener('click', () => {
 
 listEl.addEventListener('click', (e) => {
   const t = e.target as HTMLElement;
-  if (t.closest('.bk')) return;
   const row = t.closest<HTMLElement>('.row');
   if (!row) return;
   const link = t.closest('a');

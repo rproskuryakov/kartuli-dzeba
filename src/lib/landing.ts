@@ -1,4 +1,5 @@
 /** Category and district landing pages: which exist, their paths and their text. Pure functions. */
+import { SITE_NAME } from '../config.ts';
 import { CATEGORIES, DISTRICTS, type TbilisiEvent } from '../data/events.ts';
 
 export interface Landing {
@@ -25,7 +26,7 @@ function text(kind: Landing['kind'], label: string, events: TbilisiEvent[]) {
   const what = kind === 'category' ? `upcoming ${label.toLowerCase()} ${noun} in Tbilisi` : `upcoming ${noun} in ${label}, Tbilisi`;
   return {
     heading,
-    title: `${heading} · kartuli dzieba`,
+    title: `${heading} · ${SITE_NAME}`,
     description: `${n} ${what}, soonest first: ${names}${n > 3 ? ' and more' : ''}.`,
   };
 }

@@ -42,6 +42,13 @@ def test_source_categories_map_to_ours():
     assert categories_for("elsewhere", "concerts") == []
 
 
+def test_a_market_is_a_market_whatever_the_seller_filed_it_under():
+    assert categories_for("biletebi.ge", "concerts", "German Christmas Market at NILO") == ["market"]
+    assert categories_for("tkt.ge", "kids", "Christmas Market") == ["market", "family"]
+    assert categories_for("tkt.ge", "concerts", "Supermarket Sweep live") == ["music"]
+    assert categories_for("tkt.ge", "theatre", "The fairy tale") == ["theatre"]
+
+
 def test_new_source_categories_are_reported_but_deliberate_gaps_are_not():
     brand_new = replace(EVENT, source_category="cooking")
     sport = replace(EVENT, source_category="sport")

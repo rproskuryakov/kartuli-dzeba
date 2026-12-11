@@ -5,6 +5,7 @@ import TipMenu from '../components/TipMenu.astro';
 import { Font } from 'astro:assets';
 import Analytics from '../components/Analytics.astro';
 import Seo from '../components/Seo.astro';
+import { SITE_NAME, SITE_NAME_KA } from '../config.ts';
 import SiteFooter from '../components/SiteFooter.astro';
 import '../styles/global.css';
 
@@ -18,7 +19,7 @@ const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Tbilisi' }).for
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <Seo title="Submit an event · kartuli dzieba" description="Tell us about an event in Tbilisi. We check every submission before it is listed." path="/submit" />
+    <Seo title={`Submit an event · ${SITE_NAME}`} description="Tell us about an event in Tbilisi. We check every submission before it is listed." path="/submit" />
     <meta name="theme-color" content="#000000" />
     <Font cssVariable="--font-sans" preload />
     <Font cssVariable="--font-code" />
@@ -28,7 +29,7 @@ const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Tbilisi' }).for
   <body>
     <header class="masthead">
       <div class="masthead-id">
-        <p class="brand"><a href="/">kartuli dzieba</a> <span lang="ka">ქართული ძიება</span></p>
+        <p class="brand"><a href="/">{SITE_NAME}</a> <span lang="ka">{SITE_NAME_KA}</span></p>
       </div>
       <div class="header-actions">
         <SubmitLink />

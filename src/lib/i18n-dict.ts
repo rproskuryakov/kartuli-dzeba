@@ -155,7 +155,7 @@ const en = {
   'nav.events': 'Events',
   'nav.filters': 'Filters',
   'nav.submit': 'Submit',
-  'nav.tip': 'Tip',
+  'nav.tip': 'Tip me',
 
   // Footer
   'foot.about': "What's on in Tbilisi, searchable in plain words.",
@@ -192,6 +192,7 @@ const en = {
 
   // Event page
   'page.allEvents': '← All events in Tbilisi',
+  'page.readMore': 'Read more',
   'page.upcoming': 'Upcoming',
   'page.soonest': 'Soonest first',
 
@@ -395,6 +396,7 @@ const ka: Record<string, string> = {
   'notFound.link': 'ნახეთ, რა ხდება თბილისში',
 
   'page.allEvents': '← ყველა ღონისძიება თბილისში',
+  'page.readMore': 'მეტის ნახვა',
   'page.upcoming': 'მოახლოებული',
   'page.soonest': 'ჯერ უახლოესი',
 
@@ -609,6 +611,7 @@ const ru: Record<string, string> = {
   'notFound.link': 'Посмотреть, что происходит в Тбилиси',
 
   'page.allEvents': '← Все события в Тбилиси',
+  'page.readMore': 'Читать дальше',
   'page.upcoming': 'Предстоящие',
   'page.soonest': 'Сначала ближайшие',
 

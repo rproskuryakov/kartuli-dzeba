@@ -1,6 +1,6 @@
 ---
 /** The footer shared by every page. `live` says whether the page shows crawled events or demo data. */
-import { SUPPORT_LINKS } from '../config.ts';
+import { SITE_NAME, SITE_NAME_KA, SUPPORT_LINKS } from '../config.ts';
 
 interface Props {
   live?: boolean;
@@ -12,7 +12,7 @@ const year = new Date().getFullYear();
 <footer class="foot">
   <div class="foot-grid">
     <section class="foot-about">
-      <p class="foot-brand">kartuli dzieba <span lang="ka">ქართული ძიება</span></p>
+      <p class="foot-brand">{SITE_NAME} <span lang="ka">{SITE_NAME_KA}</span></p>
       <p>
         <span data-i18n="foot.about">What's on in Tbilisi, searchable in plain words.</span>{' '}
         {
@@ -48,5 +48,5 @@ const year = new Date().getFullYear();
       </ul>
     </nav>
   </div>
-  <p class="foot-small" data-i18n="foot.small" data-p-year={year}>All times are Tbilisi time (UTC+4). Submitted events are reviewed by a person before they are listed. © {year} kartuli dzieba</p>
+  <p class="foot-small" data-i18n="foot.small" data-p-year={year}>All times are Tbilisi time (UTC+4). Submitted events are reviewed by a person before they are listed. © {year} {SITE_NAME}</p>
 </footer>

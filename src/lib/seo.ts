@@ -1,4 +1,5 @@
 /** Structured data and plain-text summaries for search engines and AI answer engines. Pure functions. */
+import { SITE_NAME } from '../config.ts';
 import { BOOKING_LABELS, CATEGORIES, type TbilisiEvent } from '../data/events.ts';
 import { dayKey } from './days.ts';
 
@@ -138,7 +139,7 @@ export function homeSummary(events: TbilisiEvent[], now: Date): { description: s
 
   const topCats = top(cats, 3);
   const description = `${n} upcoming events in Tbilisi ${span}${topCats.length ? `: ${topCats.map(([k]) => k.toLowerCase()).join(', ')} and more` : ''}. Search in plain words, such as "jazz this weekend".`;
-  const parts = [`kartuli dzieba lists ${n} upcoming events in Tbilisi ${span}, as of ${shortDate.format(now)} (Tbilisi time).`];
+  const parts = [`${SITE_NAME} lists ${n} upcoming events in Tbilisi ${span}, as of ${shortDate.format(now)} (Tbilisi time).`];
   if (todayCount) parts.push(`${todayCount} ${todayCount === 1 ? 'is' : 'are'} on today.`);
   if (topCats.length) parts.push(`The most listed categories are ${list(topCats)}.`);
   if (districts.size) parts.push(`The busiest districts are ${list(top(districts, 3))}.`);

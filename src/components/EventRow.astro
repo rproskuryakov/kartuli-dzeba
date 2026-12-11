@@ -1,6 +1,10 @@
 ---
-/** One event as a row of the list: thumbnail left; time and price, title, then venue stacked. The booking link is a quiet text link. */
-import { type BookingKind, type TbilisiEvent } from '../data/events.ts';
+/**
+ * One event as a row of the list: thumbnail left; time and price, title, then venue stacked. The
+ * whole row is the tap target (the title link is stretched over it); the booking link lives in the
+ * preview panel and on the event page.
+ */
+import { type TbilisiEvent } from '../data/events.ts';
 import { dayLabel, priceKey, priceLabel, startLabel } from '../lib/format.ts';
 import { eventPath } from '../lib/seo.ts';
 import EventImage from './EventImage.astro';
@@ -11,7 +15,6 @@ interface Props {
 }
 
 const { event: e, eager = false } = Astro.props;
-const SHORT: Record<BookingKind, string> = { tickets: 'Tickets', booking: 'Book', registration: 'Register' };
 // Words are written in English and translated in the browser (src/scripts/i18n.ts); `data-i18n` names the entry.
 const hash = [...e.id].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 0);
 const ongoing = Boolean(e.end) && Date.parse(e.end!) - Date.parse(e.start) > 86_400_000;
@@ -30,18 +33,7 @@ const title = e.title.replace(/\p{Extended_Pictographic}\uFE0F?/gu, '').replace(
       </time>}
     {!e.soldOut && <span class:list={['p', { free: e.priceGel === 0 }]} data-i18n={priceKey(e) ?? undefined}>{priceLabel(e)}</span>}
   </div>
-  {
-    e.soldOut ? (
-      <span class="sold" data-i18n="price.soldOut">Sold out</span>
-    ) : (
-      e.booking && (
-        <a class="bk" href={e.booking.url} target="_blank" rel="noopener">
-          <span data-i18n={`book.short.${e.booking.kind}`}>{SHORT[e.booking.kind]}</span> ↗
-          <span class="visually-hidden"> <span data-i18n="newTab">(opens in a new tab)</span>: {title}</span>
-        </a>
-      )
-    )
-  }
+  {e.soldOut && <span class="sold" data-i18n="price.soldOut">Sold out</span>}
   <h3><a class="rl" href={eventPath(e)}>{title}</a></h3>
   <p class="m">
     {e.venue}

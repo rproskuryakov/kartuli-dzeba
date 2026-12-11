@@ -2,6 +2,7 @@
 import { Font } from 'astro:assets';
 import Analytics from '../components/Analytics.astro';
 import Seo from '../components/Seo.astro';
+import { SITE_NAME } from '../config.ts';
 import '../styles/global.css';
 ---
 
@@ -10,7 +11,7 @@ import '../styles/global.css';
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <Seo title="Page not found · kartuli dzieba" description="This page does not exist." path="/404" noindex />
+    <Seo title={`Page not found · ${SITE_NAME}`} description="This page does not exist." path="/404" noindex />
     <Font cssVariable="--font-sans" preload />
     <Font cssVariable="--font-code" />
     <Font cssVariable="--font-georgian" />

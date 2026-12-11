@@ -380,6 +380,7 @@ html {
   border-radius: 10px;
   scroll-margin-top: 110px;
   cursor: pointer;
+  position: relative;
 }
 
 .row[data-selected] {
@@ -451,6 +452,14 @@ html {
   text-decoration: underline;
 }
 
+/* The title link covers the whole row, so any tap on it opens the event. */
+.rl::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 10px;
+}
+
 .m {
   grid-area: m;
   margin: 0;
@@ -476,7 +485,6 @@ html {
   color: var(--price);
 }
 
-.bk,
 .sold {
   grid-area: bk;
   justify-self: end;
@@ -488,15 +496,6 @@ html {
   font-size: 0.8125rem;
 }
 
-.bk {
-  color: var(--accent-text);
-  font-weight: 600;
-  text-decoration: none;
-}
-
-.bk:hover {
-  text-decoration: underline;
-}
 
 .sold {
   color: var(--muted-foreground);

@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import logging
 import os
+import re
 import time
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass
@@ -87,10 +88,16 @@ CATEGORY_MAP: dict[str, dict[str, list[str]]] = {
 }
 
 
-def categories_for(source: str, source_category: str | None) -> list[str]:
-    if not source_category:
-        return []
-    return list(CATEGORY_MAP.get(source, {}).get(source_category, []))
+#: Sellers file a market under whatever category they have (a concert, a masterclass, kids), so the
+#: title decides. The family tag is kept when the seller made it one.
+_MARKET_RE = re.compile(r"\bmarkets?\b|\bbazaar\b|ბაზრობ", re.IGNORECASE)
+
+
+def categories_for(source: str, source_category: str | None, title: str | None = None) -> list[str]:
+    mapped = list(CATEGORY_MAP.get(source, {}).get(source_category or "", []))
+    if title and _MARKET_RE.search(title):
+        return ["market", *[c for c in mapped if c == "family"]]
+    return mapped
 
 
 def unmapped_categories(events: Iterable[SourceEvent]) -> dict[tuple[str, str], int]:
@@ -119,7 +126,7 @@ def to_row(e: SourceEvent) -> dict[str, Any]:
         "title_ka": e.title.get("ka"),
         "title_ru": e.title.get("ru"),
         "source_category": e.source_category,
-        "categories": categories_for(e.source, e.source_category),
+        "categories": categories_for(e.source, e.source_category, _any_lang(e.title)),
         "starts_at": e.start,
         "ends_at": e.end,
         "venue_en": e.venue.get("en"),

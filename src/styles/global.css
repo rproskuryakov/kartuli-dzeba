@@ -140,10 +140,20 @@ button {
   color: var(--muted-foreground);
 }
 
-/* Narrow phones: keep the header on one line next to the tip button. */
+/* Narrow phones: the Georgian name stays beside the Latin one, just smaller, on one line. */
 @media (max-width: 420px) {
+  .masthead {
+    gap: 0.5rem;
+  }
+
+  .brand {
+    font-size: 0.95rem;
+    white-space: nowrap;
+  }
+
   .brand span {
-    display: none;
+    margin-left: 0.25rem;
+    font-size: 0.75rem;
   }
 }
 
@@ -217,6 +227,19 @@ button {
   display: flex;
   flex: none;
   gap: 0.5rem;
+}
+
+@media (max-width: 420px) {
+  .header-actions {
+    gap: 0.1rem;
+  }
+
+  /* Tighter header buttons (still 44px tall) so both names fit beside each other. */
+  .hdr-menu summary,
+  .hdr-link {
+    padding: 0 0.4rem;
+    gap: 0.25rem;
+  }
 }
 
 /* Language menu */
@@ -1294,6 +1317,8 @@ h1 {
 .event-facts { display: grid; grid-template-columns: max-content 1fr; gap: 0.35rem 1rem; }
 .event-facts dt { font-weight: 600; }
 .event-facts dd { margin: 0; }
+.event-more summary { min-height: 44px; display: inline-flex; align-items: center; color: var(--accent-text); font-weight: 600; cursor: pointer; }
+.event-more p { margin-top: 0; }
 
 /* Browse links (category and district pages) */
 .browse { margin: 2rem 0; }
