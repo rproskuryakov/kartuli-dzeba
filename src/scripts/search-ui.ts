@@ -560,12 +560,22 @@ document.addEventListener('keydown', (e) => {
   }
 });
 
+// The pills only show while the box has focus. A tap on a phone moves focus off the input before
+// the click fires, which hides the row and drops the click, so act on pointerdown (and keep focus
+// with preventDefault, like the suggestion list); click still serves the keyboard.
 for (const button of $$<HTMLButtonElement>('.example')) {
-  button.addEventListener('click', () => {
+  const pick = () => {
     input.value = button.dataset.q!;
     cancelAi();
     update();
     closeSuggestions();
+  };
+  button.addEventListener('pointerdown', (e) => {
+    e.preventDefault();
+    pick();
+  });
+  button.addEventListener('click', (e) => {
+    if (e.detail === 0) pick();
   });
 }
 
