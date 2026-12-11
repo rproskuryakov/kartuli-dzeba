@@ -262,3 +262,65 @@ def test_generic_words_and_far_apart_starts_are_not_duplicates():
     assert not is_crawled_duplicate(mine, [crawled("Gala", "Other Club", 21)])  # only "club" in common
     assert not is_crawled_duplicate(mine, [crawled("Quiz night", "Example Club", 18)])  # same words, hours apart
     assert is_crawled_duplicate(mine, [crawled("Quiz night", "Example Club", 21, 30)])
+
+
+# --- free-text channels read by Gemini --------------------------------------------------------------
+
+from kartuli_ingest.telegram import gemini_post_events, parse_post_events, recent_posts  # noqa: E402
+
+
+def announcement(text="Lecture on 18 December at 19:30", post_id=5, when=POSTED):
+    return Post("examplevenue", post_id, when, text)
+
+
+def test_a_post_answer_becomes_items_with_year_and_categories():
+    answer = {"posts": [
+        {"id": 0, "is_event": True, "title": " Ouija lecture ", "categories": ["talks", "bogus"], "price_gel": 15,
+         "sessions": [{"day": 18, "month": 12, "hour": 19, "minute": 30}, {"day": 25, "month": 12, "hour": 20, "minute": 0}]},
+        {"id": 1, "is_event": False, "title": "Photo recap", "categories": [], "price_gel": None, "sessions": []},
+    ]}
+    items = parse_post_events(answer, [announcement(), announcement(post_id=6)], "Example Hall", TODAY)
+    assert [i.start for i in items] == [datetime(2026, 12, 18, 19, 30, tzinfo=TBILISI), datetime(2026, 12, 25, 20, 0, tzinfo=TBILISI)]
+    assert items[0].title == "Ouija lecture" and items[0].venue == "Example Hall"
+    assert items[0].categories == ["talks"] and items[0].price_gel == 15
+
+
+def test_a_bad_post_answer_loses_events_but_never_makes_up_dates():
+    answer = {"posts": [
+        {"id": 0, "is_event": True, "title": "Past", "categories": [], "price_gel": -5,
+         "sessions": [{"day": 1, "month": 12, "hour": 19, "minute": 0}]},  # before today
+        {"id": 0, "is_event": True, "title": "Impossible", "categories": [], "price_gel": None,
+         "sessions": [{"day": 31, "month": 2, "hour": 19, "minute": 0}, {"day": 12, "month": 12, "hour": 25, "minute": 0}, {"day": 12}]},
+        {"id": 9, "is_event": True, "title": "No such post", "categories": [], "price_gel": None,
+         "sessions": [{"day": 12, "month": 12, "hour": 19, "minute": 0}]},
+        {"id": 0, "is_event": True, "title": "", "categories": [], "price_gel": None,
+         "sessions": [{"day": 12, "month": 12, "hour": 19, "minute": 0}]},
+    ]}
+    assert parse_post_events(answer, [announcement()], "Hall", TODAY) == []
+
+
+def test_post_extraction_failure_never_leaks_the_key():
+    import pytest
+
+    def boom(request):
+        raise OSError("secret-key in headers")
+
+    with pytest.raises(GeminiError) as err:
+        gemini_post_events([announcement()], "Hall", "secret-key", fetch_json=boom)
+    assert "secret-key" not in str(err.value)
+    with pytest.raises(GeminiError):
+        parse_post_events({"nope": 1}, [announcement()], "Hall", TODAY)
+
+
+def test_only_recent_posts_with_text_are_sent():
+    old = announcement(post_id=1, when=POSTED - timedelta(days=40))
+    assert recent_posts([old, announcement(post_id=2), announcement(text="", post_id=3)], POSTED) == [announcement(post_id=2)]
+
+
+def test_items_that_come_with_categories_keep_them_over_gemini_guesses():
+    item = parse_post_events(
+        {"posts": [{"id": 0, "is_event": True, "title": "Talk", "categories": ["talks"], "price_gel": None,
+                    "sessions": [{"day": 18, "month": 12, "hour": 19, "minute": 30}]}]},
+        [announcement()], "Hall", TODAY,
+    )[0]
+    assert event_draft(item, Guess(["music"], "Vera", "tbilisi", None))["categories"] == ["talks"]
