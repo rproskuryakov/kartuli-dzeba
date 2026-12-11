@@ -245,7 +245,7 @@ def find_organizer(page: str) -> str | None:
     """The organizer's name from the page's visible "Organizer:" line. The JSON-LD one is an
     internal slug ("org-basti-bubu"), so it is not used."""
     m = _ORGANIZER_RE.search(page)
-    return text(html.unescape(m.group(1))) if m else None
+    return text(" ".join(html.unescape(m.group(1)).split())) if m else None
 
 
 def find_json_ld_event(page: str, rows: dict[str, str], flight: str) -> dict[str, Any] | None:

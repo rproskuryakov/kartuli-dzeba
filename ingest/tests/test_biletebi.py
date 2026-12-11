@@ -133,7 +133,7 @@ def test_event_data_gives_one_record_per_showtime():
 
 
 def test_organizer_comes_from_the_visible_line_not_the_json_ld_slug():
-    html_line = '<span>Organizer: <span data-testid="organizer">Basti &amp; Bubu</span></span>'
+    html_line = '<span>Organizer: <span data-testid="organizer">Basti  &amp; Bubu</span></span>'
     with_org = EN_PAGE.replace("</body>", html_line + "</body>")
     assert {r.organizer for r in parse_event_page(with_org, EN_URL)} == {"Basti & Bubu"}
     assert {r.organizer for r in parse_event_page(EN_PAGE, EN_URL)} == {None}
