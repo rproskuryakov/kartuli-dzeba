@@ -39,6 +39,12 @@ def event_urls(sitemap: str) -> list[str]:
     return list(seen)
 
 
+def has_event(page: str) -> bool:
+    """Does the page carry an `Event` at all? A page with one that is outside Tbilisi was read fine;
+    the crawl's health check must not count it as an empty page (most of the sitemap is abroad)."""
+    return any(is_schema_event(item) for item in json_ld_items(page))
+
+
 def page_category(page: str) -> str | None:
     match = _CATEGORY.search(page)
     return match.group(1) if match else None

@@ -2,7 +2,7 @@
 
 import json
 
-from kartuli_ingest.calendarge import event_urls, page_category, parse_event_page
+from kartuli_ingest.calendarge import event_urls, has_event, page_category, parse_event_page
 from kartuli_ingest.store import categories_for
 
 URL = "https://calendar.ge/en/e/winter-market-abc123"
@@ -76,3 +76,9 @@ def test_categories_map_to_ours():
     assert categories_for("calendar.ge", "opera-ballet") == ["theatre", "music"]
     assert categories_for("calendar.ge", "markets-fairs") == ["market"]
     assert categories_for("calendar.ge", "religious-holiday") == []
+
+
+def test_a_page_with_an_event_abroad_is_not_empty():
+    abroad = page(location={"@type": "Place", "name": "Hall", "address": {"addressLocality": "Berlin"}})
+    assert parse_event_page(abroad, URL) == [] and has_event(abroad)
+    assert not has_event("<html></html>")

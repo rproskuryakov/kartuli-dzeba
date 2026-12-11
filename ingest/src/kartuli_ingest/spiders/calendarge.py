@@ -15,7 +15,7 @@ from typing import Any
 from scrapy import Request, Spider
 from scrapy.http import Response
 
-from ..calendarge import SITEMAP_URL, SOURCE, event_urls, parse_event_page
+from ..calendarge import SITEMAP_URL, SOURCE, event_urls, has_event, parse_event_page
 from ..models import SourceEvent
 
 
@@ -38,5 +38,6 @@ class CalendarGeSpider(Spider):
     def parse_event(self, response: Response) -> Iterable[SourceEvent]:
         records = parse_event_page(response.text, response.url)
         self.fetched_pages.add(response.url)
-        self.crawler.stats.inc_value("kartuli/pages_ok" if records else "kartuli/pages_empty")
+        # A page whose event is abroad is read fine, just not kept; only a page with no event is empty.
+        self.crawler.stats.inc_value("kartuli/pages_ok" if records or has_event(response.text) else "kartuli/pages_empty")
         yield from records
