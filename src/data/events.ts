@@ -40,6 +40,7 @@ export const DISTRICTS = [
   'Chugureti',
   'Didube',
   'Avlabari',
+  'Samgori',
 ] as const;
 
 export type District = (typeof DISTRICTS)[number];

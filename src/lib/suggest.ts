@@ -21,7 +21,7 @@ export const SUGGESTED_PHRASES: readonly string[] = [
   'free', 'cheap', 'under 20 lari', 'under 50 lari',
   // where
   'in Old Tbilisi', 'in Sololaki', 'in Mtatsminda', 'in Vera', 'in Vake', 'in Saburtalo',
-  'in Chugureti', 'in Didube', 'in Avlabari',
+  'in Chugureti', 'in Didube', 'in Avlabari', 'in Samgori',
   // what
   'nightlife', 'music', 'concert', 'theatre', 'art', 'exhibition', 'wine', 'food', 'market',
   'outdoors', 'kids', 'family', 'film', 'comedy', 'stand-up', 'talks', 'walking tour',

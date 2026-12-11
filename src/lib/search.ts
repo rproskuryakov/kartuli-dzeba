@@ -222,6 +222,7 @@ const DISTRICT_WORDS: Record<District, string[]> = {
   Chugureti: ['chugureti', 'marjanishvili', 'чугурети', 'марджанишвили', 'ჩუღურეთი'],
   Didube: ['didube', 'дидубе', 'დიდუბე'],
   Avlabari: ['avlabari', 'авлабари', 'ავლაბარი'],
+  Samgori: ['samgori', 'самгори', 'სამგორი'],
 };
 
 /** Words that stand for each other when matching event text. */

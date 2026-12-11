@@ -27,6 +27,7 @@ const DISTRICTS = [
   'Chugureti',
   'Didube',
   'Avlabari',
+  'Samgori',
 ]
 
 /**

@@ -11,6 +11,8 @@ def test_known_places_land_in_their_districts():
     assert district_for(Geo(41.7088, 44.7946)) == "Chugureti"  # Marjanishvili Theatre
     assert district_for(Geo(41.6885, 44.8095)) == "Old Tbilisi"  # the sulphur baths
     assert district_for(Geo(41.7274, 44.7714)) == "Saburtalo"
+    assert district_for(Geo(41.6938, 44.8858)) == "Samgori"  # Cavea East Point
+    assert district_for(Geo(41.657, 44.919)) == "Samgori"  # Cavea Tbilisi Mall
 
 
 def test_far_from_every_centre_is_no_district():

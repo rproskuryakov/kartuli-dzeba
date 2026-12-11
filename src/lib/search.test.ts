@@ -34,6 +34,10 @@ test('friday night finds the club night that starts just before midnight', () =>
   assert.ok(!ids('techno friday night').includes('basement-noise'));
 });
 
+test('Samgori is a district in three scripts', () => {
+  for (const w of ['samgori', 'самгори', 'სამგორი']) assert.deepEqual(parseQuery(`film in ${w}`).districts, ['Samgori']);
+});
+
 test('price, district and category combine', () => {
   const q = parseQuery('jazz in Sololaki under 30 lari', now);
   assert.deepEqual(q.districts, ['Sololaki']);

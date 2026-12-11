@@ -23,7 +23,7 @@ test('completes the phrase at the caret and keeps earlier words', () => {
 });
 
 test('multi-word context wins over single-word matches', () => {
-  assert.deepEqual(texts('in s'), ['in Sololaki', 'in Saburtalo']);
+  assert.deepEqual(texts('in s'), ['in Samgori', 'in Sololaki', 'in Saburtalo']);
   assert.equal(texts('late n')[0], 'late night');
 });
 

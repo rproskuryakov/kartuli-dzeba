@@ -23,6 +23,11 @@ CENTRES: dict[str, tuple[float, float]] = {
     "Chugureti": (41.7105, 44.8000),
     "Didube": (41.7330, 44.7870),
     "Avlabari": (41.6945, 44.8230),
+    "Samgori": (41.6938, 44.8858),  # Cavea East Point
+}
+#: Further middles for a district that is too spread out for one (the match radius is `MAX_KM`).
+MORE_CENTRES: dict[str, list[tuple[float, float]]] = {
+    "Samgori": [(41.6570, 44.9190)],  # Cavea Tbilisi Mall, on the Aghmashenebeli highway
 }
 #: Further than this from every centre: no district.
 MAX_KM = 1.6
@@ -38,5 +43,7 @@ def district_for(geo: Geo | None) -> str | None:
     if geo is None:
         return None
     here = (geo.lat, geo.lng)
-    name, dist = min(((n, _km(here, c)) for n, c in CENTRES.items()), key=lambda x: x[1])
+    points = ((n, c) for n, c in CENTRES.items())
+    points = [*points, *((n, c) for n, extra in MORE_CENTRES.items() for c in extra)]
+    name, dist = min(((n, _km(here, c)) for n, c in points), key=lambda x: x[1])
     return name if dist <= MAX_KM else None
