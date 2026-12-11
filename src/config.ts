@@ -1,12 +1,10 @@
 /** Site-wide settings. */
 
 /**
- * "Tip me" links in the header. Boosty is the real page; Patreon is still the platform's
- * home page, so replace it with your own Patreon page address.
+ * "Tip me" links in the header. Boosty only for now; add other platforms here.
  */
 export const SUPPORT_LINKS = [
   { name: 'Boosty', url: 'https://boosty.to/noisyrave/donate' },
-  { name: 'Patreon', url: 'https://www.patreon.com/' },
 ] as const;
 
 /** The Telegram channel; the digest bot posts there (see `scripts/telegram-digest.ts`). */
