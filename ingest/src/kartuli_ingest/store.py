@@ -83,6 +83,18 @@ CATEGORY_MAP: dict[str, dict[str, list[str]]] = {
         "newyear": [],
         "sport": [],
     },
+    "events.tbiliseli.com": {
+        "concert": ["music"],
+        "exhibition": ["art"],
+        "theatre": ["theatre"],
+        "party": ["nightlife"],
+        "kids": ["family"],
+        "cinema": ["film"],
+        "lecture": ["talks"],
+        "festival": [],
+        "sport": [],
+        "other": [],
+    },
     "fomocinema.ge": {"film": ["film"]},
     "cavea.ge": {"film": ["film"]},
 }
@@ -90,7 +102,10 @@ CATEGORY_MAP: dict[str, dict[str, list[str]]] = {
 
 #: Sellers file a market under whatever category they have (a concert, a masterclass, kids), so the
 #: title decides. The family tag is kept when the seller made it one.
-_MARKET_RE = re.compile(r"\bmarkets?\b|\bbazaar\b|ბაზრობ", re.IGNORECASE)
+_MARKET_RE = re.compile(
+    r"\bmarkets?\b|\bbazaar\b|\bswaps?\b|\bflea\b|craft fair|ბაზრობ|маркет(?:ы|а|е|ом)?\b|ярмарк|барахолк|свап|своп",
+    re.IGNORECASE,
+)
 
 
 def categories_for(source: str, source_category: str | None, title: str | None = None) -> list[str]:
