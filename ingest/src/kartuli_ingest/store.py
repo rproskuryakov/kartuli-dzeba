@@ -82,6 +82,8 @@ CATEGORY_MAP: dict[str, dict[str, list[str]]] = {
         "newyear": [],
         "sport": [],
     },
+    "fomocinema.ge": {"film": ["film"]},
+    "cavea.ge": {"film": ["film"]},
 }
 
 
