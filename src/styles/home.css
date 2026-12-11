@@ -243,6 +243,78 @@ html {
   display: none;
 }
 
+/* Desktop day strip: the next 14 days with a count each, drawn by the script. Phones keep the
+   Today / Tomorrow / This weekend buttons above. */
+.strip {
+  display: none;
+}
+
+@media (min-width: 1040px) {
+  .strip {
+    display: flex;
+    gap: 0.35rem;
+    margin: 0 0 0.5rem;
+    padding: 0.1rem 0;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  .strip::-webkit-scrollbar {
+    display: none;
+  }
+}
+
+.sd {
+  flex: 1 0 52px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.05rem;
+  min-height: 64px;
+  padding: 0.35rem 0.25rem;
+  border: 1px solid var(--line-strong);
+  border-radius: 12px;
+  background: var(--background);
+  color: var(--soft);
+  font: inherit;
+  cursor: pointer;
+}
+
+.sd span {
+  font-size: 0.75rem;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--muted-foreground);
+}
+
+.sd b {
+  font-size: 1.05rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.sd i {
+  font-size: 0.75rem;
+  font-style: normal;
+  color: var(--muted-foreground);
+  font-variant-numeric: tabular-nums;
+}
+
+.sd:hover {
+  background: var(--surface);
+}
+
+.sd[aria-pressed='true'] {
+  border-color: var(--accent);
+  background: var(--chip);
+  color: var(--accent-text);
+}
+
+.sd[data-empty] {
+  opacity: 0.45;
+  cursor: default;
+}
+
 /* Category chips: one scrollable row of pills under the day row, multi-select. */
 .cats {
   display: flex;

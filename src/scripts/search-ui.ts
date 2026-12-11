@@ -10,7 +10,7 @@ import { googleCalendarUrl } from '../lib/calendar.ts';
 import { track } from '../lib/analytics.ts';
 import { dayKey } from '../lib/days.ts';
 import {
-  activeCount, applyParams, chipsOf, dropChip, emptyFilters, facetCount, fromParsed, GROUP_OF_KIND, resolveAuto, runRelaxed,
+  activeCount, applyParams, chipsOf, dropChip, emptyFilters, facetCount, fromParsed, GROUP_OF_KIND, resolveAuto, run, runRelaxed,
   sectionsOf, toggle, toParams, withDate, type Filters, type Group,
 } from '../lib/filters.ts';
 import { parseQuery, type ParsedQuery, type SearchResult } from '../lib/search.ts';
@@ -219,6 +219,7 @@ function render() {
   $<HTMLElement>('.pick').toggleAttribute('data-on', effective.when === 'custom');
   $<HTMLElement>('.pick-text').textContent = effective.when === 'custom' ? effective.whenLabel ?? t('chip.dates') : t('filters.pick');
 
+  renderStrip();
   renderChips();
   const total = events.length;
   summary.textContent = `${tn('list.count', total)}${byRelevance ? t('list.bestFirst') : ''}`;
@@ -249,6 +250,42 @@ function render() {
   else markSelected();
   syncUrl();
 }
+
+/** Desktop day strip: the next 14 days, each with how many events it would show with the other filters kept. */
+const stripEl = $<HTMLElement>('#strip');
+const DAY_MS = 86_400_000;
+function renderStrip() {
+  // The first day is the one that is still "today" until 05:00 (see days.ts); Tbilisi is UTC+4.
+  const first = new Date(now.getTime() - 5 * 3_600_000 + 4 * 3_600_000);
+  stripEl.replaceChildren(
+    ...Array.from({ length: 14 }, (_, i) => {
+      const d = new Date(Date.UTC(first.getUTCFullYear(), first.getUTCMonth(), first.getUTCDate() + i));
+      const iso = d.toISOString().slice(0, 10);
+      const noon = new Date(d.getTime() + 8 * 3_600_000); // 12:00 in Tbilisi
+      const probe = withDate(effective, iso, now);
+      const n = run(EVENTS, probe, now).results.length;
+      const on =
+        (effective.when === 'today' && i === 0) ||
+        (effective.when === 'tomorrow' && i === 1) ||
+        (effective.when === 'custom' && effective.range?.from.getTime() === probe.range?.from.getTime());
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'sd';
+      b.dataset.day = iso;
+      b.setAttribute('aria-pressed', String(on));
+      b.toggleAttribute('data-empty', n === 0 && !on);
+      b.setAttribute('aria-label', `${dtf({ weekday: 'long', day: 'numeric', month: 'long' }).format(noon)}: ${tn('list.count', n)}`);
+      b.innerHTML = `<span>${esc(dtf({ weekday: 'short' }).format(noon))}</span><b>${esc(dtf({ day: 'numeric' }).format(noon))}</b><i>${n}</i>`;
+      return b;
+    }),
+  );
+}
+stripEl.addEventListener('click', (e) => {
+  const b = (e.target as HTMLElement).closest<HTMLElement>('.sd');
+  if (!b || b.hasAttribute('data-empty')) return;
+  if (b.getAttribute('aria-pressed') === 'true') change({ ...effective, when: 'any', range: undefined, whenLabel: undefined });
+  else change(withDate(effective, b.dataset.day!, now));
+});
 
 function renderChips() {
   const chips = chipsOf(effective, { cat: (c) => CATEGORIES[c].label });

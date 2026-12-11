@@ -129,6 +129,7 @@ const examples = live ? pickExamples(LIVE_CANDIDATES, events, new Date()) : FIXT
             <button type="button" class="opt" data-k="when" data-v={v} aria-pressed="false"><span data-i18n={`when.${v}`}>{label}</span><i></i></button>
           ))}
         </div>
+        <div class="strip" id="strip" role="group" aria-label="Pick a day" data-i18n-attr="aria-label:strip.label"></div>
         <div class="cats" role="group" aria-label="Category" data-i18n-attr="aria-label:filters.category">
           {cats.map((c) => <button type="button" class="opt" data-k="cat" data-v={c} aria-pressed="false"><span data-i18n={`cat.${c}`}>{CATEGORIES[c].label}</span><i></i></button>)}
         </div>
