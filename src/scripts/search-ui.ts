@@ -15,7 +15,7 @@ import {
 } from '../lib/filters.ts';
 import { parseQuery, type ParsedQuery, type SearchResult } from '../lib/search.ts';
 import { parseStructuredQuery, toParsedQuery, type StructuredQuery } from '../../worker/structured-query.ts';
-import { priceLabel, startLabel, timeLabel } from '../lib/format.ts';
+import { dayLabel, priceLabel, startLabel, timeLabel } from '../lib/format.ts';
 import { districtLabel, dtf, t, tn } from '../lib/i18n.ts';
 import { acceptPhrase, suggestEvents, suggestPhrases, type PhraseSuggestion } from '../lib/suggest.ts';
 
@@ -155,6 +155,23 @@ function change(next: Filters) {
 
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
 
+/** Shows the time of the session a filter matched on a row, or puts back the event's own next start. */
+function setRowTime(row: HTMLElement, at: string | undefined) {
+  const el = row.querySelector<HTMLTimeElement>('time.t');
+  if (!el) return;
+  el.dataset.orig ??= el.getAttribute('datetime') ?? '';
+  const iso = at ?? el.dataset.orig;
+  if (!iso || el.getAttribute('datetime') === iso) return;
+  el.setAttribute('datetime', iso);
+  const day = el.querySelector<HTMLElement>('[data-iso]');
+  if (day) {
+    day.dataset.iso = iso;
+    day.textContent = `${dayLabel(iso)}, `;
+  }
+  // The time of day is the text after the hidden day name.
+  el.lastChild!.textContent = startLabel({ start: iso } as TbilisiEvent);
+}
+
 function render() {
   effective = resolveAuto(EVENTS, filters, now);
   const outcome = runRelaxed(EVENTS, effective, now);
@@ -163,12 +180,15 @@ function render() {
   relaxed = outcome.relaxed || outcome.loosened || dropped.length > 0;
   loosened = outcome.loosened;
   const events = lastResults.map((r) => r.event);
+  // With a date or time filter on, an event is listed at the session that matched, not its next one.
+  const matched = new Map(lastResults.filter((r) => r.at).map((r) => [r.event.id, r.at!]));
+  const listed = events.map((e) => (matched.has(e.id) ? { ...e, start: matched.get(e.id)! } : e));
   const byRelevance = effective.terms.length > 0;
 
   // Sections, and the rows that fit under "show more".
   const sections = byRelevance
     ? [{ key: 'best', label: relaxed ? t('list.partial') : t('list.best'), ids: events.map((e) => e.id), total: events.length }]
-    : sectionsOf(events, now);
+    : sectionsOf(listed, now);
   $$('.bh').forEach((h) => h.remove());
   const shown = new Set<string>();
   let room = limit;
@@ -182,7 +202,9 @@ function render() {
     listEl.append(h);
     for (const id of ids) {
       shown.add(id);
-      listEl.append(rows.get(id)!);
+      const row = rows.get(id)!;
+      setRowTime(row, matched.get(id));
+      listEl.append(row);
     }
   }
   for (const [id, el] of rows) el.hidden = !shown.has(id);

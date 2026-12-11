@@ -45,6 +45,11 @@ export interface ParsedQuery {
 export interface SearchResult {
   event: TbilisiEvent;
   score: number;
+  /**
+   * Set when a date or time-of-day filter matched a later session of the event, not the one the
+   * event's own `start` names: the start of the session that matched, so lists show that time.
+   */
+  at?: string;
 }
 
 export interface SearchOutcome {
@@ -621,6 +626,23 @@ function sessionPasses(startMs: number, endMs: number, q: ParsedQuery): boolean 
   return true;
 }
 
+/** The session a date or time filter matched, when it is not the event's own `start`. */
+function matchedStart(e: TbilisiEvent, q: ParsedQuery): string | undefined {
+  if (!q.range && !q.hours) return undefined;
+  // The session that *starts* inside the range: a showing at 21:30 that runs past midnight overlaps
+  // the next day too, but it is not that day's showing.
+  const starts = [e.start, ...(e.moreStarts ?? [])];
+  const startsInside = (s: string) => {
+    const t = Date.parse(s);
+    if (q.range && !(t >= q.range.from.getTime() && t < q.range.to.getTime())) return false;
+    return sessionPasses(t, s === e.start ? eventEnd(e).getTime() : t + DEFAULT_DURATION_MS, q);
+  };
+  // Else a session that only runs into the range (a late showing past midnight), the next best.
+  const overlaps = (s: string) => sessionPasses(Date.parse(s), s === e.start ? eventEnd(e).getTime() : Date.parse(s) + DEFAULT_DURATION_MS, q);
+  const best = starts.find(startsInside) ?? starts.find(overlaps);
+  return best && best !== e.start ? best : undefined;
+}
+
 function passesFilters(e: TbilisiEvent, q: ParsedQuery): boolean {
   if (q.range || q.hours) {
     const start = Date.parse(e.start);
@@ -645,7 +667,7 @@ export function searchEvents(events: TbilisiEvent[], q: ParsedQuery, now: Date, 
 
   const scored = candidates.map((event) => {
     const perTerm = q.terms.map((t) => termScore(event, t, loose));
-    return { event, perTerm, score: perTerm.reduce((a, b) => a + b, 0) };
+    return { event, perTerm, score: perTerm.reduce((a, b) => a + b, 0), at: matchedStart(event, q) };
   });
 
   let relaxed = false;
@@ -655,9 +677,14 @@ export function searchEvents(events: TbilisiEvent[], q: ParsedQuery, now: Date, 
     relaxed = kept.length > 0;
   }
 
-  const when = (e: TbilisiEvent) => Math.max(Date.parse(e.start), nowMs);
-  kept.sort((a, b) => b.score - a.score || when(a.event) - when(b.event));
-  return { results: kept.map(({ event, score }) => ({ event, score })), relaxed, dropped: [], loosened: loose && kept.length > 0 };
+  const when = (s: { event: TbilisiEvent; at?: string }) => Math.max(Date.parse(s.at ?? s.event.start), nowMs);
+  kept.sort((a, b) => b.score - a.score || when(a) - when(b));
+  return {
+    results: kept.map(({ event, score, at }) => (at ? { event, score, at } : { event, score })),
+    relaxed,
+    dropped: [],
+    loosened: loose && kept.length > 0,
+  };
 }
 
 /**

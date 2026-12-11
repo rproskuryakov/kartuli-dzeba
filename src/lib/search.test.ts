@@ -189,3 +189,35 @@ test('Georgian stems join the forms seen in crawled titles, and keep different w
   assert.notEqual(stem('ღვინო'), stem('ღამე'));
   assert.equal(stem('concerts'), 'concert');
 });
+
+test('a date filter that matches a later session reports that session', () => {
+  const base = EVENTS[0]!;
+  const multi = { ...base, id: 'multi', start: '2026-12-09T20:00:00+04:00', end: undefined, moreStarts: ['2026-12-12T20:00:00+04:00'], categories: [], district: undefined, priceGel: 10 };
+  const q = parseQuery('this weekend', now);
+  const hit = searchEvents([multi], q, now).results[0]!;
+  assert.equal(hit.at, '2026-12-12T20:00:00+04:00');
+  // Its own next start fits: nothing to report.
+  const early = searchEvents([multi], parseQuery('tomorrow', now), now).results[0]!;
+  assert.equal(early.at, undefined);
+  // Without a date or time filter there is nothing to report either.
+  assert.equal(searchEvents([multi], parseQuery('', now), now).results[0]!.at, undefined);
+});
+
+test('the list is ordered by the session that matched', () => {
+  const base = EVENTS[0]!;
+  const mk = (id: string, start: string, more: string[]) => ({ ...base, id, start, end: undefined, moreStarts: more, categories: [], district: undefined });
+  // `a` starts earlier but its weekend showing is later than `b`'s.
+  const a = mk('a', '2026-12-09T20:00:00+04:00', ['2026-12-13T20:00:00+04:00']);
+  const b = mk('b', '2026-12-10T20:00:00+04:00', ['2026-12-12T20:00:00+04:00']);
+  const out = searchEvents([a, b], parseQuery('this weekend', now), now).results.map((r) => r.event.id);
+  assert.deepEqual(out, ['b', 'a']);
+});
+
+test('a showing that runs past midnight is not the next day\'s showing', () => {
+  const base = EVENTS[0]!;
+  const e = { ...base, id: 'late', start: '2026-12-12T21:30:00+04:00', end: undefined, categories: [], district: undefined,
+    moreStarts: ['2026-12-13T19:00:00+04:00'] };
+  // Saturday 21:30 + 3 h overlaps Sunday, but Sunday has its own showing at 19:00.
+  const hit = searchEvents([e], parseQuery('sunday', now), now).results[0]!;
+  assert.equal(hit.at, '2026-12-13T19:00:00+04:00');
+});
