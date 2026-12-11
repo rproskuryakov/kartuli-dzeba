@@ -214,7 +214,9 @@ const CATEGORY_WORDS: Record<Category, string[]> = {
   family: ['family', 'kids', 'kid', 'children', 'child', 'with kids', 'детей', 'дети', 'ბავშვები'],
   film: ['film', 'films', 'movie', 'movies', 'cinema', 'кино', 'фильм', 'ფილმი', 'კინო'],
   comedy: ['comedy', 'standup', 'stand-up', 'stand up', 'comedian', 'funny', 'юмор', 'стендап', 'კომედია'],
-  talks: ['talk', 'talks', 'lecture', 'tour', 'tours', 'walking tour', 'лекция', 'экскурсия', 'ლექცია'],
+  talks: ['talk', 'talks', 'speaker', 'conference', 'доклад', 'выступление', 'საუბარი'],
+  lecture: ['lecture', 'lectures', 'лекция', 'лекции', 'ლექცია', 'ლექციები'],
+  tour: ['tour', 'tours', 'walking tour', 'excursion', 'excursions', 'экскурсия', 'экскурсии', 'ექსკურსია', 'ტური'],
 };
 
 const DISTRICT_WORDS: Record<District, string[]> = {

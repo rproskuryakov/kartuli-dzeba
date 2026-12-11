@@ -10,6 +10,8 @@ export const CATEGORY_TINT: Record<string, number> = {
   drinks: 1,
   film: 2,
   talks: 2,
+  lecture: 2,
+  tour: 5,
   art: 3,
   food: 3,
   market: 3,
@@ -34,6 +36,8 @@ export const CATEGORY_ICON: Record<string, string> = {
   family: 'M12 21s-7-4.5-7-10a4 4 0 0 1 7-2.5A4 4 0 0 1 19 11c0 5.5-7 10-7 10z',
   comedy: 'M12 3a3 3 0 0 1 3 3v5a3 3 0 0 1-6 0V6a3 3 0 0 1 3-3zM6 11a6 6 0 0 0 12 0M12 17v4',
   talks: 'M4 5h16v11H9l-5 4z',
+  lecture: 'M3 5h18v11H3zM8 20h8M12 16v4M7 9h10M7 12h6',
+  tour: 'M12 21s-6-5.5-6-11a6 6 0 0 1 12 0c0 5.5-6 11-6 11zM12 12a2 2 0 1 0 0-4 2 2 0 0 0 0 4z',
 };
 
 const hash = (id: string) => [...id].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 0);

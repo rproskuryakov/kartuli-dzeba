@@ -90,7 +90,7 @@ CATEGORY_MAP: dict[str, dict[str, list[str]]] = {
         "party": ["nightlife"],
         "kids": ["family"],
         "cinema": ["film"],
-        "lecture": ["talks"],
+        "lecture": ["lecture"],
         "festival": [],
         "sport": [],
         "other": [],
@@ -146,8 +146,8 @@ CATEGORY_MAP: dict[str, dict[str, list[str]]] = {
         "sport": [],
         "tourism": [],
     },
-    # Guided city tours: walking is the nearest of our categories.
-    "engineer-history.com": {"peshehodnye": ["outdoors"], "303": ["outdoors"], "50": ["outdoors"]},
+    # Guided city tours.
+    "engineer-history.com": {"peshehodnye": ["tour"], "303": ["tour"], "50": ["tour"]},
     "fomocinema.ge": {"film": ["film"]},
     "cavea.ge": {"film": ["film"]},
 }

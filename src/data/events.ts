@@ -26,6 +26,8 @@ export const CATEGORIES = {
   film: category('film'),
   comedy: category('comedy'),
   talks: category('talks'),
+  lecture: category('lecture'),
+  tour: category('tour'),
 };
 
 export type Category = keyof typeof CATEGORIES;

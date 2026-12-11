@@ -14,7 +14,9 @@ const CATEGORIES = [
   ['family', 'Family'],
   ['film', 'Film'],
   ['comedy', 'Comedy'],
-  ['talks', 'Talks & tours'],
+  ['talks', 'Talks'],
+  ['lecture', 'Lectures'],
+  ['tour', 'Tours'],
 ].map(([value, title]) => ({value, title}))
 
 const DISTRICTS = [

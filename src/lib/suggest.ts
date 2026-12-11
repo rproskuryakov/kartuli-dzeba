@@ -24,7 +24,7 @@ export const SUGGESTED_PHRASES: readonly string[] = [
   'in Chugureti', 'in Didube', 'in Avlabari', 'in Samgori',
   // what
   'nightlife', 'music', 'concert', 'theatre', 'art', 'exhibition', 'wine', 'food', 'market',
-  'outdoors', 'kids', 'family', 'film', 'comedy', 'stand-up', 'talks', 'walking tour',
+  'outdoors', 'kids', 'family', 'film', 'comedy', 'stand-up', 'talks', 'lecture', 'walking tour',
   'techno', 'jazz', 'ballet', 'opera', 'circus', 'new year', 'polyphony', 'khinkali', 'chacha', 'vintage', 'english',
   // Georgian and Russian
   'დღეს', 'ხვალ', 'უფასო', 'ღვინო', 'თეატრი', 'კონცერტი', 'ვაკე', 'სოლოლაკი',

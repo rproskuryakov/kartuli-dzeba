@@ -26,11 +26,11 @@ const dayShort = new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Tbilisi', we
 const dayLong = new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Tbilisi', weekday: 'long', day: 'numeric', month: 'long' });
 
 const LABELS: Record<string, string> = {
-  music: 'MUSIC', nightlife: 'NIGHTLIFE', comedy: 'COMEDY', art: 'ART', talks: 'TALKS & TOURS', outdoors: 'OUTDOORS',
+  music: 'MUSIC', nightlife: 'NIGHTLIFE', comedy: 'COMEDY', art: 'ART', talks: 'TALKS', lecture: 'LECTURES', tour: 'TOURS', outdoors: 'OUTDOORS',
   theatre: 'THEATRE', family: 'FAMILY', film: 'FILM', market: 'MARKET', food: 'FOOD & DRINK', sport: 'SPORT',
 };
 const EMOJI: Record<string, string> = {
-  music: '🎵', nightlife: '🪩', comedy: '😄', art: '🎨', talks: '🎙', outdoors: '🥾', theatre: '🎭', family: '👨‍👩‍👧', film: '🎬',
+  music: '🎵', nightlife: '🪩', comedy: '😄', art: '🎨', talks: '🎙', lecture: '🎓', tour: '🚶', outdoors: '🥾', theatre: '🎭', family: '👨‍👩‍👧', film: '🎬',
 };
 
 /** "1984 Jazz Club - 37 Rustaveli Avenue" → "1984 Jazz Club": a street address does not belong on a slide. */

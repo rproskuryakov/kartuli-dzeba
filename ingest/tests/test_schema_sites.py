@@ -110,3 +110,10 @@ def test_engineer_history_tour_page_gives_the_meeting_point():
     html = '<meta name="description" content="Прогулка по старому городу с экскурсоводом и историями."><p>Место сбора:</p><p>Площадь Свободы, дом 2</p>'
     meeting, description = eh.parse_tour(html)
     assert meeting == "Площадь Свободы, дом 2" and "Прогулка" in description
+
+
+def test_lectures_and_tours_have_their_own_categories():
+    from kartuli_ingest.store import categories_for
+
+    assert categories_for("events.tbiliseli.com", "lecture", "Lecture") == ["lecture"]
+    assert categories_for("engineer-history.com", "peshehodnye", "Тур") == ["tour"]

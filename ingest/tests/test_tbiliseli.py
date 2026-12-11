@@ -88,6 +88,6 @@ def test_sitemap_gives_event_pages_once():
 def test_swaps_and_markets_become_market_whatever_the_site_calls_them():
     for title in ("Winter swap", "Рождественский маркет", "Ярмарка мастеров", "Craft fair at the palace", "Flea sale"):
         assert categories_for("events.tbiliseli.com", "other", title)[:1] == ["market"], title
-    assert categories_for("events.tbiliseli.com", "lecture", "Маркетинг для всех") == ["talks"]
+    assert categories_for("events.tbiliseli.com", "lecture", "Маркетинг для всех") == ["lecture"]
     assert categories_for("events.tbiliseli.com", "party", "Rave night") == ["nightlife"]
     assert categories_for("events.tbiliseli.com", "festival", "Wine festival") == []

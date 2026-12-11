@@ -32,7 +32,7 @@ const DAY_ENDS_AT = 5;
 const MAX_PICKS: Record<DigestKind, number> = { today: 8, weekend: 10 };
 const MAX_PER_CATEGORY = 3;
 /** Talks, courses and conferences are rarely what a weekend list is for: at most one. */
-const CATEGORY_CAPS: Record<string, number> = { talks: 1 };
+const CATEGORY_CAPS: Record<string, number> = { talks: 1, lecture: 1, tour: 1 };
 /** A weekend spans three evenings; no single day takes more than this many picks. */
 const MAX_PER_DAY = 4;
 /** Cinemas have dozens of showings; one film is a pick, more would crowd everything else out. */

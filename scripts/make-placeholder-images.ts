@@ -18,7 +18,7 @@ const force = process.argv.includes('--force');
 
 const HUE: Record<Category, number> = {
   nightlife: 260, music: 210, theatre: 350, art: 20, drinks: 340, food: 35,
-  market: 80, outdoors: 150, family: 320, film: 200, comedy: 45, talks: 190,
+  market: 80, outdoors: 150, family: 320, film: 200, comedy: 45, talks: 190, lecture: 230, tour: 120,
 };
 
 function random(seed: string): () => number {
