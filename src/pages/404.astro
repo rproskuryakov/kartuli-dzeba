@@ -18,8 +18,12 @@ import '../styles/global.css';
   </head>
   <body>
     <main class="submit">
-      <h1>Page not found</h1>
-      <p><a href="/">See what's on in Tbilisi</a></p>
+      <h1 data-i18n="notFound.h1">Page not found</h1>
+      <p><a href="/" data-i18n="notFound.link">See what's on in Tbilisi</a></p>
     </main>
+
+    <script>
+      import '../scripts/i18n.ts';
+    </script>
   </body>
 </html>

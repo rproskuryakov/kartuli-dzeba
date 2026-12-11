@@ -11,15 +11,15 @@ import { SUPPORT_LINKS } from '../config.ts';
     <svg viewBox="0 0 24 24" aria-hidden="true">
       <path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10Z"></path>
     </svg>
-    <span class="menu-label">Tip me</span>
+    <span class="menu-label" data-i18n="header.tip">Tip me</span>
   </summary>
   <div class="menu-panel">
-    <p>Like the site? Support it on:</p>
+    <p data-i18n="tip.intro">Like the site? Support it on:</p>
     <ul>
       {
         SUPPORT_LINKS.map((link) => (
           <li>
-            <a href={link.url} target="_blank" rel="noopener" aria-label={`Support on ${link.name} (opens in a new tab)`}>
+            <a href={link.url} target="_blank" rel="noopener" aria-label={`Support on ${link.name} (opens in a new tab)`} data-i18n-attr="aria-label:tip.link" data-p-name={link.name}>
               {link.name}
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17 17 7M9 7h8v8"></path></svg>
             </a>

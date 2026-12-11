@@ -14,33 +14,33 @@ const year = new Date().getFullYear();
     <section class="foot-about">
       <p class="foot-brand">kartuli dzieba <span lang="ka">ქართული ძიება</span></p>
       <p>
-        What's on in Tbilisi, searchable in plain words.{' '}
+        <span data-i18n="foot.about">What's on in Tbilisi, searchable in plain words.</span>{' '}
         {
           live ? (
-            <>Listings are collected from the public pages of Georgian ticket sellers; prices, details and tickets are on the seller's page.</>
+            <span data-i18n="foot.live">Listings are collected from the public pages of Georgian ticket sellers; prices, details and tickets are on the seller's page.</span>
           ) : (
-            <>This is demo data for a design mockup: venues are real or invented, the events are not real, and the images are generated placeholders.</>
+            <span data-i18n="foot.demo">This is demo data for a design mockup: venues are real or invented, the events are not real, and the images are generated placeholders.</span>
           )
         }
       </p>
     </section>
 
     <nav class="foot-links" aria-label="Site">
-      <h2>Site</h2>
+      <h2 data-i18n="foot.site">Site</h2>
       <ul>
-        <li><a href="/">All events</a></li>
-        <li><a href="/submit">Submit an event</a></li>
+        <li><a href="/" data-i18n="foot.all">All events</a></li>
+        <li><a href="/submit" data-i18n="foot.submit">Submit an event</a></li>
       </ul>
     </nav>
 
     <nav class="foot-links" aria-label="Support">
-      <h2>Support the site</h2>
+      <h2 data-i18n="foot.support">Support the site</h2>
       <ul>
         {
           SUPPORT_LINKS.map((link) => (
             <li>
               <a href={link.url} target="_blank" rel="noopener">
-                {link.name}<span class="visually-hidden"> (opens in a new tab)</span>
+                {link.name}<span class="visually-hidden"> <span data-i18n="newTab">(opens in a new tab)</span></span>
               </a>
             </li>
           ))
@@ -48,5 +48,5 @@ const year = new Date().getFullYear();
       </ul>
     </nav>
   </div>
-  <p class="foot-small">All times are Tbilisi time (UTC+4). Submitted events are reviewed by a person before they are listed. © {year} kartuli dzieba</p>
+  <p class="foot-small" data-i18n="foot.small" data-p-year={year}>All times are Tbilisi time (UTC+4). Submitted events are reviewed by a person before they are listed. © {year} kartuli dzieba</p>
 </footer>

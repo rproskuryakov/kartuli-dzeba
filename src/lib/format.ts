@@ -1,44 +1,61 @@
 import type { TbilisiEvent } from '../data/events.ts';
+import { dtf, t } from './i18n.ts';
 
-const tz = 'Asia/Tbilisi';
-const fmt = (opts: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat('en-GB', { timeZone: tz, ...opts });
+// Formatters follow the current interface language (see i18n.ts); on the server that is English.
+const weekday = () => dtf({ weekday: 'short' });
+const day = () => dtf({ day: 'numeric' });
+const month = () => dtf({ month: 'short' });
+const time = () => dtf({ hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
+const short = () => dtf({ day: 'numeric', month: 'short' });
 
-const weekday = fmt({ weekday: 'short' });
-const day = fmt({ day: 'numeric' });
-const month = fmt({ month: 'short' });
-const time = fmt({ hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
-const short = fmt({ day: 'numeric', month: 'short' });
-
-export function dateBlock(e: TbilisiEvent) {
+export function dateBlock(e: Pick<TbilisiEvent, 'start'>) {
   const start = new Date(e.start);
-  return { weekday: weekday.format(start), day: day.format(start), month: month.format(start) };
+  return { weekday: weekday().format(start), day: day().format(start), month: month().format(start) };
+}
+
+/** "12 Dec · until 20:20 · Venue, District": the line under a card's title. */
+export function cardMeta(e: Pick<TbilisiEvent, 'start' | 'end'>, place: string): string {
+  const d = dateBlock(e);
+  return [`${d.day} ${d.month}`, endLabel(e), place].filter(Boolean).join(' · ');
+}
+
+/** "Fri 12 Dec": the start day, for screen readers ahead of the time. */
+export function dayLabel(iso: string): string {
+  const d = dateBlock({ start: iso });
+  return `${d.weekday} ${d.day} ${d.month}`;
 }
 
 /** "19:30", "10:00–17:00", or "Until 10 Jan" for events running over several days. */
 export function timeLabel(e: TbilisiEvent): string {
   const start = new Date(e.start);
-  if (!e.end) return time.format(start);
+  if (!e.end) return time().format(start);
   const end = new Date(e.end);
-  if (end.getTime() - start.getTime() > 24 * 3_600_000) return `Until ${short.format(end)}`;
-  return `${time.format(start)}–${time.format(end)}`;
+  if (end.getTime() - start.getTime() > 24 * 3_600_000) return t('time.until', { date: short().format(end) });
+  return `${time().format(start)}–${time().format(end)}`;
+}
+
+/** The dictionary key of a price shown as words ("Free", "Sold out", "See site"); none for an amount. */
+export function priceKey(e: TbilisiEvent): 'price.soldOut' | 'price.seeSite' | 'price.free' | null {
+  if (e.soldOut) return 'price.soldOut';
+  if (e.priceGel === null) return 'price.seeSite';
+  return e.priceGel === 0 ? 'price.free' : null;
 }
 
 export function priceLabel(e: TbilisiEvent): string {
-  if (e.soldOut) return 'Sold out';
-  if (e.priceGel === null) return 'See site';
-  return e.priceGel === 0 ? 'Free' : `₾${e.priceGel}`;
+  const key = priceKey(e);
+  return key ? t(key) : `₾${e.priceGel}`;
 }
 
 /** Just the start: "19:30", used in the card's date pill. */
 export function startLabel(e: TbilisiEvent): string {
-  return time.format(new Date(e.start));
+  return time().format(new Date(e.start));
 }
 
 /** "until 20:20" for an event that ends the same day, else empty (long runs are shown as "Until 10 Jan" elsewhere). */
-export function endLabel(e: TbilisiEvent): string {
+export function endLabel(e: Pick<TbilisiEvent, 'start' | 'end'>): string {
   if (!e.end) return '';
   const start = new Date(e.start);
   const end = new Date(e.end);
-  if (end.getTime() - start.getTime() > 24 * 3_600_000) return `until ${short.format(end)}`;
-  return `until ${time.format(end)}`;
+  if (end.getTime() - start.getTime() > 24 * 3_600_000) return t('time.untilLower', { date: short().format(end) });
+  return t('time.untilLower', { date: time().format(end) });
 }

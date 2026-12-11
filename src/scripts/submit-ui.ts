@@ -1,4 +1,8 @@
 // The submission form: posts JSON to the Worker (`data-api`) and shows its per-field errors.
+// The Worker's own messages are English; the ones written here follow the interface language.
+import './i18n.ts';
+import { t } from '../lib/i18n.ts';
+
 const form = document.querySelector<HTMLFormElement>('#submit-form');
 const statusEl = document.querySelector<HTMLElement>('#submit-status');
 
@@ -20,7 +24,7 @@ form?.addEventListener('submit', async (e) => {
   const button = form.querySelector<HTMLButtonElement>('button[type=submit]')!;
   showErrors({});
   button.disabled = true;
-  statusEl!.textContent = 'Sending…';
+  statusEl!.textContent = t('submit.sending');
   try {
     const res = await fetch(form.dataset.api!, {
       method: 'POST',
@@ -32,13 +36,13 @@ form?.addEventListener('submit', async (e) => {
     if (res.ok) {
       form.reset();
       statusEl!.textContent = '';
-      form.innerHTML = '<p class="submit-done" role="status">Thank you! We will review your event and list it if it fits.</p>';
+      form.innerHTML = `<p class="submit-done" role="status">${t('submit.done')}</p>`;
       return;
     }
     if (body.errors) showErrors(body.errors);
-    statusEl!.textContent = body.error ?? 'Something went wrong. Please try again.';
+    statusEl!.textContent = body.error ?? t('submit.error');
   } catch {
-    statusEl!.textContent = 'Could not reach the server. Please try again.';
+    statusEl!.textContent = t('submit.unreachable');
   } finally {
     button.disabled = false;
   }

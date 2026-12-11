@@ -5,6 +5,7 @@
  * event text, with synonyms and typo tolerance. English, Georgian and Russian
  * keywords are understood.
  */
+import { districtLabel, dtf, englishCategoryLabel, t } from './i18n.ts';
 import { latinize } from './translit.ts';
 import { CATEGORIES, DEFAULT_DURATION_MS, eventEnd, type Category, type District, type TbilisiEvent } from '../data/events.ts';
 
@@ -88,22 +89,17 @@ function dayRange(now: Date, fromDay: number, days = 1) {
   return { from: midnight(now, fromDay), to: new Date(midnight(now, fromDay + days).getTime() + NIGHT_TAIL) };
 }
 
-const dayLabel = new Intl.DateTimeFormat('en-GB', {
-  timeZone: 'Asia/Tbilisi',
-  weekday: 'short',
-  day: 'numeric',
-  month: 'short',
-});
-
-const dayNoMonth = new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Tbilisi', weekday: 'short', day: 'numeric' });
-const monthOf = new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Tbilisi', month: 'numeric' });
+// Labels follow the interface language (i18n.ts), so the chips read in it.
+const dayLabel = () => dtf({ weekday: 'short', day: 'numeric', month: 'short' });
+const dayNoMonth = () => dtf({ weekday: 'short', day: 'numeric' });
+const monthOf = () => dtf({ month: 'numeric' });
 
 /** "Wed 9 Dec", or a range: "Sat 12 – Sun 13 Dec", "Mon 28 Dec – Sun 3 Jan". */
 function rangeLabel(from: Date, days: number): string {
-  if (days === 1) return dayLabel.format(from);
+  if (days === 1) return dayLabel().format(from);
   const to = new Date(from.getTime() + (days - 1) * DAY);
-  const sameMonth = monthOf.format(from) === monthOf.format(to);
-  return `${sameMonth ? dayNoMonth.format(from) : dayLabel.format(from)} – ${dayLabel.format(to)}`;
+  const sameMonth = monthOf().format(from) === monthOf().format(to);
+  return `${sameMonth ? dayNoMonth().format(from) : dayLabel().format(from)} – ${dayLabel().format(to)}`;
 }
 
 export type WhenSpec =
@@ -126,23 +122,23 @@ export function resolveWhen(spec: WhenSpec, now: Date): ResolvedWhen {
   const today = tbilisiParts(now);
   switch (spec.kind) {
     case 'tonight':
-      return { range: dayRange(now, 0), label: 'Tonight', hours: [17, 29] };
+      return { range: dayRange(now, 0), label: t('when.tonight'), hours: [17, 29] };
     case 'today':
-      return { range: dayRange(now, 0), label: 'Today' };
+      return { range: dayRange(now, 0), label: t('when.today') };
     case 'tomorrow':
-      return { range: dayRange(now, 1), label: `Tomorrow · ${rangeLabel(midnight(now, 1), 1)}` };
+      return { range: dayRange(now, 1), label: t('when.tomorrowOn', { range: rangeLabel(midnight(now, 1), 1) }) };
     case 'next_week': {
       const toMonday = today.dow === 0 ? 1 : 8 - today.dow;
-      return { range: dayRange(now, toMonday, 7), label: `Next week · ${rangeLabel(midnight(now, toMonday), 7)}` };
+      return { range: dayRange(now, toMonday, 7), label: t('when.nextWeek', { range: rangeLabel(midnight(now, toMonday), 7) }) };
     }
     case 'this_week': {
       const days = today.dow === 0 ? 1 : 8 - today.dow;
-      return { range: dayRange(now, 0, days), label: `This week · ${rangeLabel(midnight(now), days)}` };
+      return { range: dayRange(now, 0, days), label: t('when.thisWeek', { range: rangeLabel(midnight(now), days) }) };
     }
     case 'this_weekend': {
       const offset = today.dow === 6 || today.dow === 0 ? 0 : 6 - today.dow;
       const days = today.dow === 0 ? 1 : 2;
-      return { range: dayRange(now, offset, days), label: `Weekend · ${rangeLabel(midnight(now, offset), days)}` };
+      return { range: dayRange(now, offset, days), label: t('when.weekendOn', { range: rangeLabel(midnight(now, offset), days) }) };
     }
     case 'weekday': {
       const offset = (spec.weekday - today.dow + 7) % 7;
@@ -154,7 +150,7 @@ export function resolveWhen(spec: WhenSpec, now: Date): ResolvedWhen {
       const first = Math.round((Date.UTC(year, spec.month, 1) - Date.UTC(today.y, today.m, today.d)) / DAY);
       const last = Math.round((Date.UTC(year, spec.month + 1, 1) - Date.UTC(today.y, today.m, today.d)) / DAY);
       const from = Math.max(first, 0);
-      const name = new Intl.DateTimeFormat('en-GB', { timeZone: 'UTC', month: 'long', year: year === today.y ? undefined : 'numeric' })
+      const name = dtf({ timeZone: 'UTC', month: 'long', year: year === today.y ? undefined : 'numeric' })
         .format(new Date(Date.UTC(year, spec.month, 1)));
       return { range: dayRange(now, from, last - from), label: name };
     }
@@ -188,11 +184,11 @@ const MONTHS: Record<string, number> = {
 
 /** Start-hour windows on the 0–29 scale; 24–29 is after midnight. */
 export const TIME_OF_DAY = {
-  morning: { hours: [5, 12], label: 'Morning' },
-  afternoon: { hours: [12, 17], label: 'Afternoon' },
-  evening: { hours: [17, 23], label: 'Evening' },
-  late_night: { hours: [21, 29], label: 'Late night' },
-} as const satisfies Record<string, { hours: [number, number]; label: string }>;
+  morning: { hours: [5, 12], get label() { return t('tod.morning'); } },
+  afternoon: { hours: [12, 17], get label() { return t('tod.afternoon'); } },
+  evening: { hours: [17, 23], get label() { return t('tod.evening'); } },
+  late_night: { hours: [21, 29], get label() { return t('tod.late_night'); } },
+} satisfies Record<string, { hours: [number, number]; readonly label: string }>;
 
 const PARTS_OF_DAY: [string[], keyof typeof TIME_OF_DAY][] = [
   [['in the morning', 'morning', 'утром', 'დილით'], 'morning'],
@@ -394,13 +390,13 @@ export function parseQuery(raw: string, now: Date): ParsedQuery {
       const word = m[1]!;
       if (word === 'after' || word === 'from') {
         intersect(at, 29);
-        q.chips.push({ kind: 'time', label: `After ${clock}`, spans: [span] });
+        q.chips.push({ kind: 'time', label: t('time.after', { clock }), spans: [span] });
       } else if (word === 'before' || word === 'until' || word === 'till') {
         intersect(5, at);
-        q.chips.push({ kind: 'time', label: `Before ${clock}`, spans: [span] });
+        q.chips.push({ kind: 'time', label: t('time.before', { clock }), spans: [span] });
       } else {
         intersect(at - 1, at + 1);
-        q.chips.push({ kind: 'time', label: `Around ${clock}`, spans: [span] });
+        q.chips.push({ kind: 'time', label: t('time.around', { clock }), spans: [span] });
       }
     },
   );
@@ -408,7 +404,7 @@ export function parseQuery(raw: string, now: Date): ParsedQuery {
   // Price ----------------------------------------------------------------
   const setPrice = (max: number, span: Span) => {
     q.maxPrice = Math.min(q.maxPrice ?? Infinity, max);
-    q.chips.push({ kind: 'price', label: max === 0 ? 'Free' : `Under ₾${max}`, spans: [span] });
+    q.chips.push({ kind: 'price', label: max === 0 ? t('price.free') : t('price.under', { n: max }), spans: [span] });
   };
   text.take(
     phrase(['for free', 'free entry', 'free', 'бесплатно', 'бесплатные', 'бесплатный', 'უფასო']),
@@ -427,7 +423,7 @@ export function parseQuery(raw: string, now: Date): ParsedQuery {
   for (const [district, words] of Object.entries(DISTRICT_WORDS) as [District, string[]][]) {
     text.take(phrase(words, ['in', 'near', 'around', 'в', 'на']), (_m, span) => {
       if (!q.districts.includes(district)) q.districts.push(district);
-      addChip(q, 'district', district, span);
+      addChip(q, 'district', districtLabel(district), span);
     });
   }
 
@@ -502,7 +498,7 @@ function tokens(e: TbilisiEvent): Record<Field, string[]> {
       title: words(`${e.title} ${e.titleKa ?? ''}`),
       tags: words(e.tags.join(' ')),
       venue: words(e.venue),
-      place: words(`${e.district ?? ''} ${e.categories.map((c) => CATEGORIES[c].label).join(' ')}`),
+      place: words(`${e.district ?? ''} ${e.categories.map((c) => englishCategoryLabel(c)).join(' ')}`),
       description: words(e.description),
     };
     tokenCache.set(e, t);

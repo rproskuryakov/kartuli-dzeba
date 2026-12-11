@@ -4,21 +4,29 @@
  *
  * Times are ISO strings in Tbilisi time (UTC+4, no daylight saving).
  */
+import { categoryLabel, t } from '../lib/i18n.ts';
+
+// `label` follows the interface language (i18n.ts); English unless the browser switched it.
+const category = (slug: string) => ({
+  get label(): string {
+    return categoryLabel(slug);
+  },
+});
 
 export const CATEGORIES = {
-  nightlife: { label: 'Nightlife' },
-  music: { label: 'Music' },
-  theatre: { label: 'Theatre' },
-  art: { label: 'Art' },
-  drinks: { label: 'Wine & drinks' },
-  food: { label: 'Food' },
-  market: { label: 'Markets' },
-  outdoors: { label: 'Outdoors' },
-  family: { label: 'Family' },
-  film: { label: 'Film' },
-  comedy: { label: 'Comedy' },
-  talks: { label: 'Talks & tours' },
-} as const;
+  nightlife: category('nightlife'),
+  music: category('music'),
+  theatre: category('theatre'),
+  art: category('art'),
+  drinks: category('drinks'),
+  food: category('food'),
+  market: category('market'),
+  outdoors: category('outdoors'),
+  family: category('family'),
+  film: category('film'),
+  comedy: category('comedy'),
+  talks: category('talks'),
+};
 
 export type Category = keyof typeof CATEGORIES;
 
@@ -87,9 +95,9 @@ export interface Booking {
 }
 
 export const BOOKING_LABELS: Record<BookingKind, string> = {
-  tickets: 'Buy tickets',
-  booking: 'Book a place',
-  registration: 'Register',
+  get tickets() { return t('book.tickets'); },
+  get booking() { return t('book.booking'); },
+  get registration() { return t('book.registration'); },
 };
 
 /**

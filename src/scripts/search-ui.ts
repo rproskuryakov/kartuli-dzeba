@@ -4,6 +4,7 @@
  * URL follow. The rows are server-rendered; this script only shows, hides and reorders them, fills
  * in the preview panel, and drives the suggestion list (ARIA combobox pattern).
  */
+import './i18n.ts'; // first: it sets the saved language before anything is drawn
 import { CATEGORIES, type Category, type TbilisiEvent } from '../data/events.ts';
 import { googleCalendarUrl } from '../lib/calendar.ts';
 import { track } from '../lib/analytics.ts';
@@ -15,6 +16,7 @@ import {
 import { parseQuery, type ParsedQuery, type SearchResult } from '../lib/search.ts';
 import { parseStructuredQuery, toParsedQuery, type StructuredQuery } from '../../worker/structured-query.ts';
 import { priceLabel, startLabel, timeLabel } from '../lib/format.ts';
+import { districtLabel, dtf, t, tn } from '../lib/i18n.ts';
 import { acceptPhrase, suggestEvents, suggestPhrases, type PhraseSuggestion } from '../lib/suggest.ts';
 
 // The page embeds the events it was built from. Fixtures run on a fixed clock; live data on the visitor's.
@@ -49,7 +51,7 @@ const rows = new Map($$<HTMLElement>('.row').map((el) => [el.dataset.id!, el] as
 const coarsePointer = matchMedia('(pointer: coarse)');
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
 const narrow = matchMedia('(max-width: 1039px)');
-const dayFormat = new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Tbilisi', weekday: 'short', day: 'numeric', month: 'short' });
+const dayFormat = () => dtf({ weekday: 'short', day: 'numeric', month: 'short' });
 const PAGE = 20;
 
 // --- State ------------------------------------------------------------------
@@ -127,6 +129,20 @@ function update({ keepFilters = false } = {}) {
   render();
 }
 
+/**
+ * The language changed: read the text and the clicked filters in again, so their labels (chips,
+ * dates) come out in the new language, then redraw the list and the preview.
+ */
+function relabel() {
+  const clickedFilters = clicked ? new URLSearchParams(toParams(effective)) : null;
+  query = ai ? toParsedQuery(input.value, ai.query, now) : parseQuery(input.value, now);
+  filters = fromParsed(query, now);
+  if (clickedFilters) filters = applyParams(filters, clickedFilters);
+  closeSuggestions();
+  render();
+  if (selected && (appEl.hasAttribute('data-pv') || previewEl.hasAttribute('data-open'))) select(selected, { open: false });
+}
+
 /** A filter was clicked: change the filters, leave the text. */
 function change(next: Filters) {
   filters = next;
@@ -138,7 +154,6 @@ function change(next: Filters) {
 // --- Rendering ----------------------------------------------------------------
 
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
-const plural = (n: number) => `${n} event${n === 1 ? '' : 's'}`;
 
 function render() {
   effective = resolveAuto(EVENTS, filters, now);
@@ -152,7 +167,7 @@ function render() {
 
   // Sections, and the rows that fit under "show more".
   const sections = byRelevance
-    ? [{ key: 'best', label: relaxed ? 'Partial matches' : 'Best matches', ids: events.map((e) => e.id), total: events.length }]
+    ? [{ key: 'best', label: relaxed ? t('list.partial') : t('list.best'), ids: events.map((e) => e.id), total: events.length }]
     : sectionsOf(events, now);
   $$('.bh').forEach((h) => h.remove());
   const shown = new Set<string>();
@@ -196,12 +211,12 @@ function render() {
   // The picks only help when nothing narrower is asked for: any date, no search words.
   if (featEl) featEl.hidden = !(effective.when === 'any' && !byRelevance);
   $<HTMLElement>('.pick').toggleAttribute('data-on', effective.when === 'custom');
-  $<HTMLElement>('.pick').firstChild!.textContent = effective.when === 'custom' ? `${effective.whenLabel ?? 'Dates'} ` : 'Pick a date… ';
+  $<HTMLElement>('.pick-text').textContent = effective.when === 'custom' ? effective.whenLabel ?? t('chip.dates') : t('filters.pick');
 
   renderChips();
   const total = events.length;
-  summary.textContent = `${plural(total)}${byRelevance ? ' · best match first' : ''}`;
-  $('#apply').textContent = total ? `Show ${plural(total)}` : 'No events';
+  summary.textContent = `${tn('list.count', total)}${byRelevance ? t('list.bestFirst') : ''}`;
+  $('#apply').textContent = total ? tn('filters.showN', total) : t('filters.none');
   const n = activeCount(filters);
   const badge = $<HTMLElement>('#fcount');
   badge.hidden = n === 0;
@@ -213,14 +228,14 @@ function render() {
       .filter((c) => dropped.includes(c.group))
       .map((c) => c.label);
     notice.textContent = left.length
-      ? `Nothing matched everything, so these are shown without: ${left.join(', ')}.`
+      ? t('notice.dropped', { list: left.join(', ') })
       : loosened
-        ? 'No exact matches, so these are the closest to what you typed.'
-        : 'Nothing matched every word, so these match some of them.';
+        ? t('notice.loose')
+        : t('notice.some');
   }
   emptyEl.hidden = total > 0;
   moreBtn.hidden = total <= limit;
-  moreBtn.textContent = `Show ${Math.min(PAGE, total - limit)} more`;
+  moreBtn.textContent = t('list.more', { n: Math.min(PAGE, total - limit) });
 
   if (selected && !byId.has(selected)) selected = null;
   // The preview column appears when an event is chosen; it goes away if that event leaves the list.
@@ -238,7 +253,7 @@ function renderChips() {
       b.className = 'fchip';
       b.dataset.group = chip.group;
       b.textContent = `${chip.label} ×`;
-      b.setAttribute('aria-label', `Remove filter: ${chip.label}`);
+      b.setAttribute('aria-label', t('chip.remove', { label: chip.label }));
       b.addEventListener('click', () => {
         if (chip.group === 'text') {
           input.value = '';
@@ -277,24 +292,23 @@ function select(id: string, { open = true } = {}) {
   const start = new Date(e.start);
   const today = dayKey(new Date(now.getTime() + 5 * 3_600_000)) === dayKey(start);
   const long = Boolean(e.end) && Date.parse(e.end!) - start.getTime() > 86_400_000;
-  const when = long ? `Now on · ${timeLabel(e).toLowerCase()}` : `${today ? 'Today' : dayFormat.format(start)} ${startLabel(e)}`;
+  const when = long ? t('pv.nowOn', { range: timeLabel(e).toLowerCase() }) : `${today ? t('day.today') : dayFormat().format(start)} ${startLabel(e)}`;
   const more = e.moreStarts?.length ?? 0;
   const cats = e.categories.map((c) => CATEGORIES[c].label).join(', ');
-  const place = [e.venue, e.district].filter(Boolean).join(', ');
+  const place = [e.venue, e.district && districtLabel(e.district)].filter(Boolean).join(', ');
   const price = priceLabel(e);
-  const label = { tickets: 'Buy tickets', booking: 'Book a place', registration: 'Register' };
   const hash = [...id].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 0);
   const gcal = googleCalendarUrl({ ...e, booking: x.booking });
   $('#pv-body').innerHTML = `
     <div class="img" style="background: var(--g${(hash % 6) + 1})">${x.img ? `<img src="${esc(x.img)}" alt="${esc(x.alt ?? '')}" referrerpolicy="no-referrer">` : ''}</div>
     <h2 id="pv-title">${esc(e.title)}</h2>${e.titleKa ? `<p class="ka" lang="ka">${esc(e.titleKa)}</p>` : ''}
-    <dl><dt>When</dt><dd>${esc(when)}${more ? ` · +${more} more ${more === 1 ? 'date' : 'dates'}` : ''}</dd>
-    <dt>Where</dt><dd>${esc(place)}<br><a class="map" href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${e.venue} Tbilisi`)}" target="_blank" rel="noopener">Open in Google Maps ↗<span class="visually-hidden"> (new tab)</span></a></dd>
-    ${cats ? `<dt>Type</dt><dd>${esc(cats)}</dd>` : ''}<dt>Price</dt><dd>${esc(price || 'Not listed')}</dd></dl>
+    <dl><dt>${esc(t('pv.when'))}</dt><dd>${esc(when)}${more ? esc(tn('pv.more', more)) : ''}</dd>
+    <dt>${esc(t('pv.where'))}</dt><dd>${esc(place)}<br><a class="map" href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${e.venue} Tbilisi`)}" target="_blank" rel="noopener">${esc(t('pv.map'))} ↗<span class="visually-hidden"> ${esc(t('newTabShort'))}</span></a></dd>
+    ${cats ? `<dt>${esc(t('pv.type'))}</dt><dd>${esc(cats)}</dd>` : ''}<dt>${esc(t('pv.price'))}</dt><dd>${esc(price || t('pv.notListed'))}</dd></dl>
     ${e.description ? `<p class="pv-desc">${esc(e.description)}</p>` : ''}
-    ${x.booking ? `<a class="cta" href="${esc(x.booking.url)}" target="_blank" rel="noopener">${label[x.booking.kind]} ↗<span class="visually-hidden"> (new tab)</span></a>` : `<span class="cta ghost">${e.priceGel === 0 ? 'No booking needed' : 'Pay at the door'}</span>`}
-    <details class="pv-cal"><summary>Add to calendar ▾</summary><a href="${esc(gcal)}" target="_blank" rel="noopener">Google Calendar</a><a href="/calendar/${esc(id)}.ics" download="${esc(id)}.ics">.ics (Apple / Outlook)</a></details>
-    <a class="pv-page" href="/events/${esc(id)}">Event page →</a>`;
+    ${x.booking ? `<a class="cta" href="${esc(x.booking.url)}" target="_blank" rel="noopener">${esc(t(`book.${x.booking.kind}`))} ↗<span class="visually-hidden"> ${esc(t('newTabShort'))}</span></a>` : `<span class="cta ghost">${esc(t(e.priceGel === 0 ? 'book.free' : 'book.paid'))}</span>`}
+    <details class="pv-cal"><summary>${esc(t('cal.add'))} ▾</summary><a href="${esc(gcal)}" target="_blank" rel="noopener">${esc(t('cal.google'))}</a><a href="/calendar/${esc(id)}.ics" download="${esc(id)}.ics">${esc(t('cal.ics'))}</a></details>
+    <a class="pv-page" href="/events/${esc(id)}">${esc(t('pv.page'))}</a>`;
   if (!narrow.matches) appEl.setAttribute('data-pv', '');
   if (open && narrow.matches) {
     previewEl.setAttribute('data-open', '');
@@ -413,7 +427,7 @@ function openSuggestions() {
     return;
   }
   renderSuggestions();
-  status.textContent = `${options.length} suggestion${options.length === 1 ? '' : 's'}. Use the up and down arrows to choose.`;
+  status.textContent = tn('search.count', options.length);
 }
 
 function optionElement(option: Option, i: number): HTMLLIElement {
@@ -439,7 +453,7 @@ function optionElement(option: Option, i: number): HTMLLIElement {
     hint.textContent = option.suggestion.hint;
   } else {
     main.textContent = option.event.title;
-    hint.textContent = `event · ${dayFormat.format(new Date(option.event.start))}`;
+    hint.textContent = t('search.eventHint', { date: dayFormat().format(new Date(option.event.start)) });
   }
   li.append(main, hint);
   // pointerdown + preventDefault keeps focus (and the phone keyboard) on the input.
@@ -457,7 +471,7 @@ function renderSuggestions() {
     const sep = document.createElement('li');
     sep.className = 'suggestion-group';
     sep.setAttribute('role', 'presentation');
-    sep.textContent = 'Events';
+    sep.textContent = t('search.events');
     items.splice(firstEvent, 0, sep);
   }
   list.replaceChildren(...items);
@@ -641,6 +655,8 @@ document.addEventListener('click', (e) => {
     }
   }
 });
+
+document.addEventListener('langchange', relabel);
 
 // Leaving the phone layout (rotating, resizing) closes what was open on top of the page.
 narrow.addEventListener('change', () => {

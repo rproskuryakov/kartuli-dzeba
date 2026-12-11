@@ -10,7 +10,7 @@ import Seo from '../../components/Seo.astro';
 import { BOOKING_LABELS, CATEGORIES, type TbilisiEvent } from '../../data/events.ts';
 import { feed } from '../../data/feed.ts';
 import AddToCalendar from '../../components/AddToCalendar.astro';
-import { priceLabel } from '../../lib/format.ts';
+import { priceKey, priceLabel } from '../../lib/format.ts';
 import { eventJsonLd, eventPath, eventSummary } from '../../lib/seo.ts';
 import '../../styles/global.css';
 
@@ -68,26 +68,26 @@ const starts = [event.start, ...(event.moreStarts ?? [])];
     </header>
 
     <main class="submit event-page">
-      <p><a href="/">← All events in Tbilisi</a></p>
+      <p><a href="/" data-i18n="page.allEvents">← All events in Tbilisi</a></p>
       <h1>{event.title}</h1>
       {event.titleKa && <p lang="ka">{event.titleKa}</p>}
       <EventImage event={event} class="event-page-image" sizes="(max-width: 720px) 100vw, 680px" loading="eager" />
       <p>{summary}</p>
       <dl class="event-facts">
-        <dt>{starts.length > 1 ? 'Dates' : 'When'}</dt>
+        <dt data-i18n={starts.length > 1 ? 'pv.dates' : 'pv.when'}>{starts.length > 1 ? 'Dates' : 'When'}</dt>
         <dd>
-          {starts.map((s) => <div><time datetime={s}>{fmt(s)}</time></div>)}
+          {starts.map((s) => <div><time datetime={s} data-fmt="long" data-iso={s}>{fmt(s)}</time></div>)}
         </dd>
-        <dt>Where</dt>
+        <dt data-i18n="pv.where">Where</dt>
         <dd>{[event.venue, event.district, 'Tbilisi'].filter(Boolean).join(', ')}</dd>
-        <dt>Price</dt>
-        <dd>{priceLabel(event)}</dd>
-        {event.categories.length > 0 && <><dt>Type</dt><dd>{event.categories.map((c) => CATEGORIES[c].label).join(', ')}</dd></>}
+        <dt data-i18n="pv.price">Price</dt>
+        <dd data-i18n={priceKey(event) ?? undefined}>{priceLabel(event)}</dd>
+        {event.categories.length > 0 && <><dt data-i18n="pv.type">Type</dt><dd>{event.categories.map((c, i) => <>{i > 0 && ', '}<span data-i18n={`cat.${c}`}>{CATEGORIES[c].label}</span></>)}</dd></>}
       </dl>
       <div class="event-actions">
         {
           event.booking && (
-            <a class="book-btn" href={event.booking.url} target="_blank" rel="noopener">
+            <a class="book-btn" href={event.booking.url} target="_blank" rel="noopener" data-i18n={`book.${event.booking.kind}`}>
               {BOOKING_LABELS[event.booking.kind]}
             </a>
           )

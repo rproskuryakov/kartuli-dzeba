@@ -1,6 +1,7 @@
+import { dtf, t } from './i18n.ts';
 import { tbilisiParts } from './search.ts';
 
-const label = new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Tbilisi', weekday: 'short', day: 'numeric', month: 'short' });
+const label = () => dtf({ weekday: 'short', day: 'numeric', month: 'short' });
 // A day runs until 05:00 the next morning, like the date filters in search.ts.
 const NIGHT_TAIL = 5 * 3_600_000;
 const DAY = 86_400_000;
@@ -14,18 +15,30 @@ export function dayKey(start: Date): number {
 /** "Today", "Tomorrow", or "Sat 13 Dec". Events already running (before today) read "Today". */
 export function dayHeading(start: Date, now: Date): string {
   const diff = Math.round((dayKey(start) - dayKey(new Date(now.getTime() + NIGHT_TAIL))) / DAY);
-  if (diff <= 0) return 'Today';
-  if (diff === 1) return 'Tomorrow';
-  return label.format(new Date(start.getTime() - NIGHT_TAIL));
+  if (diff <= 0) return t('day.today');
+  if (diff === 1) return t('day.tomorrow');
+  return label().format(new Date(start.getTime() - NIGHT_TAIL));
 }
 
 export type TimeBand = 'day' | 'evening' | 'late';
 
 /** Start-hour windows of the time bands on the 0–29 scale (24–29 is after midnight). */
-export const TIME_BANDS: Record<TimeBand, { hours: [number, number]; label: string; heading: string }> = {
-  day: { hours: [5, 18], label: 'Daytime', heading: 'Morning and afternoon' },
-  evening: { hours: [18, 22], label: 'Evening', heading: 'Evening · from 18:00' },
-  late: { hours: [22, 29], label: 'Late', heading: 'Late · from 22:00' },
+export const TIME_BANDS: Record<TimeBand, { hours: [number, number]; readonly label: string; readonly heading: string }> = {
+  day: {
+    hours: [5, 18],
+    get label() { return t('time.day'); },
+    get heading() { return t('list.bandDay'); },
+  },
+  evening: {
+    hours: [18, 22],
+    get label() { return t('time.evening'); },
+    get heading() { return t('list.bandEvening'); },
+  },
+  late: {
+    hours: [22, 29],
+    get label() { return t('time.late'); },
+    get heading() { return t('list.bandLate'); },
+  },
 };
 
 /** The part of the day an event starts in. Starts before 05:00 count as late, like the day itself. */

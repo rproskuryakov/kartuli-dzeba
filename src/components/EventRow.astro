@@ -1,7 +1,7 @@
 ---
 /** One event as a row of the list: thumbnail left; time and price, title, then venue stacked. The booking link is a quiet text link. */
 import { type BookingKind, type TbilisiEvent } from '../data/events.ts';
-import { dateBlock, priceLabel, startLabel } from '../lib/format.ts';
+import { dayLabel, priceKey, priceLabel, startLabel } from '../lib/format.ts';
 import { eventPath } from '../lib/seo.ts';
 import EventImage from './EventImage.astro';
 
@@ -12,9 +12,9 @@ interface Props {
 
 const { event: e, eager = false } = Astro.props;
 const SHORT: Record<BookingKind, string> = { tickets: 'Tickets', booking: 'Book', registration: 'Register' };
+// Words are written in English and translated in the browser (src/scripts/i18n.ts); `data-i18n` names the entry.
 const hash = [...e.id].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 0);
 const ongoing = Boolean(e.end) && Date.parse(e.end!) - Date.parse(e.start) > 86_400_000;
-const date = dateBlock(e);
 const more = e.moreStarts?.length ?? 0;
 // Emoji in titles are clutter in a scanning list; the event page keeps the original.
 const title = e.title.replace(/\p{Extended_Pictographic}\uFE0F?/gu, '').replace(/\s+/g, ' ').trim() || e.title;
@@ -25,19 +25,19 @@ const title = e.title.replace(/\p{Extended_Pictographic}\uFE0F?/gu, '').replace(
     <EventImage event={e} class="im-img" sizes="72px" widths={[144, 216]} loading={eager ? 'eager' : 'lazy'} />
   </div>
   <div class="top">
-    {ongoing ? <span class="t">Now on</span> : <time class="t" datetime={e.start}>
-        <span class="visually-hidden">{`${date.weekday} ${date.day} ${date.month}, `}</span>{startLabel(e)}
+    {ongoing ? <span class="t" data-i18n="row.nowOn">Now on</span> : <time class="t" datetime={e.start}>
+        <span class="visually-hidden" data-fmt="day" data-iso={e.start}>{`${dayLabel(e.start)}, `}</span>{startLabel(e)}
       </time>}
-    {!e.soldOut && <span class:list={['p', { free: e.priceGel === 0 }]}>{priceLabel(e)}</span>}
+    {!e.soldOut && <span class:list={['p', { free: e.priceGel === 0 }]} data-i18n={priceKey(e) ?? undefined}>{priceLabel(e)}</span>}
   </div>
   {
     e.soldOut ? (
-      <span class="sold">Sold out</span>
+      <span class="sold" data-i18n="price.soldOut">Sold out</span>
     ) : (
       e.booking && (
         <a class="bk" href={e.booking.url} target="_blank" rel="noopener">
-          {SHORT[e.booking.kind]} ↗
-          <span class="visually-hidden"> (opens in a new tab): {title}</span>
+          <span data-i18n={`book.short.${e.booking.kind}`}>{SHORT[e.booking.kind]}</span> ↗
+          <span class="visually-hidden"> <span data-i18n="newTab">(opens in a new tab)</span>: {title}</span>
         </a>
       )
     )
@@ -45,6 +45,6 @@ const title = e.title.replace(/\p{Extended_Pictographic}\uFE0F?/gu, '').replace(
   <h3><a class="rl" href={eventPath(e)}>{title}</a></h3>
   <p class="m">
     {e.venue}
-    {more > 0 && <span class="tag">+{more} {more === 1 ? 'date' : 'dates'}</span>}
+    {more > 0 && <span class="tag" data-i18n="row.more" data-n={more}>+{more} {more === 1 ? 'date' : 'dates'}</span>}
   </p>
 </article>

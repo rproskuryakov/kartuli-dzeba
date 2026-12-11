@@ -1,7 +1,7 @@
 ---
 /** The editors' picks: a short swipeable strip above the list. Each links to the event's page; the script opens the preview instead. */
 import type { TbilisiEvent } from '../data/events.ts';
-import { priceLabel, startLabel } from '../lib/format.ts';
+import { priceKey, priceLabel, startLabel } from '../lib/format.ts';
 import { eventPath } from '../lib/seo.ts';
 import EventImage from './EventImage.astro';
 
@@ -12,8 +12,8 @@ const { events } = Astro.props;
 const hash = (id: string) => [...id].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 0);
 ---
 
-<section class="feat" aria-label="Featured">
-  <h2 class="visually-hidden">Featured</h2>
+<section class="feat" aria-label="Featured" data-i18n-attr="aria-label:feat.title">
+  <h2 class="visually-hidden" data-i18n="feat.title">Featured</h2>
   <ul class="feat-track">
     {
       events.map((e) => (
@@ -22,7 +22,7 @@ const hash = (id: string) => [...id].reduce((h, c) => (h * 31 + c.charCodeAt(0))
           <a class="fcard-link" href={eventPath(e)} data-event={e.id}>
             <b>{e.title}</b>
             <small>
-              {[e.venue, startLabel(e), priceLabel(e)].filter(Boolean).join(' · ')}
+              {e.venue ? `${e.venue} · ` : ''}{startLabel(e)} · <span data-i18n={priceKey(e) ?? undefined}>{priceLabel(e)}</span>
             </small>
           </a>
         </li>

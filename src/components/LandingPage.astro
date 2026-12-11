@@ -62,23 +62,23 @@ const breadcrumb = {
 
     <main>
       <section class="hero">
-        <p><a href="/">← All events in Tbilisi</a></p>
+        <p><a href="/" data-i18n="page.allEvents">← All events in Tbilisi</a></p>
         <h1>{page.heading}</h1>
         <p>{page.description}</p>
       </section>
 
       <section class="results" aria-labelledby="results-heading">
         <div class="results-head">
-          <h2 id="results-heading"><span class="results-title">Upcoming</span> <span class="count">{page.events.length}</span></h2>
-          <p class="results-sort">Soonest first</p>
+          <h2 id="results-heading"><span class="results-title" data-i18n="page.upcoming">Upcoming</span> <span class="count">{page.events.length}</span></h2>
+          <p class="results-sort" data-i18n="page.soonest">Soonest first</p>
         </div>
         <div class="grid">
           {page.events.map((event) => <EventCard event={event} />)}
         </div>
       </section>
 
-      <nav class="browse" aria-label="Browse more">
-        <h2>Browse more</h2>
+      <nav class="browse" aria-label="Browse more" data-i18n-attr="aria-label:browse.more">
+        <h2 data-i18n="browse.more">Browse more</h2>
         <ul>
           {others.map((p) => <li><a href={p.path}>{p.label}</a></li>)}
         </ul>

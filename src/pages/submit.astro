@@ -38,63 +38,63 @@ const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Tbilisi' }).for
     </header>
 
     <main class="submit">
-      <h1>Submit an event</h1>
-      <p class="submit-lead">Know about something happening in Tbilisi? Tell us. We read every submission and may correct details before listing it. Times are Tbilisi time.</p>
+      <h1 data-i18n="submit.h1">Submit an event</h1>
+      <p class="submit-lead" data-i18n="submit.lead">Know about something happening in Tbilisi? Tell us. We read every submission and may correct details before listing it. Times are Tbilisi time.</p>
 
       {
         api ? (
           <form id="submit-form" data-api={api} novalidate>
             <p class="field">
-              <label for="f-title">Event name</label>
+              <label for="f-title" data-i18n="submit.title">Event name</label>
               <input id="f-title" name="title" required maxlength="120" autocomplete="off" />
               <span class="field-error" data-for="title" role="alert"></span>
             </p>
             <div class="field-row">
               <p class="field">
-                <label for="f-date">Date</label>
+                <label for="f-date" data-i18n="submit.date">Date</label>
                 <input id="f-date" name="date" type="date" required min={today} />
                 <span class="field-error" data-for="date" role="alert"></span>
               </p>
               <p class="field">
-                <label for="f-time">Starts at</label>
+                <label for="f-time" data-i18n="submit.time">Starts at</label>
                 <input id="f-time" name="time" type="time" required />
                 <span class="field-error" data-for="time" role="alert"></span>
               </p>
             </div>
             <p class="field">
-              <label for="f-venue">Venue</label>
+              <label for="f-venue" data-i18n="submit.venue">Venue</label>
               <input id="f-venue" name="venue" required maxlength="120" autocomplete="off" />
               <span class="field-error" data-for="venue" role="alert"></span>
             </p>
             <p class="field">
-              <label for="f-link">Link <span class="optional">(tickets or event page, optional)</span></label>
+              <label for="f-link"><span data-i18n="submit.link">Link</span> <span class="optional" data-i18n="submit.linkOptional">(tickets or event page, optional)</span></label>
               <input id="f-link" name="link" type="url" inputmode="url" placeholder="https://" maxlength="500" />
               <span class="field-error" data-for="link" role="alert"></span>
             </p>
             <p class="field">
-              <label for="f-description">What is it? <span class="optional">(optional)</span></label>
+              <label for="f-description"><span data-i18n="submit.description">What is it?</span> <span class="optional" data-i18n="submit.optional">(optional)</span></label>
               <textarea id="f-description" name="description" rows="5" maxlength="1500"></textarea>
               <span class="field-error" data-for="description" role="alert"></span>
             </p>
             <p class="field">
-              <label for="f-email">Your email</label>
+              <label for="f-email" data-i18n="submit.email">Your email</label>
               <input id="f-email" name="email" type="email" required maxlength="120" autocomplete="email" />
-              <span class="field-hint">Only so we can ask you a question. It is never shown on the site.</span>
+              <span class="field-hint" data-i18n="submit.emailHint">Only so we can ask you a question. It is never shown on the site.</span>
               <span class="field-error" data-for="email" role="alert"></span>
             </p>
             <p class="field-trap" aria-hidden="true">
               <label>Leave this empty <input name="website" tabindex="-1" autocomplete="off" /></label>
             </p>
             <p class="form-actions">
-              <button type="submit" class="submit-button">Send for review</button>
+              <button type="submit" class="submit-button" data-i18n="submit.send">Send for review</button>
               <span id="submit-status" role="status"></span>
             </p>
           </form>
         ) : (
-          <p class="submit-closed">Submissions are not open yet. Please check back soon.</p>
+          <p class="submit-closed" data-i18n="submit.closed">Submissions are not open yet. Please check back soon.</p>
         )
       }
-      <p class="submit-back"><a href="/">← Back to events</a></p>
+      <p class="submit-back"><a href="/" data-i18n="submit.back">← Back to events</a></p>
     </main>
 
     <SiteFooter />

@@ -26,46 +26,47 @@ const WHEN = [
   ['weekend', 'This weekend'],
   ['any', 'Any date'],
 ] as const;
+// The words are written to the page in English and translated in the browser (src/scripts/i18n.ts).
 ---
 
-<aside id="filters" class="fp" aria-label="Filters" aria-modal="false">
+<aside id="filters" class="fp" aria-label="Filters" aria-modal="false" data-i18n-attr="aria-label:filters.title">
   <div class="grab" aria-hidden="true"></div>
   <div class="fhead">
-    <h2>Filters</h2>
-    <button type="button" class="x" data-close-filters aria-label="Close filters">×</button>
+    <h2 data-i18n="filters.title">Filters</h2>
+    <button type="button" class="x" data-close-filters aria-label="Close filters" data-i18n-attr="aria-label:filters.close">×</button>
   </div>
   <div class="grp" role="group" aria-labelledby="g-when">
-    <h3 id="g-when">When</h3>
-    {WHEN.map(([v, label]) => <button type="button" class="opt" data-k="when" data-v={v} aria-pressed="false">{label}<i></i></button>)}
-    <label class="opt pick">Pick a date…<input type="date" id="pick-date" aria-label="Pick a date" /></label>
+    <h3 id="g-when" data-i18n="filters.when">When</h3>
+    {WHEN.map(([v, label]) => <button type="button" class="opt" data-k="when" data-v={v} aria-pressed="false"><span data-i18n={`when.${v}`}>{label}</span><i></i></button>)}
+    <label class="opt pick"><span class="pick-text" data-i18n="filters.pick">Pick a date…</span><input type="date" id="pick-date" aria-label="Pick a date" data-i18n-attr="aria-label:filters.pickLabel" /></label>
   </div>
   <div class="grp" role="group" aria-labelledby="g-time">
-    <h3 id="g-time">Time</h3>
-    {(['day', 'evening', 'late'] as const).map((v) => <button type="button" class="opt" data-k="time" data-v={v} aria-pressed="false">{TIME_BANDS[v].label}<i></i></button>)}
+    <h3 id="g-time" data-i18n="filters.time">Time</h3>
+    {(['day', 'evening', 'late'] as const).map((v) => <button type="button" class="opt" data-k="time" data-v={v} aria-pressed="false"><span data-i18n={`time.${v}`}>{TIME_BANDS[v].label}</span><i></i></button>)}
   </div>
   <div class="grp" role="group" aria-labelledby="g-price">
-    <h3 id="g-price">Price</h3>
-    <button type="button" class="opt" data-k="price" data-v="free" aria-pressed="false">Free<i></i></button>
-    <button type="button" class="opt" data-k="price" data-v="u30" aria-pressed="false">Under ₾30<i></i></button>
+    <h3 id="g-price" data-i18n="filters.price">Price</h3>
+    <button type="button" class="opt" data-k="price" data-v="free" aria-pressed="false"><span data-i18n="price.free">Free</span><i></i></button>
+    <button type="button" class="opt" data-k="price" data-v="u30" aria-pressed="false"><span data-i18n="price.u30">Under ₾30</span><i></i></button>
   </div>
   <details class="grp fold" data-fold="cat">
-    <summary><h3 id="g-cat">Category</h3></summary>
+    <summary><h3 id="g-cat" data-i18n="filters.category">Category</h3></summary>
     <div class="opts" role="group" aria-labelledby="g-cat">
-      {cats.map((c) => <button type="button" class="opt" data-k="cat" data-v={c} aria-pressed="false">{CATEGORIES[c].label}<i></i></button>)}
+      {cats.map((c) => <button type="button" class="opt" data-k="cat" data-v={c} aria-pressed="false"><span data-i18n={`cat.${c}`}>{CATEGORIES[c].label}</span><i></i></button>)}
     </div>
   </details>
   {
     districts.length > 0 && (
       <details class="grp fold" data-fold="district">
-        <summary><h3 id="g-dist">District</h3></summary>
+        <summary><h3 id="g-dist" data-i18n="filters.district">District</h3></summary>
         <div class="opts" role="group" aria-labelledby="g-dist">
-          {districts.map((d) => <button type="button" class="opt" data-k="district" data-v={d} aria-pressed="false">{d}<i></i></button>)}
+          {districts.map((d) => <button type="button" class="opt" data-k="district" data-v={d} aria-pressed="false"><span data-i18n={`district.${d}`}>{d}</span><i></i></button>)}
         </div>
       </details>
     )
   }
   <div class="apply">
     <button type="button" class="ap" data-close-filters id="apply">Show events</button>
-    <button type="button" class="clr" id="clear">Clear all</button>
+    <button type="button" class="clr" id="clear" data-i18n="filters.clear">Clear all</button>
   </div>
 </aside>

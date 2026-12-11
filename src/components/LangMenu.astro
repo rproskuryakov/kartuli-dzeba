@@ -1,7 +1,7 @@
 ---
 /**
- * Language choice in the header. MOCKUP: it remembers the choice and marks it, but the page is
- * not translated yet, so the document stays lang="en". Wire real translations in here later.
+ * Language choice in the header. The server renders English; the script (src/scripts/i18n.ts)
+ * translates the page to the saved choice, and this menu changes it.
  */
 const LANGUAGES = [
   { code: 'en', short: 'EN', name: 'English', english: '' },
@@ -11,7 +11,7 @@ const LANGUAGES = [
 ---
 
 <details class="hdr-menu lang">
-  <summary aria-label="Language: English">
+  <summary aria-label="Language: English" data-i18n-attr="aria-label:lang.label" data-p-name="English">
     <svg viewBox="0 0 24 24" aria-hidden="true">
       <circle cx="12" cy="12" r="9"></circle>
       <path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"></path>
@@ -38,40 +38,32 @@ const LANGUAGES = [
         ))
       }
     </ul>
-    <p class="lang-note">Mockup: Georgian and Russian translations are coming. The page is in English for now.</p>
   </div>
 </details>
 
 <script>
-  const KEY = 'kartuli-dzeba:lang';
+  import { getLang, LANG_NAMES, t } from '../lib/i18n.ts';
+  import { switchLang } from '../scripts/i18n.ts';
+
   const menu = document.querySelector<HTMLDetailsElement>('.lang');
   const summary = menu?.querySelector('summary');
   const current = menu?.querySelector<HTMLElement>('.lang-current');
   const options = menu ? [...menu.querySelectorAll<HTMLButtonElement>('.lang-option')] : [];
 
-  function select(code: string) {
-    const option = options.find((o) => o.dataset.lang === code) ?? options[0];
-    if (!option || !current || !summary) return;
-    for (const o of options) o.setAttribute('aria-pressed', String(o === option));
-    current.textContent = option.dataset.short ?? '';
-    summary.setAttribute('aria-label', `Language: ${option.firstChild?.textContent?.trim()}`);
+  /** Marks the current language in the button, the list and the summary's label. */
+  function mark() {
+    const code = getLang();
+    for (const o of options) o.setAttribute('aria-pressed', String(o.dataset.lang === code));
+    if (current) current.textContent = LANG_NAMES[code].short;
+    summary?.setAttribute('aria-label', t('lang.label', { name: LANG_NAMES[code].name }));
   }
-
-  let saved: string | null = null;
-  try {
-    saved = localStorage.getItem(KEY);
-  } catch {
-    // Storage can be blocked (private mode); the menu still works for this visit.
-  }
-  if (saved) select(saved);
+  mark();
+  document.addEventListener('langchange', mark);
 
   for (const option of options) {
     option.addEventListener('click', () => {
-      const code = option.dataset.lang!;
-      select(code);
-      try {
-        localStorage.setItem(KEY, code);
-      } catch {}
+      switchLang(option.dataset.lang as 'en' | 'ka' | 'ru');
+      if (menu) menu.open = false;
     });
   }
 

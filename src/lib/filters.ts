@@ -4,6 +4,7 @@
  * come from `searchEvents` through `toQuery`, so there is one search for both.
  */
 import type { Category, District, TbilisiEvent } from '../data/events.ts';
+import { districtLabel, dtf, t } from './i18n.ts';
 import { dayHeading, dayKey, TIME_BANDS, bandOf, type TimeBand } from './days.ts';
 import { resolveWhen, searchEvents, searchRelaxed, type ChipKind, type ParsedQuery, type WhenSpec } from './search.ts';
 
@@ -57,7 +58,7 @@ export function fromParsed(p: ParsedQuery, now: Date): Filters {
     else {
       f.when = 'custom';
       f.range = p.range;
-      f.whenLabel = chip('when') ?? 'Dates';
+      f.whenLabel = chip('when') ?? t('chip.dates');
     }
   }
   if (p.hours) {
@@ -68,7 +69,7 @@ export function fromParsed(p: ParsedQuery, now: Date): Filters {
     else {
       f.time = 'custom';
       f.hours = p.hours;
-      f.timeLabel = chip('time') ?? `From ${hh(p.hours[0])}`;
+      f.timeLabel = chip('time') ?? t('time.from', { clock: hh(p.hours[0]) });
     }
   }
   if (p.maxPrice !== undefined) {
@@ -76,7 +77,7 @@ export function fromParsed(p: ParsedQuery, now: Date): Filters {
     else {
       f.price = 'custom';
       f.maxPrice = p.maxPrice;
-      f.priceLabel = chip('price') ?? `Up to ₾${p.maxPrice}`;
+      f.priceLabel = chip('price') ?? t('price.upTo', { n: p.maxPrice });
     }
   }
   f.categories = [...p.categories];
@@ -183,19 +184,18 @@ export interface FilterChip {
   label: string;
 }
 
-const WHEN_LABEL: Record<string, string> = { today: 'Today', tomorrow: 'Tomorrow', weekend: 'This weekend' };
 
 /** What the chips above the list show. `f.when` must already be resolved. */
 export function chipsOf(f: Filters, labels: { cat: (c: Category) => string }): FilterChip[] {
   const out: FilterChip[] = [];
-  if (f.when === 'custom') out.push({ group: 'when', value: 'custom', label: f.whenLabel ?? 'Dates' });
-  else if (f.when !== 'any' && f.when !== 'auto') out.push({ group: 'when', value: f.when, label: WHEN_LABEL[f.when]! });
-  if (f.time === 'custom') out.push({ group: 'time', value: 'custom', label: f.timeLabel ?? 'Time' });
+  if (f.when === 'custom') out.push({ group: 'when', value: 'custom', label: f.whenLabel ?? t('chip.dates') });
+  else if (f.when !== 'any' && f.when !== 'auto') out.push({ group: 'when', value: f.when, label: t(`when.${f.when}`) });
+  if (f.time === 'custom') out.push({ group: 'time', value: 'custom', label: f.timeLabel ?? t('chip.time') });
   else if (f.time) out.push({ group: 'time', value: f.time, label: TIME_BANDS[f.time].label });
-  if (f.price === 'custom') out.push({ group: 'price', value: 'custom', label: f.priceLabel ?? 'Price' });
-  else if (f.price) out.push({ group: 'price', value: f.price, label: f.price === 'free' ? 'Free' : 'Under ₾30' });
+  if (f.price === 'custom') out.push({ group: 'price', value: 'custom', label: f.priceLabel ?? t('chip.price') });
+  else if (f.price) out.push({ group: 'price', value: f.price, label: f.price === 'free' ? t('price.free') : t('price.u30') });
   for (const c of f.categories) out.push({ group: 'cat', value: c, label: labels.cat(c) });
-  for (const d of f.districts) out.push({ group: 'district', value: d, label: d });
+  for (const d of f.districts) out.push({ group: 'district', value: d, label: districtLabel(d) });
   if (f.text) out.push({ group: 'text', value: f.text, label: `“${f.text}”` });
   return out;
 }
@@ -268,13 +268,13 @@ export function sectionsOf(events: TbilisiEvent[], now: Date): Section[] {
 // ---------------------------------------------------------------------------
 // The URL: the typed text goes in `q`; filters changed by clicking go in their own parameters.
 
-const dayText = new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Tbilisi', weekday: 'short', day: 'numeric', month: 'short' });
+const dayText = () => dtf({ weekday: 'short', day: 'numeric', month: 'short' });
 
 /** "Fri 12 Dec", or "Sat 12 Dec – Sun 13 Dec" for a longer range. */
 export function rangeText(range: { from: Date; to: Date }): string {
   const last = new Date(range.to.getTime() - 5 * 3_600_000 - 1);
-  const a = dayText.format(range.from);
-  const b = dayText.format(last);
+  const a = dayText().format(range.from);
+  const b = dayText().format(last);
   return a === b ? a : `${a} – ${b}`;
 }
 
@@ -310,14 +310,14 @@ export function applyParams(base: Filters, p: URLSearchParams): Filters {
     const [a, b] = time.slice(2).split('-').map(Number);
     f.time = 'custom';
     f.hours = [a!, b!];
-    f.timeLabel = `From ${hh(a!)}`;
+    f.timeLabel = t('time.from', { clock: hh(a!) });
   }
   const price = p.get('price') ?? '';
   if (price === 'free' || price === 'u30') f.price = price;
   else if (/^p:\d+(\.\d+)?$/.test(price)) {
     f.price = 'custom';
     f.maxPrice = Number(price.slice(2));
-    f.priceLabel = `Up to ₾${f.maxPrice}`;
+    f.priceLabel = t('price.upTo', { n: f.maxPrice });
   }
   f.categories = (p.get('cat') ?? '').split(',').filter(Boolean) as Category[];
   f.districts = (p.get('district') ?? '').split(',').filter(Boolean) as District[];

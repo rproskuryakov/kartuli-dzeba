@@ -1,7 +1,7 @@
 ---
 import { BOOKING_LABELS, CATEGORIES, type TbilisiEvent } from '../data/events.ts';
 import AddToCalendar from './AddToCalendar.astro';
-import { dateBlock, endLabel, priceLabel, startLabel } from '../lib/format.ts';
+import { cardMeta, priceKey, priceLabel, startLabel } from '../lib/format.ts';
 import { eventPath } from '../lib/seo.ts';
 import EventImage from './EventImage.astro';
 
@@ -11,35 +11,34 @@ interface Props {
 }
 
 const { event, eager = false } = Astro.props;
-const date = dateBlock(event);
 const ongoing = Boolean(event.end) && Date.parse(event.end!) - Date.parse(event.start) > 86_400_000;
 const titleId = `title-${event.id}`;
 const booking = event.booking;
 const walkIn = event.priceGel === 0 ? 'No booking needed' : 'Pay at the door';
 const hash = (id: string) => [...id].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 0);
 const more = event.moreStarts?.length ?? 0;
+// A card's words are written in English and translated in the browser (src/scripts/i18n.ts).
+const place = [event.venue, event.district].filter(Boolean).join(', ');
 ---
 
 <article class="card" id={`event-${event.id}`} data-id={event.id} aria-labelledby={titleId} tabindex="-1">
   <div class="card-media" style={`--tint: var(--g${(hash(event.id) % 6) + 1})`}>
     <EventImage event={event} class="card-image" sizes="(max-width: 720px) calc(100vw - 2rem), 380px" loading={eager ? 'eager' : 'lazy'} />
     <span class="card-pill">
-      {ongoing ? 'Now on' : <time datetime={event.start}>{startLabel(event)}</time>}
+      {ongoing ? <span data-i18n="row.nowOn">Now on</span> : <time datetime={event.start}>{startLabel(event)}</time>}
     </span>
   </div>
   <div class="card-body">
     <h3 class="card-title" id={titleId}><a href={eventPath(event)}>{event.title}</a></h3>
     {event.titleKa && <p class="card-ka" lang="ka">{event.titleKa}</p>}
-    <p class="card-meta">
-      {[`${date.day} ${date.month}`, endLabel(event), [event.venue, event.district].filter(Boolean).join(', ')].filter(Boolean).join(' · ')}
-    </p>
-    {more > 0 && <p class="card-more">+{more} more {more === 1 ? 'date' : 'dates'}</p>}
+    <p class="card-meta" data-fmt="meta" data-iso={event.start} data-end={event.end} data-place={place}>{cardMeta(event, place)}</p>
+    {more > 0 && <p class="card-more" data-i18n="card.more" data-n={more}>+{more} more {more === 1 ? 'date' : 'dates'}</p>}
     {event.description && <p class="card-desc">{event.description}</p>}
     <ul class="card-cats">
-      {event.categories.map((c) => <li>{CATEGORIES[c].label}</li>)}
+      {event.categories.map((c) => <li data-i18n={`cat.${c}`}>{CATEGORIES[c].label}</li>)}
     </ul>
     <div class="card-foot">
-      <p class:list={['card-price', { free: event.priceGel === 0 }]}>{priceLabel(event)}</p>
+      <p class:list={['card-price', { free: event.priceGel === 0 }]} data-i18n={priceKey(event) ?? undefined}>{priceLabel(event)}</p>
       <div class="card-actions">
       <div class="card-book">
         {
@@ -49,13 +48,13 @@ const more = event.moreStarts?.length ?? 0;
               href={booking.url}
               target="_blank"
               rel="noopener"
-              aria-label={`${BOOKING_LABELS[booking.kind]}: ${event.title} (opens in a new tab)`}
             >
-              {BOOKING_LABELS[booking.kind]}
+              <span data-i18n={`book.${booking.kind}`}>{BOOKING_LABELS[booking.kind]}</span>
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17 17 7M9 7h8v8"></path></svg>
+              <span class="visually-hidden">: {event.title} <span data-i18n="newTab">(opens in a new tab)</span></span>
             </a>
           ) : (
-            <span class="walk-in">{walkIn}</span>
+            <span class="walk-in" data-i18n={event.priceGel === 0 ? 'book.free' : 'book.paid'}>{walkIn}</span>
           )
         }
       </div>

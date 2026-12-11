@@ -69,13 +69,13 @@ const examples = live ? pickExamples(LIVE_CANDIDATES, events, new Date()) : FIXT
     <Analytics />
   </head>
   <body class="home">
-    <a class="skip" href="#results">Skip to events</a>
+    <a class="skip" href="#results" data-i18n="skip">Skip to events</a>
     <header class="hd">
       <p class="logo"><a href="/">kartuli dzieba</a> <span lang="ka">ქართული ძიება</span></p>
 
       <div class="hd-search">
         <form class="search" role="search" action="" onsubmit="return false">
-          <label for="q" class="visually-hidden">Search events</label>
+          <label for="q" class="visually-hidden" data-i18n="search.label">Search events</label>
           <svg class="search-icon" viewBox="0 0 24 24" aria-hidden="true">
             <circle cx="11" cy="11" r="7"></circle>
             <path d="m20 20-3.5-3.5"></path>
@@ -93,13 +93,14 @@ const examples = live ? pickExamples(LIVE_CANDIDATES, events, new Date()) : FIXT
             spellcheck="false"
             enterkeyhint="search"
             placeholder="Try “jazz this weekend”"
+            data-i18n-attr="placeholder:search.placeholder"
           />
           <kbd class="search-kbd" aria-hidden="true">/</kbd>
-          <ul id="suggestions" class="suggestions" role="listbox" aria-label="Suggestions" hidden></ul>
+          <ul id="suggestions" class="suggestions" role="listbox" aria-label="Suggestions" data-i18n-attr="aria-label:search.suggestions" hidden></ul>
         </form>
         <p id="suggest-status" class="visually-hidden" aria-live="polite"></p>
         <div class="examples">
-          <span>Try</span>
+          <span data-i18n="search.try">Try</span>
           {examples.map((q) => <button type="button" class="example" data-q={q}>{q}</button>)}
         </div>
       </div>
@@ -114,35 +115,35 @@ const examples = live ? pickExamples(LIVE_CANDIDATES, events, new Date()) : FIXT
     <div class="app">
       <FilterPanel events={events} />
 
-      <main class="center" id="results" tabindex="-1" aria-label="Events">
-        <h1 class="visually-hidden">What's on in Tbilisi</h1>
-        <div class="days" role="group" aria-label="Day">
+      <main class="center" id="results" tabindex="-1" aria-label="Events" data-i18n-attr="aria-label:main.label">
+        <h1 class="visually-hidden" data-i18n="main.title">What's on in Tbilisi</h1>
+        <div class="days" role="group" aria-label="Day" data-i18n-attr="aria-label:day.label">
           {([['today', 'Today'], ['tomorrow', 'Tomorrow'], ['weekend', 'This weekend'], ['any', 'Any date']] as const).map(([v, label]) => (
-            <button type="button" class="opt" data-k="when" data-v={v} aria-pressed="false">{label}<i></i></button>
+            <button type="button" class="opt" data-k="when" data-v={v} aria-pressed="false"><span data-i18n={`when.${v}`}>{label}</span><i></i></button>
           ))}
         </div>
         <div class="fbar">
-          <div class="fchips" id="chips" aria-label="Active filters"></div>
+          <div class="fchips" id="chips" aria-label="Active filters" data-i18n-attr="aria-label:filters.active"></div>
           <p id="summary" class="summary" role="status" aria-live="polite"></p>
         </div>
         {featured.length > 0 && <FeaturedStrip events={featured} />}
         <p class="notice" hidden>Nothing matched every word, so these match some of them.</p>
-        <h2 class="visually-hidden">All upcoming events</h2>
+        <h2 class="visually-hidden" data-i18n="list.all">All upcoming events</h2>
         <div id="list">
           {initial.map((event, i) => <EventRow event={event} eager={i < 3} />)}
         </div>
         <div class="more"><button type="button" id="more" class="mb" hidden>Show more</button></div>
         <div id="empty" class="empty" hidden>
-          <p>No events match these filters.</p>
-          <button type="button" class="mb" id="empty-any">Show any date</button>
-          <button type="button" class="mb" id="empty-clear">Clear all filters</button>
+          <p data-i18n="list.empty">No events match these filters.</p>
+          <button type="button" class="mb" id="empty-any" data-i18n="list.emptyAny">Show any date</button>
+          <button type="button" class="mb" id="empty-clear" data-i18n="list.emptyClear">Clear all filters</button>
         </div>
-        <p class="upd">{live ? `Listings updated ${clock}` : `Demo data · clock set to ${clock}`}</p>
-        <section class="glance" aria-label="About this listing">
+        <p class="upd" data-i18n={live ? 'upd.live' : 'upd.demo'} data-time={nowIso}>{live ? `Listings updated ${clock}` : `Demo data · clock set to ${clock}`}</p>
+        <section class="glance" aria-label="About this listing" data-i18n-attr="aria-label:glance.label">
           <p>{glance}</p>
         </section>
-        <nav class="browse" aria-label="Browse by category and district">
-          <h2>Browse</h2>
+        <nav class="browse" aria-label="Browse by category and district" data-i18n-attr="aria-label:browse.label">
+          <h2 data-i18n="browse.title">Browse</h2>
           <ul>
             {landings.map((p) => <li><a href={p.path}>{p.label}</a></li>)}
           </ul>
@@ -155,7 +156,7 @@ const examples = live ? pickExamples(LIVE_CANDIDATES, events, new Date()) : FIXT
     <div id="scrim" class="scrim" hidden></div>
     <MobileNav />
 
-    <button type="button" class="to-top" aria-label="Back to top" hidden>
+    <button type="button" class="to-top" aria-label="Back to top" data-i18n-attr="aria-label:toTop" hidden>
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 15 6-6 6 6"></path></svg>
     </button>
 

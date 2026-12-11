@@ -4,6 +4,7 @@
  * and they point at matching events.
  */
 import type { TbilisiEvent } from '../data/events.ts';
+import { t } from './i18n.ts';
 import { parseQuery, type ChipKind, type SearchResult, type Span } from './search.ts';
 
 /**
@@ -31,14 +32,7 @@ export const SUGGESTED_PHRASES: readonly string[] = [
 ];
 
 const KIND_ORDER: ChipKind[] = ['when', 'time', 'price', 'district', 'category', 'term'];
-const KIND_NAME: Record<ChipKind, string> = {
-  when: 'when',
-  time: 'time',
-  price: 'price',
-  district: 'where',
-  category: 'category',
-  term: 'text',
-};
+const KIND_NAME = (kind: ChipKind): string => t(`kind.${kind}`);
 
 export interface PhraseSuggestion {
   text: string;
@@ -84,7 +78,7 @@ export function suggestPhrases(raw: string, caret: number, now: Date, limit = 6)
       if (!chip) continue;
       found.set(lower, {
         text,
-        hint: `${KIND_NAME[chip.kind]}: ${chip.label}`,
+        hint: `${KIND_NAME(chip.kind)}: ${chip.label}`,
         kind: chip.kind,
         replace: [context[0]!.start, caret],
         typed: typed.length,
