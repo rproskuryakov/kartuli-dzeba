@@ -265,7 +265,7 @@ function render() {
         : t('notice.some');
   }
   emptyEl.hidden = total > 0;
-  const fix = total === 0 ? didYouMean(EVENTS, input.value, effective.terms.map((x) => x.word)) : null;
+  const fix = total === 0 || relaxed ? didYouMean(EVENTS, input.value, effective.terms.map((x) => x.word)) : null;
   fixEl.hidden = !fix;
   if (fix) {
     fixEl.dataset.text = fix;

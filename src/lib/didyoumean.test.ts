@@ -7,6 +7,10 @@ test('swaps a mistyped word for the nearest word in the events', () => {
   assert.equal(didYouMean(EVENTS, 'swam lake', ['swam', 'lake']), 'swan lake');
 });
 
+test('a swap of two neighbouring letters counts as one typo', () => {
+  assert.equal(didYouMean(EVENTS, 'sawn lake', ['sawn', 'lake']), 'swan lake');
+});
+
 test('keeps the rest of the query and its other words', () => {
   assert.equal(didYouMean(EVENTS, 'free Swam tonight', ['swam']), 'free swan tonight');
 });
