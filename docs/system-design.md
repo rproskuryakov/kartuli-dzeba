@@ -171,7 +171,7 @@ Events live in a cloud Postgres, and search runs on the server. Ingest is Python
 
 ```mermaid
 flowchart LR
-    subgraph GH[GitHub Actions, once a day]
+    subgraph GH[GitHub Actions, on demand; run locally since 2026-12-12]
         crawl[Scrapy spiders<br/>one per source, Python]
         merge[Merge and dedup<br/>transliterate, match venues]
     end
@@ -261,7 +261,7 @@ The site and the backend functions run as one Cloudflare Worker (`kartulidzeba`)
 | --- | --- | --- | --- |
 | Astro site | Cloudflare Workers (static assets) | Push to `main`; deploy hook from a crawl run or a Sanity publish | None at runtime |
 | Search Worker | Cloudflare Workers | A search request from the browser | Postgres connection, Gemini API key; Algolia search key if chosen |
-| Crawlers + merge | GitHub Actions (Python, Scrapy, Playwright Chromium) | Schedule: once a day; manual runs from the Actions tab | `DATABASE_URL`; later a Sanity write token and the deploy hook URL |
+| Crawlers + merge | GitHub Actions (Python, Scrapy, Playwright Chromium) | Run from a local machine since 2026-12-12 (GitHub's runners were refused by biletebi.ge and tkt.ge); the workflow has no schedule and runs on demand; manual runs from the Actions tab | `DATABASE_URL`; later a Sanity write token and the deploy hook URL |
 | Event store | Cloud Postgres (provider to be chosen); the crawl connects directly, Workers through Cloudflare Hyperdrive | Written by the crawl; read by the build and the Search Worker | Connection string |
 | Sanity Studio + Content Lake | Sanity hosting | Editors publish; a webhook calls the deploy hook | Sanity read token for the build |
 

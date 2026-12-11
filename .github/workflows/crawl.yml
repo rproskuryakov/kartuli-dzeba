@@ -1,13 +1,13 @@
-# Crawls the ticketing sites into the cloud Postgres, once a day and on demand.
+# Crawls the event sources into the cloud Postgres, on demand only.
 #
+# The daily schedule is off (2026-12-12): the crawl runs from a local machine, because GitHub's
+# runners are refused by biletebi.ge (403) and tkt.ge. To run it daily here again, add back
+#   schedule:
+#     - cron: "17 4 * * *"   # 08:17 Tbilisi; GitHub turns schedules off after 60 days without commits
 # Needs the DATABASE_URL repository secret. Until it is set, runs only print a notice.
-# GitHub turns scheduled workflows off after 60 days without commits in a public repository,
-# so re-enable this one in the Actions tab if that happens.
 name: crawl
 
 on:
-  schedule:
-    - cron: "17 4 * * *" # 08:17 Tbilisi, UTC; off the hour, when GitHub's scheduler is less busy
   workflow_dispatch:
     inputs:
       spiders:
