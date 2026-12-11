@@ -3,7 +3,8 @@
 #
 # Needs two repository secrets: TELEGRAM_BOT_TOKEN (from @BotFather; the bot must be an admin of
 # the channel with "Post messages") and TELEGRAM_CHAT_ID (e.g. @kartulidzieba). Until both are
-# set, runs only print a notice. Run it by hand with "dry run" ticked to preview a post.
+# set, runs only print a notice. Each run also builds the Instagram carousel and attaches it as the
+# "instagram-carousel" artifact (slides + caption). Run it by hand with "dry run" ticked to preview a post.
 name: telegram
 
 on:
@@ -37,6 +38,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 24
+      - run: npm ci
       - name: Post
         env:
           SCHEDULE: ${{ github.event.schedule }}
@@ -45,9 +47,16 @@ jobs:
         run: |
           if [ -n "$SCHEDULE" ]; then
             case "$SCHEDULE" in "7 8 * * 4") kind=weekend ;; *) kind=today ;; esac
-            node scripts/telegram-digest.ts "$kind"
+            node scripts/telegram-digest.ts "$kind" --slides slides
           elif [ "$DRY_RUN" = "false" ]; then
-            node scripts/telegram-digest.ts "$KIND_INPUT"
+            node scripts/telegram-digest.ts "$KIND_INPUT" --slides slides
           else
-            node scripts/telegram-digest.ts "$KIND_INPUT" --dry-run
+            node scripts/telegram-digest.ts "$KIND_INPUT" --dry-run --slides slides
           fi
+      # The Instagram carousel (slide PNGs and caption) for posting by hand; Instagram has no simple posting API.
+      - uses: actions/upload-artifact@v4
+        with:
+          name: instagram-carousel
+          path: slides/
+          if-no-files-found: ignore
+          retention-days: 7
