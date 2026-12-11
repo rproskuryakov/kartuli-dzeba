@@ -6,6 +6,7 @@
  */
 import { CATEGORIES, type Category, type TbilisiEvent } from '../data/events.ts';
 import { googleCalendarUrl } from '../lib/calendar.ts';
+import { track } from '../lib/analytics.ts';
 import { dayKey } from '../lib/days.ts';
 import {
   activeCount, applyParams, chipsOf, dropChip, emptyFilters, facetCount, fromParsed, GROUP_OF_KIND, resolveAuto, runRelaxed,
@@ -269,6 +270,7 @@ function markSelected() {
 function select(id: string, { open = true } = {}) {
   const e = byId.get(id);
   if (!e) return;
+  if (open) track('event_opened', { event_id: id, title: e.title });
   selected = id;
   markSelected();
   const x = feed.extras[id] ?? {};
@@ -522,6 +524,7 @@ input.addEventListener('keydown', (e) => {
         choose(active);
       } else {
         closeSuggestions();
+        if (input.value.trim()) track('search', { query: input.value.trim(), results: lastResults.length });
         void askAi();
         // On phones, Enter ("Search" on the keyboard) puts the keyboard away to show results.
         if (coarsePointer.matches) input.blur();

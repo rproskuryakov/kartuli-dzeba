@@ -8,6 +8,7 @@ import { feed } from '../data/feed.ts';
 import { landingPages, type Landing } from '../lib/landing.ts';
 import { absoluteUrl, itemListJsonLd } from '../lib/seo.ts';
 import EventCard from './EventCard.astro';
+import Analytics from './Analytics.astro';
 import Seo from './Seo.astro';
 import '../styles/global.css';
 
@@ -45,6 +46,7 @@ const breadcrumb = {
     <Font cssVariable="--font-sans" preload />
     <Font cssVariable="--font-code" />
     <Font cssVariable="--font-georgian" />
+    <Analytics />
   </head>
   <body>
     <header class="masthead">

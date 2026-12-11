@@ -3,6 +3,7 @@ import LangMenu from '../components/LangMenu.astro';
 import SubmitLink from '../components/SubmitLink.astro';
 import TipMenu from '../components/TipMenu.astro';
 import { Font } from 'astro:assets';
+import Analytics from '../components/Analytics.astro';
 import Seo from '../components/Seo.astro';
 import SiteFooter from '../components/SiteFooter.astro';
 import '../styles/global.css';
@@ -22,6 +23,7 @@ const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Tbilisi' }).for
     <Font cssVariable="--font-sans" preload />
     <Font cssVariable="--font-code" />
     <Font cssVariable="--font-georgian" />
+    <Analytics />
   </head>
   <body>
     <header class="masthead">

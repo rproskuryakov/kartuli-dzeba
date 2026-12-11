@@ -5,6 +5,7 @@ import TipMenu from '../../components/TipMenu.astro';
 import type { GetStaticPaths } from 'astro';
 import { Font } from 'astro:assets';
 import EventImage from '../../components/EventImage.astro';
+import Analytics from '../../components/Analytics.astro';
 import Seo from '../../components/Seo.astro';
 import { BOOKING_LABELS, CATEGORIES, type TbilisiEvent } from '../../data/events.ts';
 import { feed } from '../../data/feed.ts';
@@ -52,6 +53,7 @@ const starts = [event.start, ...(event.moreStarts ?? [])];
     <Font cssVariable="--font-sans" preload />
     <Font cssVariable="--font-code" />
     <Font cssVariable="--font-georgian" />
+    <Analytics />
   </head>
   <body>
     <header class="masthead">
