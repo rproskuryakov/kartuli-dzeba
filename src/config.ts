@@ -1,11 +1,11 @@
 /** Site-wide settings. */
 
 /**
- * "Tip me" links in the header. Mockup values: these are the platforms' home pages, not a
- * real creator page. Replace them with your own Boosty and Patreon page addresses.
+ * "Tip me" links in the header. Boosty is the real page; Patreon is still the platform's
+ * home page, so replace it with your own Patreon page address.
  */
 export const SUPPORT_LINKS = [
-  { name: 'Boosty', url: 'https://boosty.to/' },
+  { name: 'Boosty', url: 'https://boosty.to/noisyrave' },
   { name: 'Patreon', url: 'https://www.patreon.com/' },
 ] as const;
 
