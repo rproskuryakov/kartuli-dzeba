@@ -7,7 +7,9 @@
 import { type TbilisiEvent } from '../data/events.ts';
 import { dayLabel, priceKey, priceLabel, startLabel } from '../lib/format.ts';
 import { eventPath } from '../lib/seo.ts';
+import { tintFor } from '../lib/tile.ts';
 import EventImage from './EventImage.astro';
+import PosterTile from './PosterTile.astro';
 
 interface Props {
   event: TbilisiEvent;
@@ -16,7 +18,6 @@ interface Props {
 
 const { event: e, eager = false } = Astro.props;
 // Words are written in English and translated in the browser (src/scripts/i18n.ts); `data-i18n` names the entry.
-const hash = [...e.id].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 0);
 const ongoing = Boolean(e.end) && Date.parse(e.end!) - Date.parse(e.start) > 86_400_000;
 const more = e.moreStarts?.length ?? 0;
 // Emoji in titles are clutter in a scanning list; the event page keeps the original.
@@ -24,7 +25,8 @@ const title = e.title.replace(/\p{Extended_Pictographic}\uFE0F?/gu, '').replace(
 ---
 
 <article class="row" id={`event-${e.id}`} data-id={e.id}>
-  <div class="im" style={`background: var(--g${(hash % 6) + 1})`}>
+  <div class="im" style={`background: var(--g${tintFor(e.categories, e.id)})`}>
+    <PosterTile event={e} />
     <EventImage event={e} class="im-img" sizes="72px" widths={[144, 216]} loading={eager ? 'eager' : 'lazy'} />
   </div>
   <div class="top">

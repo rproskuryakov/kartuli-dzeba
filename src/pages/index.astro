@@ -18,6 +18,7 @@ import { parseQuery, searchEvents } from '../lib/search.ts';
 import { landingPages } from '../lib/landing.ts';
 import { collectionJsonLd, homeSummary, itemListJsonLd, websiteJsonLd } from '../lib/seo.ts';
 import { SITE_DESCRIPTION, SITE_NAME, SITE_NAME_KA } from '../config.ts';
+import { CATEGORIES, type Category } from '../data/events.ts';
 import '../styles/global.css';
 import '../styles/home.css';
 
@@ -35,6 +36,12 @@ for (const e of events) {
 }
 // `<` is escaped so no event text can close the script element.
 const feedJson = JSON.stringify({ now: nowIso, live, events: searchable, extras }).replace(/</g, '\\u003c');
+// The category chips: only kinds that have an event, the biggest first.
+const cats = (Object.keys(CATEGORIES) as Category[])
+  .map((c) => [c, events.filter((e) => e.categories.includes(c)).length] as const)
+  .filter(([, n]) => n > 0)
+  .sort((a, b) => b[1] - a[1])
+  .map(([c]) => c);
 const featured = initial.filter((e) => e.featured).slice(0, 6);
 const clock = new Intl.DateTimeFormat('en-GB', {
   timeZone: 'Asia/Tbilisi',
@@ -121,6 +128,9 @@ const examples = live ? pickExamples(LIVE_CANDIDATES, events, new Date()) : FIXT
           {([['today', 'Today'], ['tomorrow', 'Tomorrow'], ['weekend', 'This weekend'], ['any', 'Any date']] as const).map(([v, label]) => (
             <button type="button" class="opt" data-k="when" data-v={v} aria-pressed="false"><span data-i18n={`when.${v}`}>{label}</span><i></i></button>
           ))}
+        </div>
+        <div class="cats" role="group" aria-label="Category" data-i18n-attr="aria-label:filters.category">
+          {cats.map((c) => <button type="button" class="opt" data-k="cat" data-v={c} aria-pressed="false"><span data-i18n={`cat.${c}`}>{CATEGORIES[c].label}</span><i></i></button>)}
         </div>
         <div class="fbar">
           <div class="fchips" id="chips" aria-label="Active filters" data-i18n-attr="aria-label:filters.active"></div>

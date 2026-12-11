@@ -1,0 +1,24 @@
+---
+/**
+ * The stand-in for an event's picture, drawn inside a positioned parent that already has the
+ * category's gradient as its background: the category's icon above the title's first letter. The
+ * picture is drawn over it, so the tile shows for events with none, while a picture loads, and when
+ * one fails to load. It is decorative (the title is right beside it), so it is hidden from assistive technology.
+ */
+import type { TbilisiEvent } from '../data/events.ts';
+import { iconFor, initialOf } from '../lib/tile.ts';
+
+interface Props {
+  event: TbilisiEvent;
+}
+const { event } = Astro.props;
+const icon = iconFor(event.categories);
+const letter = initialOf(event.title);
+---
+
+<span class="tile" aria-hidden="true">
+  <svg viewBox="0 0 100 100" focusable="false">
+    {icon && <path d={icon} transform="translate(32 14) scale(1.5)" />}
+    {letter && <text x="50" y={icon ? 84 : 62} text-anchor="middle">{letter}</text>}
+  </svg>
+</span>

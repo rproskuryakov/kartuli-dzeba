@@ -238,8 +238,34 @@ html {
   scrollbar-width: none;
 }
 
-.days::-webkit-scrollbar {
+.days::-webkit-scrollbar,
+.cats::-webkit-scrollbar {
   display: none;
+}
+
+/* Category chips: one scrollable row of pills under the day row, multi-select. */
+.cats {
+  display: flex;
+  gap: 0.4rem;
+  margin: 0 -1rem 0.25rem;
+  padding: 0.1rem 1rem;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.cats .opt {
+  flex: none;
+  width: auto;
+  min-height: 40px;
+  gap: 0.45rem;
+  padding: 0 0.9rem;
+  border: 1px solid var(--line-strong);
+  border-radius: 999px;
+  white-space: nowrap;
+}
+
+.cats .opt[aria-pressed='true'] {
+  border-color: var(--accent);
 }
 
 .days .opt {
@@ -313,6 +339,11 @@ html {
 }
 
 /* One link covers the card; the gradient keeps the white text readable on any picture. */
+/* The featured card's title sits at the bottom, so its tile keeps the icon only. */
+.fcard .tile text {
+  display: none;
+}
+
 .fcard-link {
   position: absolute;
   inset: 0;
@@ -424,6 +455,7 @@ html {
 }
 
 .im-img {
+  position: relative;
   width: 100%;
   height: 100%;
   object-fit: cover;

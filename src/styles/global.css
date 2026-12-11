@@ -716,6 +716,36 @@ h1 {
   --g6: linear-gradient(160deg, #b8628f, #5a2f48);
 }
 
+.tile {
+  position: absolute;
+  inset: 0;
+  display: block;
+  /* A little black under the tile keeps white text and icon above 3:1 on the lightest gradients. */
+  background: rgb(0 0 0 / 0.22);
+  pointer-events: none;
+}
+
+.tile svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.tile path {
+  fill: none;
+  stroke: #fff;
+  stroke-width: 1.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.tile text {
+  fill: #fff;
+  font-family: inherit;
+  font-size: 34px;
+  font-weight: 600;
+}
+
 .card-media {
   position: relative;
   aspect-ratio: 16 / 9;
@@ -732,6 +762,7 @@ h1 {
 }
 
 .card-image {
+  position: relative;
   display: block;
   width: 100%;
   height: 100%;

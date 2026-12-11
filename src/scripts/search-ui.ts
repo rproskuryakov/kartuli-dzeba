@@ -602,7 +602,7 @@ for (const button of $$<HTMLButtonElement>('.example')) {
   });
 }
 
-for (const root of [filtersEl, $<HTMLElement>('.days')]) {
+for (const root of [filtersEl, $<HTMLElement>('.days'), $<HTMLElement>('.cats')]) {
   root.addEventListener('click', (e) => {
     const b = (e.target as HTMLElement).closest<HTMLElement>('.opt[data-k]');
     if (!b) return;

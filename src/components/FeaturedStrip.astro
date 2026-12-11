@@ -3,13 +3,14 @@
 import type { TbilisiEvent } from '../data/events.ts';
 import { priceKey, priceLabel, startLabel } from '../lib/format.ts';
 import { eventPath } from '../lib/seo.ts';
+import { tintFor } from '../lib/tile.ts';
 import EventImage from './EventImage.astro';
+import PosterTile from './PosterTile.astro';
 
 interface Props {
   events: TbilisiEvent[];
 }
 const { events } = Astro.props;
-const hash = (id: string) => [...id].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 0);
 ---
 
 <section class="feat" aria-label="Featured" data-i18n-attr="aria-label:feat.title">
@@ -17,7 +18,8 @@ const hash = (id: string) => [...id].reduce((h, c) => (h * 31 + c.charCodeAt(0))
   <ul class="feat-track">
     {
       events.map((e) => (
-        <li class="fcard" style={`background: var(--g${(hash(e.id) % 6) + 1})`}>
+        <li class="fcard" style={`background: var(--g${tintFor(e.categories, e.id)})`}>
+          <PosterTile event={e} />
           <EventImage event={e} class="fcard-img" sizes="(max-width: 720px) 260px, 300px" widths={[300, 600]} />
           <a class="fcard-link" href={eventPath(e)} data-event={e.id}>
             <b>{e.title}</b>
