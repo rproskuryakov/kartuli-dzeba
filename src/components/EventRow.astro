@@ -18,7 +18,7 @@ interface Props {
 
 const { event: e, eager = false } = Astro.props;
 // Words are written in English and translated in the browser (src/scripts/i18n.ts); `data-i18n` names the entry.
-const ongoing = Boolean(e.end) && Date.parse(e.end!) - Date.parse(e.start) > 86_400_000;
+const ongoing = Boolean(e.end) && Date.parse(e.end!) - Date.parse(e.start) > 86_400_000 && !e.allDay;
 const more = e.moreStarts?.length ?? 0;
 // Emoji in titles are clutter in a scanning list; the event page keeps the original.
 const title = e.title.replace(/\p{Extended_Pictographic}\uFE0F?/gu, '').replace(/\s+/g, ' ').trim() || e.title;

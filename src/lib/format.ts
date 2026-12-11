@@ -14,7 +14,7 @@ export function dateBlock(e: Pick<TbilisiEvent, 'start'>) {
 }
 
 /** "12 Dec · until 20:20 · Venue, District": the line under a card's title. */
-export function cardMeta(e: Pick<TbilisiEvent, 'start' | 'end'>, place: string): string {
+export function cardMeta(e: Pick<TbilisiEvent, 'start' | 'end' | 'allDay'>, place: string): string {
   const d = dateBlock(e);
   return [`${d.day} ${d.month}`, endLabel(e), place].filter(Boolean).join(' · ');
 }
@@ -28,6 +28,7 @@ export function dayLabel(iso: string): string {
 /** "19:30", "10:00–17:00", or "Until 10 Jan" for events running over several days. */
 export function timeLabel(e: TbilisiEvent): string {
   const start = new Date(e.start);
+  if (e.allDay) return e.end && endsLater(e) ? t('time.until', { date: short().format(new Date(e.end)) }) : t('time.allDay');
   if (!e.end) return time().format(start);
   const end = new Date(e.end);
   if (end.getTime() - start.getTime() > 24 * 3_600_000) return t('time.until', { date: short().format(end) });
@@ -47,15 +48,22 @@ export function priceLabel(e: TbilisiEvent): string {
 }
 
 /** Just the start: "19:30", used in the card's date pill. */
-export function startLabel(e: TbilisiEvent): string {
+export function startLabel(e: Pick<TbilisiEvent, 'start' | 'allDay'>): string {
+  if (e.allDay) return t('time.allDay');
   return time().format(new Date(e.start));
 }
 
 /** "until 20:20" for an event that ends the same day, else empty (long runs are shown as "Until 10 Jan" elsewhere). */
-export function endLabel(e: Pick<TbilisiEvent, 'start' | 'end'>): string {
+export function endLabel(e: Pick<TbilisiEvent, 'start' | 'end' | 'allDay'>): string {
   if (!e.end) return '';
+  if (e.allDay) return endsLater(e) ? t('time.untilLower', { date: short().format(new Date(e.end)) }) : '';
   const start = new Date(e.start);
   const end = new Date(e.end);
   if (end.getTime() - start.getTime() > 24 * 3_600_000) return t('time.untilLower', { date: short().format(end) });
   return t('time.untilLower', { date: time().format(end) });
+}
+
+/** Does an all-day event run past its first day? (`end` is 23:59 of the last day.) */
+function endsLater(e: Pick<TbilisiEvent, 'start' | 'end'>): boolean {
+  return Date.parse(e.end!) - Date.parse(e.start) > 24 * 3_600_000 - 5 * 3_600_000;
 }

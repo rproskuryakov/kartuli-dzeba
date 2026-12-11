@@ -164,6 +164,7 @@ def to_row(e: SourceEvent) -> dict[str, Any]:
         "categories": categories_for(e.source, e.source_category, _any_lang(e.title)),
         "starts_at": e.start,
         "ends_at": e.end,
+        "all_day": e.all_day,
         "venue_en": e.venue.get("en"),
         "venue_ka": e.venue.get("ka"),
         "venue_ru": e.venue.get("ru"),
@@ -223,6 +224,7 @@ def upsert_events(conn: psycopg.Connection, events: Iterable[SourceEvent]) -> Up
     languages first, so each row is written once."""
     result = UpsertResult()
     rows = []
+    conn.execute("ALTER TABLE events ADD COLUMN IF NOT EXISTS all_day boolean NOT NULL DEFAULT false")
     for e in merge_languages(events):
         if not any(e.title.values()):
             result.skipped += 1

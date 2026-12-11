@@ -42,7 +42,8 @@ def select_events(records: Iterable[SourceEvent], now: datetime) -> Selection:
     for e in merge_languages(records):
         if e.geo is None and (geo := venue_geo(e)):
             e = replace(e, geo=geo)
-        if e.start < now:
+        # A several-day event (all-day) is still on until its last day, though it has started.
+        if (e.end if e.all_day and e.end else e.start) < now:
             out.past += 1
         elif in_tbilisi(e) is False:
             out.elsewhere += 1

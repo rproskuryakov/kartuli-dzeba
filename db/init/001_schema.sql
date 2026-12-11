@@ -24,6 +24,7 @@ CREATE TABLE events (
   categories      text[] NOT NULL DEFAULT '{}',  -- ours, from CATEGORIES in src/data/events.ts; first is primary
   starts_at       timestamptz NOT NULL,
   ends_at         timestamptz,
+  all_day         boolean NOT NULL DEFAULT false,  -- dates only: starts_at is 05:00 of the first day, ends_at 23:59 of the last
 
   venue_en        text,
   venue_ka        text,

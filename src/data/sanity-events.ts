@@ -8,7 +8,7 @@ import { CATEGORIES, DISTRICTS, type BookingKind, type Category, type District, 
 
 /** Published `event` documents; drafts are invisible without a token. */
 export const SANITY_EVENTS_QUERY = `*[_type == "event" && defined(start)]{
-  _id, title, titleKa, placement, sourceUrl, start, end, moreStarts, venue, district, categories, tags,
+  _id, title, titleKa, placement, sourceUrl, start, end, allDay, moreStarts, venue, district, categories, tags,
   priceGel, description, soldOut, booking, "image": image{ "url": asset->url, alt }
 } | order(start asc)`;
 
@@ -20,6 +20,7 @@ export interface SanityEventDoc {
   sourceUrl?: string | null;
   start?: string | null;
   end?: string | null;
+  allDay?: boolean | null;
   moreStarts?: string[] | null;
   venue?: string | null;
   district?: string | null;
@@ -35,10 +36,17 @@ export interface SanityEventDoc {
 const KINDS: readonly BookingKind[] = ['tickets', 'booking', 'registration'];
 const HOUR = 3_600_000;
 
+/** An all-day document keeps its dates only: 05:00 on the first day to 23:59 on the last (see `TbilisiEvent.allDay`). */
+function allDayDates(d: SanityEventDoc): SanityEventDoc {
+  const day = (iso: string) => tbilisiIso(iso).slice(0, 10);
+  return { ...d, moreStarts: [], start: `${day(d.start!)}T05:00:00+04:00`, end: `${day(d.end || d.start!)}T23:59:00+04:00` };
+}
+
 /** One event per document; sessions that have ended are dropped, and so is an event with none left. */
 export function sanityToEvents(docs: SanityEventDoc[], now: Date): { event: TbilisiEvent; sourceUrl?: string }[] {
   const out: { event: TbilisiEvent; sourceUrl?: string }[] = [];
-  for (const d of docs) {
+  for (const doc of docs) {
+    const d = doc.allDay && doc.start ? allDayDates(doc) : doc;
     if (!d.title?.trim() || !d.start) continue;
     const primaryEnd = d.end ? Date.parse(d.end) : Date.parse(d.start) + 3 * HOUR;
     const sessions = [{ start: d.start, end: primaryEnd }]
@@ -63,6 +71,7 @@ export function sanityToEvents(docs: SanityEventDoc[], now: Date): { event: Tbil
     // An end time belongs to a single session.
     if (sessions.length === 1 && d.end && next.start === d.start) event.end = tbilisiIso(d.end);
     if (sessions.length > 1) event.moreStarts = sessions.slice(1).map((s) => tbilisiIso(s.start));
+    if (d.allDay) event.allDay = true;
     if (d.soldOut) event.soldOut = true;
     if (d.placement === 'featured') event.featured = true;
     if (d.image?.url) event.image = { url: `${d.image.url}?w=1200&auto=format`, alt: d.image.alt ?? '' };

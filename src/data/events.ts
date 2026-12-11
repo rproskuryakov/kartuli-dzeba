@@ -59,6 +59,13 @@ export interface TbilisiEvent {
   start: string;
   /** Omitted for ordinary events; they are taken to last three hours. */
   end?: string;
+  /**
+   * The event has dates but no clock time (a festival, a market, an exhibition). By convention
+   * `start` is 05:00 Tbilisi time on the first day, where the site's day begins, and `end` is
+   * 23:59 on the last day, so day grouping and date filters need no special case. Cards show
+   * "All day" or the last day instead of a time.
+   */
+  allDay?: boolean;
   /** Lowest ticket price in lari; 0 means free, null means the source gave no price. */
   priceGel: number | null;
   /** May be empty: crawled events carry no description, only a link to the source. */

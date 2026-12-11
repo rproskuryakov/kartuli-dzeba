@@ -13,7 +13,7 @@ interface Props {
 }
 
 const { event, eager = false } = Astro.props;
-const ongoing = Boolean(event.end) && Date.parse(event.end!) - Date.parse(event.start) > 86_400_000;
+const ongoing = Boolean(event.end) && Date.parse(event.end!) - Date.parse(event.start) > 86_400_000 && !event.allDay;
 const titleId = `title-${event.id}`;
 const booking = event.booking;
 const walkIn = event.priceGel === 0 ? 'No booking needed' : 'Pay at the door';
@@ -33,7 +33,7 @@ const place = [event.venue, event.district].filter(Boolean).join(', ');
   <div class="card-body">
     <h3 class="card-title" id={titleId}><a href={eventPath(event)}>{event.title}</a></h3>
     {event.titleKa && <p class="card-ka" lang="ka">{event.titleKa}</p>}
-    <p class="card-meta" data-fmt="meta" data-iso={event.start} data-end={event.end} data-place={place}>{cardMeta(event, place)}</p>
+    <p class="card-meta" data-fmt="meta" data-iso={event.start} data-end={event.end} data-allday={event.allDay ? "1" : undefined} data-place={place}>{cardMeta(event, place)}</p>
     {more > 0 && <p class="card-more" data-i18n="card.more" data-n={more}>+{more} more {more === 1 ? 'date' : 'dates'}</p>}
     {event.description && <p class="card-desc">{event.description}</p>}
     <ul class="card-cats">

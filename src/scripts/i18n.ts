@@ -53,7 +53,7 @@ export function applyDom(root: ParentNode = document): void {
     if (el.dataset.fmt === 'long') {
       el.textContent = dtf({ weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(new Date(iso));
     } else if (el.dataset.fmt === 'meta') {
-      el.textContent = cardMeta({ start: iso, end: el.dataset.end }, el.dataset.place ?? '');
+      el.textContent = cardMeta({ start: iso, end: el.dataset.end, allDay: el.dataset.allday === '1' }, el.dataset.place ?? '');
     } else {
       el.textContent = `${dayLabel(iso)}, `;
     }

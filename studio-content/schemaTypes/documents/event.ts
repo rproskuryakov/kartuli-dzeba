@@ -104,6 +104,15 @@ export const event = defineType({
       validation: (r) => r.required(),
     }),
     defineField({
+      name: 'allDay',
+      title: 'All day',
+      description:
+        'For a festival, market or exhibition with dates but no clock time. Only the dates of Starts and Ends are used; the site shows no time.',
+      type: 'boolean',
+      group: 'main',
+      initialValue: false,
+    }),
+    defineField({
       name: 'end',
       title: 'Ends',
       description: 'Leave empty for an ordinary event; it is taken to last three hours.',

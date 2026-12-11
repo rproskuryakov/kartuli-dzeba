@@ -18,6 +18,7 @@ export interface EventRow {
   categories: string[];
   starts_at: Date | string;
   ends_at: Date | string | null;
+  all_day?: boolean;
   venue_en: string | null;
   venue_ka: string | null;
   venue_ru: string | null;
@@ -159,6 +160,7 @@ export function rowsToEvents(rows: EventRow[], now: Date): TbilisiEvent[] {
     if (district) event.district = district;
     // An end time belongs to a single session; across several it would be one run-on event.
     if (sessions.length === 1 && next.end && next.end > next.start) event.end = tbilisiIso(next.end);
+    if (r.all_day) event.allDay = true;
     if (sessions.length > 1) event.moreStarts = sessions.slice(1).map((s) => tbilisiIso(s.start));
     if (sessions.every((s) => s.row.sold_out)) event.soldOut = true;
     if (r.organizer) event.organizer = r.organizer;

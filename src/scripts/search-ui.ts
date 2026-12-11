@@ -356,8 +356,8 @@ function select(id: string, { open = true } = {}) {
   const x = feed.extras[id] ?? {};
   const start = new Date(e.start);
   const today = dayKey(new Date(now.getTime() + 5 * 3_600_000)) === dayKey(start);
-  const long = Boolean(e.end) && Date.parse(e.end!) - start.getTime() > 86_400_000;
-  const when = long ? t('pv.nowOn', { range: timeLabel(e).toLowerCase() }) : `${today ? t('day.today') : dayFormat().format(start)} ${startLabel(e)}`;
+  const long = Boolean(e.end) && Date.parse(e.end!) - start.getTime() > 86_400_000 && !e.allDay;
+  const when = long ? t('pv.nowOn', { range: timeLabel(e).toLowerCase() }) : e.allDay ? `${today ? t('day.today') : dayFormat().format(start)}, ${timeLabel(e).toLowerCase()}` : `${today ? t('day.today') : dayFormat().format(start)} ${startLabel(e)}`;
   const more = e.moreStarts?.length ?? 0;
   const cats = e.categories.map((c) => CATEGORIES[c].label).join(', ');
   const place = [e.venue, e.district && districtLabel(e.district)].filter(Boolean).join(', ');

@@ -11,6 +11,13 @@ function utcStamp(date: Date): string {
   return date.toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '');
 }
 
+/** An all-day event as calendar dates: the first day, and the day after the last (the end is exclusive). */
+function dayRange(e: TbilisiEvent): [string, string] {
+  const compact = (iso: string) => iso.slice(0, 10).replace(/-/g, '');
+  const lastDay = Date.parse(`${(e.end ?? e.start).slice(0, 10)}T00:00:00Z`);
+  return [compact(e.start), compact(new Date(lastDay + 86_400_000).toISOString())];
+}
+
 function location(e: TbilisiEvent): string {
   return [e.venue, e.district, 'Tbilisi', 'Georgia'].filter(Boolean).join(', ');
 }
@@ -66,8 +73,9 @@ export function toIcs(e: TbilisiEvent, stamp: Date): string {
     'BEGIN:VEVENT',
     `UID:${e.id}@kartuli-dzeba`,
     `DTSTAMP:${utcStamp(stamp)}`,
-    `DTSTART:${utcStamp(new Date(e.start))}`,
-    `DTEND:${utcStamp(eventEnd(e))}`,
+    ...(e.allDay
+      ? [`DTSTART;VALUE=DATE:${dayRange(e)[0]}`, `DTEND;VALUE=DATE:${dayRange(e)[1]}`]
+      : [`DTSTART:${utcStamp(new Date(e.start))}`, `DTEND:${utcStamp(eventEnd(e))}`]),
     `SUMMARY:${escapeText(summary)}`,
     `LOCATION:${escapeText(location(e))}`,
     `DESCRIPTION:${escapeText(details(e))}`,
@@ -82,7 +90,7 @@ export function googleCalendarUrl(e: TbilisiEvent): string {
   const params = new URLSearchParams({
     action: 'TEMPLATE',
     text: e.title,
-    dates: `${utcStamp(new Date(e.start))}/${utcStamp(eventEnd(e))}`,
+    dates: e.allDay ? dayRange(e).join('/') : `${utcStamp(new Date(e.start))}/${utcStamp(eventEnd(e))}`,
     ctz: 'Asia/Tbilisi',
     location: location(e),
     details: details(e),

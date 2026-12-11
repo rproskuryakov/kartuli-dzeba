@@ -42,6 +42,9 @@ class SourceEvent:
     source_category: str | None = None
     #: Left out when the source gives no end, or gives the start again.
     end: datetime | None = None
+    #: Dates only, no clock time (a festival or market). Then `start` is 05:00 Tbilisi time on the first
+    #: day, where the site's day begins, and `end` is 23:59 on the last day.
+    all_day: bool = False
     #: The venue's street address, when the source gives one; it tells Tbilisi from other cities.
     venue_address: LocalizedText | None = None
     geo: Geo | None = None
