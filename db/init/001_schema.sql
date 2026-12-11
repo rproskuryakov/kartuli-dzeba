@@ -39,6 +39,7 @@ CREATE TABLE events (
   status          text NOT NULL DEFAULT 'scheduled'
                   CHECK (status IN ('scheduled', 'cancelled', 'postponed', 'rescheduled')),
   image_url       text,
+  organizer       text,                          -- as the source shows it (biletebi.ge only)
   description_en  text,                          -- plain text from the source's page, per language
   description_ka  text,
   description_ru  text,

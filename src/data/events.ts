@@ -62,6 +62,8 @@ export interface TbilisiEvent {
    * events). `alt` is empty for decorative placeholder art; a real photo needs a description.
    */
   image?: { file: string; alt: string } | { url: string; alt: string };
+  /** Who puts the event on, when the source says (crawled events from biletebi.ge). */
+  organizer?: string;
   /** Tickets are gone. The event stays listed, with its link. */
   soldOut?: boolean;
   /**

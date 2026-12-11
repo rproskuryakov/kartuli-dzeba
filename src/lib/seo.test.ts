@@ -27,6 +27,12 @@ test('unknown price without booking gives no offer; a booking link gives a price
   assert.equal(sold.offers.availability, 'https://schema.org/SoldOut');
 });
 
+test('organizer is marked up when known', () => {
+  const e = { ...EVENTS[0]!, organizer: 'Basti-bubu' };
+  assert.deepEqual((eventJsonLd(e, site) as any).organizer, { '@type': 'Organization', name: 'Basti-bubu' });
+  assert.equal((eventJsonLd({ ...e, organizer: undefined }, site) as any).organizer, undefined);
+});
+
 test('summary states place, time zone and price', () => {
   const text = eventSummary({ ...EVENTS[0]!, priceGel: 0 });
   assert.match(text, /Tbilisi time/);

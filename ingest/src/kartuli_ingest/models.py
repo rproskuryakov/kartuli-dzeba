@@ -48,5 +48,7 @@ class SourceEvent:
     price_min_gel: float | None = None
     price_max_gel: float | None = None
     image_url: str | None = None
+    #: The organizer's name as the source shows it (biletebi.ge only; tkt.ge gives none).
+    organizer: str | None = None
     #: Plain text, one language per key, as the source writes it. Cleaned by `clean_description`.
     description: LocalizedText | None = None

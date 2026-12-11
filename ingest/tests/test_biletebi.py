@@ -132,6 +132,13 @@ def test_event_data_gives_one_record_per_showtime():
     assert second.sold_out is True
 
 
+def test_organizer_comes_from_the_visible_line_not_the_json_ld_slug():
+    html_line = '<span>Organizer: <span data-testid="organizer">Basti &amp; Bubu</span></span>'
+    with_org = EN_PAGE.replace("</body>", html_line + "</body>")
+    assert {r.organizer for r in parse_event_page(with_org, EN_URL)} == {"Basti & Bubu"}
+    assert {r.organizer for r in parse_event_page(EN_PAGE, EN_URL)} == {None}
+
+
 def test_georgian_and_english_pages_merge():
     merged = merge_languages(parse_event_page(EN_PAGE, EN_URL) + parse_event_page(KA_PAGE, KA_URL))
     assert len(merged) == 2

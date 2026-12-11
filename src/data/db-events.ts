@@ -26,6 +26,7 @@ export interface EventRow {
   price_min_gel: number | string | null;
   sold_out: boolean;
   image_url: string | null;
+  organizer?: string | null;
   description_en?: string | null;
   description_ka?: string | null;
   description_ru?: string | null;
@@ -103,6 +104,7 @@ function mergeSellers(events: { event: TbilisiEvent; source: string }[]): Tbilis
     if (twin.event.priceGel === null) twin.event.priceGel = loser.priceGel;
     if (!twin.event.description && loser.description) twin.event.description = loser.description;
     if (!twin.event.image && loser.image) twin.event.image = loser.image;
+    if (!twin.event.organizer && loser.organizer) twin.event.organizer = loser.organizer;
     if (!twin.event.district && loser.district) twin.event.district = loser.district;
   }
   return out.map((i) => i.event);
@@ -159,6 +161,7 @@ export function rowsToEvents(rows: EventRow[], now: Date): TbilisiEvent[] {
     if (sessions.length === 1 && next.end && next.end > next.start) event.end = tbilisiIso(next.end);
     if (sessions.length > 1) event.moreStarts = sessions.slice(1).map((s) => tbilisiIso(s.start));
     if (sessions.every((s) => s.row.sold_out)) event.soldOut = true;
+    if (r.organizer) event.organizer = r.organizer;
     if (r.image_url) event.image = { url: r.image_url, alt: '' };
     events.push({ event, source: r.source });
   }

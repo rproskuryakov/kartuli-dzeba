@@ -132,6 +132,7 @@ def to_row(e: SourceEvent) -> dict[str, Any]:
         "sold_out": e.sold_out,
         "status": e.status,
         "image_url": e.image_url,
+        "organizer": e.organizer,
         "description_en": (e.description or {}).get("en"),
         "description_ka": (e.description or {}).get("ka"),
         "description_ru": (e.description or {}).get("ru"),
@@ -144,7 +145,7 @@ _UPDATED = [c for c in COLUMNS if c not in ("source", "source_id")]
 #: title or venue name that an earlier crawl found.
 _KEEP_IF_MISSING = {
     "title_en", "title_ka", "title_ru", "venue_en", "venue_ka", "venue_ru",
-    "venue_address", "lat", "lng", "district", "image_url",
+    "venue_address", "lat", "lng", "district", "image_url", "organizer",
     "description_en", "description_ka", "description_ru",
 }
 

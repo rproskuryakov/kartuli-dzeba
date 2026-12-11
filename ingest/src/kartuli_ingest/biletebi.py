@@ -18,6 +18,7 @@ Times on the site are UTC and are converted to Tbilisi time (UTC+4) here.
 
 from __future__ import annotations
 
+import html
 import json
 import re
 from dataclasses import dataclass
@@ -228,12 +229,23 @@ class _PageEvent:
     description: str | None = None
     end: datetime | None = None
     geo: Geo | None = None
+    organizer: str | None = None
     #: Tickets are not on sale yet. The site then reports a minimum price of 0.
     sale_not_started: bool = False
 
 
 _INLINE_LD_RE = re.compile(r'"id":"event-jsonld"[^{]*"dangerouslySetInnerHTML":\{"__html":("(?:[^"\\]|\\.)*")')
 _SCRIPT_LD_RE = re.compile(r'<script[^>]*type="application/ld\+json"[^>]*>(.*?)</script>', re.DOTALL)
+
+
+_ORGANIZER_RE = re.compile(r'data-testid="organizer"[^>]*>([^<]*)<')
+
+
+def find_organizer(page: str) -> str | None:
+    """The organizer's name from the page's visible "Organizer:" line. The JSON-LD one is an
+    internal slug ("org-basti-bubu"), so it is not used."""
+    m = _ORGANIZER_RE.search(page)
+    return text(html.unescape(m.group(1))) if m else None
 
 
 def find_json_ld_event(page: str, rows: dict[str, str], flight: str) -> dict[str, Any] | None:
@@ -351,6 +363,7 @@ def parse_event_page(page: str, url: str) -> list[SourceEvent]:
     event = (_from_event_data(data, ld) if isinstance(data, dict) else None) or (_from_json_ld(ld) if ld else None)
     if not event:
         return []
+    event.organizer = find_organizer(page)
     if isinstance(data, dict) and data.get("saleIsNotStarted") is True:
         event.sale_not_started = True
 
@@ -377,6 +390,7 @@ def parse_event_page(page: str, url: str) -> list[SourceEvent]:
             price_max_gel=price(s.price_max, s),
             image_url=event.image_url,
             geo=event.geo,
+            organizer=event.organizer,
             description={ref.lang: event.description} if event.description else None,
         )
         for s in event.sessions

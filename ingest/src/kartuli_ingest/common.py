@@ -176,7 +176,7 @@ def merge_languages(records: Iterable[SourceEvent]) -> list[SourceEvent]:
             seen.venue_address = _merge_text(seen.venue_address or {}, r.venue_address)
         if r.description:
             seen.description = _merge_text(seen.description or {}, r.description)
-        for name in ("end", "price_min_gel", "price_max_gel", "image_url", "geo", "source_category"):
+        for name in ("end", "price_min_gel", "price_max_gel", "image_url", "organizer", "geo", "source_category"):
             if getattr(seen, name) is None:
                 setattr(seen, name, getattr(r, name))
     return list(by_id.values())
