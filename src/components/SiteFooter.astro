@@ -1,6 +1,6 @@
 ---
 /** The footer shared by every page. `live` says whether the page shows crawled events or demo data. */
-import { SITE_NAME, SITE_NAME_KA, SUPPORT_LINKS } from '../config.ts';
+import { SITE_NAME, SITE_NAME_KA, SUPPORT_LINKS, TELEGRAM_CHANNEL } from '../config.ts';
 
 interface Props {
   live?: boolean;
@@ -30,6 +30,11 @@ const year = new Date().getFullYear();
       <ul>
         <li><a href="/" data-i18n="foot.all">All events</a></li>
         <li><a href="/submit" data-i18n="foot.submit">Submit an event</a></li>
+        <li>
+          <a href={TELEGRAM_CHANNEL.url} target="_blank" rel="noopener">
+            <span data-i18n="foot.telegram">Telegram channel</span><span class="visually-hidden"> <span data-i18n="newTab">(opens in a new tab)</span></span>
+          </a>
+        </li>
       </ul>
     </nav>
 

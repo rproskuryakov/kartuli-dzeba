@@ -8,7 +8,9 @@
  * Settings (environment, or `.env` when run with --env-file):
  *   TELEGRAM_BOT_TOKEN   from @BotFather; the bot must be an admin of the channel with "Post messages"
  *   TELEGRAM_CHAT_ID     the channel, e.g. @kartulidzieba
- *   SITE_URL             default https://www.kartulidzeba.app
+ *   SITE_URL             the address links point to; default https://www.kartulidzeba.app
+ *   DATA_URL             where events.json is read from; default SITE_URL. GitHub's runners are refused
+ *                        by the site's bot protection, so the workflow reads the workers.dev address.
  */
 import { formatDigest, pickDigest, type DigestKind, type FeedEvent } from '../src/lib/digest.ts';
 
@@ -20,7 +22,8 @@ if (kind !== 'today' && kind !== 'weekend') {
 }
 const site = (process.env.SITE_URL || 'https://www.kartulidzeba.app').replace(/\/$/, '');
 
-const res = await fetch(`${site}/events.json`, { headers: { 'User-Agent': 'kartuli-dzieba-digest/1.0' } });
+const dataSite = (process.env.DATA_URL || site).replace(/\/$/, '');
+const res = await fetch(`${dataSite}/events.json`, { headers: { 'User-Agent': 'kartuli-dzieba-digest/1.0' } });
 if (!res.ok) {
   console.error(`events.json answered ${res.status}`);
   process.exit(1);

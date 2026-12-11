@@ -9,6 +9,9 @@ export const SUPPORT_LINKS = [
   { name: 'Patreon', url: 'https://www.patreon.com/' },
 ] as const;
 
+/** The Telegram channel; the digest bot posts there (see `scripts/telegram-digest.ts`). */
+export const TELEGRAM_CHANNEL = { name: 'Telegram', url: 'https://t.me/kartulidzieba' } as const;
+
 export const SITE_NAME = 'kartuli dzieba';
 /** The name in Georgian, shown beside the Latin one. */
 export const SITE_NAME_KA = 'ქართული ძიება';

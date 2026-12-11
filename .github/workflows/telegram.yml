@@ -30,6 +30,8 @@ jobs:
     env:
       TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
       TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+      # The site's bot protection refuses GitHub's runners on the public domain; links still use it.
+      DATA_URL: https://kartulidzeba.noisyrave.workers.dev
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v4
