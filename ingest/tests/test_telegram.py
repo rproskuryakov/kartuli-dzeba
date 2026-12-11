@@ -147,3 +147,89 @@ def test_save_items_skips_known_drafts():
 
     assert save_items(Sanity("token", send=send), items) == 1
     assert doc_id(items[1]).encode() in sent[0] and doc_id(items[0]).encode() not in sent[0]
+
+
+# --- Gemini ---------------------------------------------------------------------------------------
+
+from kartuli_ingest.news import GeminiError  # noqa: E402
+from kartuli_ingest.telegram import Guess, gemini_guesses, parse_guesses  # noqa: E402
+
+
+def test_guesses_keep_only_known_vocabulary():
+    answer = {
+        "items": [
+            {"id": 0, "categories": ["comedy", "made-up", "comedy"], "district": "Vera", "city": "tbilisi", "venue": None},
+            {"id": 1, "categories": ["music"], "district": "Atlantis", "city": "nonsense", "venue": "  "},
+            {"id": 7, "categories": ["music"], "district": None, "city": "tbilisi", "venue": None},  # no such item
+            {"id": 0, "categories": ["film"], "district": None, "city": "tbilisi", "venue": None},  # repeated id
+        ]
+    }
+    guesses = parse_guesses(answer, {0, 1})
+    assert guesses[0] == Guess(["comedy"], "Vera", "tbilisi", None)
+    assert guesses[1] == Guess(["music"], None, "unknown", None)
+    assert set(guesses) == {0, 1}
+
+
+def test_a_malformed_answer_raises():
+    import pytest
+
+    with pytest.raises(GeminiError):
+        parse_guesses({"nope": []}, {0})
+
+
+def reply(answer):
+    import json
+
+    return {"candidates": [{"content": {"parts": [{"text": json.dumps(answer)}]}}]}
+
+
+def test_gemini_failure_never_leaks_the_key():
+    import pytest
+
+    item = parse_roundup(post(ROUNDUP), TODAY)[0]
+
+    def boom(request):
+        raise OSError("secret-key in headers")
+
+    with pytest.raises(GeminiError) as err:
+        gemini_guesses([item], "secret-key", fetch_json=boom)
+    assert "secret-key" not in str(err.value)
+
+
+def test_drafts_take_gemini_fields_and_skip_other_cities():
+    items = parse_roundup(post(ROUNDUP), TODAY)
+    seen = []
+
+    def send(request):
+        if request.data is None:
+            return {"result": []}
+        seen.append(request.data)
+        return {}
+
+    def fake_gemini(request):
+        import json
+
+        sent = json.loads(request.data)["contents"][0]["parts"][0]["text"]
+        assert "Quiz night" in sent
+        return reply({"items": [
+            {"id": 0, "categories": ["nightlife"], "district": "Vera", "city": "tbilisi", "venue": None},
+            {"id": 3, "categories": ["comedy"], "district": None, "city": "elsewhere", "venue": None},
+            {"id": 4, "categories": ["art"], "district": None, "city": "unknown", "venue": "Mystery Hall"},
+        ]})
+
+    import kartuli_ingest.telegram as telegram
+
+    original = telegram.gemini_guesses
+    telegram.gemini_guesses = lambda items, key, **kw: original(items, key, fetch_json=fake_gemini)
+    try:
+        made = telegram.save_items(Sanity("token", send=send), items, "key")
+    finally:
+        telegram.gemini_guesses = original
+    import json
+
+    docs = [m["createIfNotExists"] for m in json.loads(seen[0])["mutations"]]
+    assert made == len(docs) == 4  # the item Gemini placed elsewhere is not saved
+    by_title = {d["title"]: d for d in docs}
+    assert by_title["Quiz night"]["categories"] == ["nightlife"] and by_title["Quiz night"]["district"] == "Vera"
+    assert "Open mic" not in by_title
+    assert by_title["Mystery show"]["venue"] == "Mystery Hall"

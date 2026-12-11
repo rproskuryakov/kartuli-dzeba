@@ -75,4 +75,6 @@ jobs:
         env:
           # Drafts go to Sanity, like the news watcher's.
           SANITY_WRITE_TOKEN: ${{ secrets.SANITY_WRITE_TOKEN }}
+          # Optional: with it Gemini fills in each draft's category and district.
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
         run: uv run python -m kartuli_ingest.telegram
