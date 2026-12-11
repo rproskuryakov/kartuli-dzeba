@@ -22,6 +22,7 @@ export const GET: APIRoute = async ({ site }) => {
       categories: e.categories,
       priceGel: e.priceGel,
       soldOut: e.soldOut ?? false,
+      featured: e.featured ?? false,
       summary: eventSummary(e),
       url: absoluteUrl(site!, eventPath(e)),
       bookingUrl: e.booking?.url,

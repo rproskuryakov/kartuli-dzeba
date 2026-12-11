@@ -1,0 +1,51 @@
+# Posts the "today" and "this weekend" digests to the Telegram channel, built from the live
+# site's events.json (so the digest is only as fresh as the last deploy of the site).
+#
+# Needs two repository secrets: TELEGRAM_BOT_TOKEN (from @BotFather; the bot must be an admin of
+# the channel with "Post messages") and TELEGRAM_CHAT_ID (e.g. @kartulidzieba). Until both are
+# set, runs only print a notice. Run it by hand with "dry run" ticked to preview a post.
+name: telegram
+
+on:
+  schedule:
+    - cron: "3 5 * * *" # 09:03 Tbilisi every day: today
+    - cron: "7 8 * * 4" # 12:07 Tbilisi on Thursdays: the weekend
+  workflow_dispatch:
+    inputs:
+      kind:
+        description: "today or weekend"
+        default: "today"
+      dry_run:
+        description: "Print the message without posting (true/false)"
+        default: "true"
+
+concurrency:
+  group: telegram
+  cancel-in-progress: false
+
+jobs:
+  post:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+      TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Post
+        env:
+          SCHEDULE: ${{ github.event.schedule }}
+          KIND_INPUT: ${{ inputs.kind }}
+          DRY_RUN: ${{ inputs.dry_run }}
+        run: |
+          if [ -n "$SCHEDULE" ]; then
+            case "$SCHEDULE" in "7 8 * * 4") kind=weekend ;; *) kind=today ;; esac
+            node scripts/telegram-digest.ts "$kind"
+          elif [ "$DRY_RUN" = "false" ]; then
+            node scripts/telegram-digest.ts "$KIND_INPUT"
+          else
+            node scripts/telegram-digest.ts "$KIND_INPUT" --dry-run
+          fi

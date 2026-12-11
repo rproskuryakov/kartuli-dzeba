@@ -96,7 +96,50 @@ Four phases, each shippable on its own. Sizes are rough: S under half a day, M a
 
 The site already loads `Analytics.astro`; check which events it records before adding any.
 
-## 7. Left out
+## 7. Growth, SEO and community (added 2026-12-11)
+
+Input: a growth and SEO analysis pasted into the conversation. I checked what the site and code can confirm; claims about other sites (the Expat Community's subscriber count, Reddit, Instagram habits) are not verified, and the "new sources" it mentions from an earlier answer are not in this conversation.
+
+### 7.1 What holds up, and what I found
+
+| Claim | Finding |
+|---|---|
+| 489 URLs in the sitemap | 488 now: 470 events, 10 districts, 6 categories, home, submit. Matches |
+| AI crawlers are welcome, `llms.txt` and `events.json` exist | True (`robots.txt.ts` names 8 bots) |
+| Event pages are thin copies of seller text | Partly. Crawled descriptions are the sellers' own words. Phase 1 now shows them instead of a generated sentence, but the page is still mostly facts. Real original text is the gap |
+| Past events leave dead pages | **True and worse than described.** Pages are built from the upcoming feed only, so an event's page disappears (404) once it ends, and Google keeps the old URL until it drops it. Needs handling (7.2 item 1) |
+| Only the "summary" Twitter card on the home page; no per-event og:image | True for events without a source picture: `Seo.astro` sets `og:image` only when the event has an image URL. Cinemas and some crawled events have none, so shares show no picture. A generated share image would fix it |
+| Cloudflare challenged a plain request | **Not reproduced.** A plain curl and the Telegram, WhatsApp, Facebook and Twitter bots all got 200 on an event page. Their fetch tool's IP was probably challenged. Still worth a look at the zone's bot-fight settings |
+| Non-www redirect | `kartulidzeba.app` and `www.kartulidzeba.app` both answer 200 with no redirect. The canonical tag points at www, which limits the damage, but a 301 is cleaner |
+| "Going" button with Telegram login | Conflicts with the MVP rule of no accounts. Parked until there is demand |
+| Georgian and Russian versions for SEO | The EN / KA / RU switch is client-side only, so search engines index English only. Real language URLs and `hreflang` are a larger job; later |
+
+### 7.2 Plan
+
+**Now (small, mostly outside the visual redesign)**
+1. **Past events:** keep building pages for events that ended in the last 30 days, with an "This event has ended" notice and links to similar upcoming events (reuses Phase 3's "similar events"). Beyond 30 days let them 404.
+2. **301 non-www to www** (a Cloudflare redirect rule, no code).
+3. **Share image per event:** a generated card (title, date, venue, category colour) used as `og:image` when there is no picture; also fixes the home page card. Needs an image-generation step at build time; scope before starting.
+4. **Search Console and Bing:** submit the sitemap, run the Rich Results Test on one event page, and watch the warnings I fixed earlier (organizer and offers) clear.
+5. **Link the Telegram channel** @kartulidzeba from the footer and the header menu (a "Follow" item beside "Tip me").
+
+**Telegram (started today)**
+6. **Bot that posts to @kartulidzieba:** a daily "tonight" post and a Thursday "this weekend" post, built from the site's own `events.json` so every link is valid. Code is in `scripts/telegram-digest.ts` and `src/lib/digest.ts`; the schedule is `.github/workflows/telegram.yml`. It posts only when the bot token and channel are configured.
+7. **Curated picks:** once a week, a person adds a line on who each pick suits (first-timers, solo, no Georgian needed). The `placement: featured` Studio documents are the natural place; the digest should prefer them.
+
+**Content and pages (after Phase 2)**
+8. **"This weekend" and "Tonight" pages**, plus month pages ("Tbilisi events December 2026") and category-by-district combinations. These are relative to today, so the site must be rebuilt daily. Deploys are manual today; a scheduled GitHub Action that builds and deploys (needs a Cloudflare API token secret) is a prerequisite.
+9. **Original text:** venue pages (Phase 4), a language note on each event (English, Georgian, no language needed), and a few evergreen guides. The guides are the Articles work that is parked for now.
+10. **Organiser pages and a "listed on kartuli dzieba" badge** as a submissions growth loop. Needs an organiser field the site already stores for biletebi events.
+
+**Sources**
+11. The analysis suggests adding tbilisievents.ge, calendar.ge and an expat Telegram channel as sources. Those are other aggregators or chat feeds: their listings are someone else's curation, and each needs its terms and robots rules read first. Prefer primary sources (venues, organisers, free-event hosts) and ask owners for a feed. Each would be its own adapter in `ingest/`.
+
+**Promotion (not code):** post the weekly digest in English-language Tbilisi chats where the rules allow it; QR flyers in hostels and coworking spaces; tell each organiser their event is listed; offer an embeddable "this week" widget in exchange for a link.
+
+**Measure:** weekly Telegram subscribers, link clicks from the channel, submissions, returning visitors. Do not build a forum until people ask for one.
+
+## 8. Left out
 
 - **Guides / articles.** Parked, as asked. The review's article ideas (weekend picks, seasonal guides, venue guides) remain in the review file; Phase 4's venue pages and the Telegram digest are the natural hubs for them later.
 - **Performer pages, resale prices and seller comparison** (mertskhali.ge, soon.ge): need data we do not have.
