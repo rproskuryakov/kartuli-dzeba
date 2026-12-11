@@ -5,7 +5,7 @@
  * home page, so replace it with your own Patreon page address.
  */
 export const SUPPORT_LINKS = [
-  { name: 'Boosty', url: 'https://boosty.to/noisyrave' },
+  { name: 'Boosty', url: 'https://boosty.to/noisyrave/donate' },
   { name: 'Patreon', url: 'https://www.patreon.com/' },
 ] as const;
 
