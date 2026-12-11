@@ -2,6 +2,8 @@
 
 from datetime import date, datetime, timedelta, timezone
 
+import pytest
+
 from kartuli_ingest.news import Sanity
 from kartuli_ingest.telegram import (
     Post,
@@ -324,3 +326,43 @@ def test_items_that_come_with_categories_keep_them_over_gemini_guesses():
         [announcement()], "Hall", TODAY,
     )[0]
     assert event_draft(item, Guess(["music"], "Vera", "tbilisi", None))["categories"] == ["talks"]
+
+
+# --- club listings by weekday (@tbiraving) -------------------------------------------------------
+
+def _lineup_post(published="2026-12-10T12:00:00+04:00"):
+    return Post("tbiraving", 3623, datetime.fromisoformat(published), "Thursday\n\n🤍 Birja² // apexwin / free")
+
+
+def test_lineup_weekday_becomes_the_first_such_day_from_the_post_and_has_no_hour():
+    from kartuli_ingest.telegram import parse_lineup_events
+
+    answer = {"posts": [{"id": 0, "events": [
+        {"venue": "Birja²", "title": "Birja² // apexwin", "lineup": "apexwin / free", "weekday": 3, "price_gel": 0},
+        {"venue": "Mtkvarze", "title": "Mtkvarze // Dj", "weekday": 4, "hour": 23, "minute": 0},
+        {"venue": "", "title": "no venue", "weekday": 4},
+        {"venue": "Bassiani", "title": "no day"},
+    ]}]}
+    a, b = parse_lineup_events(answer, [_lineup_post()], today=date(2026, 12, 10))
+    assert a.start.date() == date(2026, 12, 10) and a.all_day and a.categories == ["nightlife"] and a.description == "apexwin / free"
+    assert b.start.date() == date(2026, 12, 11) and not b.all_day and b.start.hour == 23
+
+
+def test_lineup_nights_already_past_are_dropped_and_a_confused_answer_raises():
+    from kartuli_ingest.telegram import parse_lineup_events
+
+    answer = {"posts": [{"id": 0, "events": [{"venue": "Birja²", "title": "x", "weekday": 3}]}]}
+    assert parse_lineup_events(answer, [_lineup_post()], today=date(2026, 12, 11)) == []
+    with pytest.raises(GeminiError):
+        parse_lineup_events("nonsense", [_lineup_post()])
+
+
+def test_an_all_day_draft_carries_the_flag_and_matches_a_crawled_event_of_the_same_day():
+    from kartuli_ingest.telegram import parse_lineup_events
+
+    answer = {"posts": [{"id": 0, "events": [{"venue": "Birja²", "title": "Birja² // apexwin", "weekday": 3}]}]}
+    [item] = parse_lineup_events(answer, [_lineup_post()], today=date(2026, 12, 10))
+    assert event_draft(item)["allDay"] is True
+    late = datetime(2026, 12, 10, 23, 30, tzinfo=timezone(timedelta(hours=4)))
+    assert is_crawled_duplicate(item, [(["Techno night"], ["Birja"], late)])
+    assert not is_crawled_duplicate(item, [(["Techno night"], ["Birja"], late + timedelta(days=1))])
