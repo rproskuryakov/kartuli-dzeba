@@ -233,3 +233,32 @@ def test_drafts_take_gemini_fields_and_skip_other_cities():
     assert by_title["Quiz night"]["categories"] == ["nightlife"] and by_title["Quiz night"]["district"] == "Vera"
     assert "Open mic" not in by_title
     assert by_title["Mystery show"]["venue"] == "Mystery Hall"
+
+
+# --- crawled duplicates ---------------------------------------------------------------------------
+
+from kartuli_ingest.telegram import is_crawled_duplicate  # noqa: E402
+
+
+def crawled(title, venue, hour, minute=0):
+    return ([title, None, None], [venue, None, None], datetime(2026, 12, 12, hour, minute, tzinfo=TBILISI))
+
+
+def item_at(title, venue, hour, minute=0):
+    text = f"WEEK EVENTS | 12 DEC\n\n12.12 | {hour:02d}:{minute:02d}\n{title}  —  {venue}\n"
+    return parse_roundup(post(text), TODAY)[0]
+
+
+def test_same_start_and_a_shared_venue_word_is_a_duplicate():
+    assert is_crawled_duplicate(item_at("Reso quintet", "Jazz Club 1984", 22), [crawled("Reso quintet", "1984 Jazz Club", 22)])
+
+
+def test_a_shared_title_word_counts_when_the_venue_is_spelt_differently():
+    assert is_crawled_duplicate(item_at("D’MASELLE", "Терраса на Орбелиани", 23), [crawled("D’MASELLE returns!", "Terrace Orbeliani", 23)])
+
+
+def test_generic_words_and_far_apart_starts_are_not_duplicates():
+    mine = item_at("Quiz night", "Example Club", 21)
+    assert not is_crawled_duplicate(mine, [crawled("Gala", "Other Club", 21)])  # only "club" in common
+    assert not is_crawled_duplicate(mine, [crawled("Quiz night", "Example Club", 18)])  # same words, hours apart
+    assert is_crawled_duplicate(mine, [crawled("Quiz night", "Example Club", 21, 30)])

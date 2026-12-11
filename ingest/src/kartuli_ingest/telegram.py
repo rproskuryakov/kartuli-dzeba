@@ -198,6 +198,54 @@ def in_tbilisi_item(item: Item) -> bool:
     return in_tbilisi(probe) is not False
 
 
+# --- events the ticketing crawlers already have ------------------------------------------------------
+
+#: How far apart two starts can be and still be the same event.
+DUPLICATE_WINDOW = timedelta(minutes=60)
+#: Words too common in venue names to show that two venues are the same.
+GENERIC_WORDS = {
+    "club", "jazz", "bar", "restaurant", "theatre", "theater", "hall", "cafe", "music", "live", "concert",
+    "tbilisi", "show", "party", "night", "evening",
+}
+#: What we compare of a crawled event: its titles, its venues and its start.
+Crawled = tuple[list[str | None], list[str | None], datetime]
+
+
+def _words(*texts: str | None) -> set[str]:
+    found: set[str] = set()
+    for text in texts:
+        found.update(w for w in re.findall(r"\w{4,}", (text or "").casefold()) if w not in GENERIC_WORDS)
+    return found
+
+
+def is_crawled_duplicate(item: Item, crawled: list[Crawled]) -> bool:
+    """True when a crawled event starts within an hour of the item and shares a word with its venue
+    or title. Venue names differ between sources ("Jazz Club 1984" and "1984 Jazz Club"), so a shared
+    word is the test; generic ones such as "club" and "jazz" don't count."""
+    mine = _words(item.title, item.venue)
+    for titles, venues, start in crawled:
+        if abs(start - item.start) <= DUPLICATE_WINDOW and mine & _words(*titles, *venues):
+            return True
+    return False
+
+
+def load_crawled(database_url: str, items: list[Item]) -> list[Crawled]:
+    """The crawled events that start near any of `items`. Raises if the database can't be read."""
+    import psycopg
+
+    if not items:
+        return []
+    low = min(i.start for i in items) - DUPLICATE_WINDOW
+    high = max(i.start for i in items) + DUPLICATE_WINDOW
+    with psycopg.connect(database_url, connect_timeout=15) as conn:
+        rows = conn.execute(
+            "SELECT title_en, title_ka, title_ru, venue_en, venue_ka, venue_ru, starts_at"
+            " FROM events WHERE starts_at BETWEEN %s AND %s",
+            (low, high),
+        ).fetchall()
+    return [([r[0], r[1], r[2]], [r[3], r[4], r[5]], r[6]) for r in rows]
+
+
 # --- Gemini: the fields the roundup leaves out ------------------------------------------------------
 
 #: The vocabularies of src/data/events.ts, which the Studio's lists mirror.
@@ -430,6 +478,14 @@ def main(argv: list[str] | None = None) -> int:
         items.extend(local)
 
     items = list({doc_id(item): item for item in items}.values())  # one per event, whatever post it was in
+    if os.environ.get("DATABASE_URL") and items:
+        try:
+            crawled = load_crawled(os.environ["DATABASE_URL"], items)
+            kept = [item for item in items if not is_crawled_duplicate(item, crawled)]
+            logger.info("%d items left out: a crawled event has the same start and venue or title", len(items) - len(kept))
+            items = kept
+        except Exception as err:  # without the check the drafts are still useful, and a person sees duplicates
+            logger.warning("could not compare with crawled events (%s)", type(err).__name__)
 
     if args.dry_run:
         for item in sorted(items, key=lambda i: i.start):
