@@ -12,7 +12,7 @@ on:
     inputs:
       spiders:
         description: "Spiders to run, space-separated"
-        default: "biletebi tkt fomocinema cavea tbiliseli"
+        default: "biletebi tkt fomocinema cavea tbiliseli calendarge"
       max_pages:
         description: "Stop each spider after this many pages (0 = no limit)"
         default: "0"
@@ -51,7 +51,7 @@ jobs:
       - name: Crawl
         if: steps.config.outputs.skip != 'true'
         env:
-          SPIDERS: ${{ inputs.spiders || 'biletebi tkt fomocinema cavea tbiliseli' }}
+          SPIDERS: ${{ inputs.spiders || 'biletebi tkt fomocinema cavea tbiliseli calendarge' }}
           MAX_PAGES: ${{ inputs.max_pages || '0' }}
         # Each spider runs even if another fails; the job fails if any did.
         run: |
