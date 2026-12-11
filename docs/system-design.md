@@ -51,7 +51,7 @@ Start with biletebi.ge and tkt.ge. Both publish sitemaps that robots.txt allows,
 | 3 | Yandex Afisha, yolo.ge, Bachtrack, tbilisievents.ge, events-ge.com, tiksit.com, Bandsintown, Oazis | Page parse, weekly | Mostly overlaps tiers 1–2; robots.txt and terms unchecked for the last five |
 | 3 | calendar.ge, mertskhali.ge, Keen, My Tbilisi, events.tbiliseli.com, Happening Next, electronic-music aggregators | Page parse, weekly | Overlap with tiers 1–2; robots.txt and terms unchecked |
 | 3 | Venue sites (clubs, theatres, halls, Art Cinema, Atinati, TBC Concept, Teatri.ge, Tsnobari) | JSON-LD where present, else page parse | One spider per venue; check for structured data first |
-| 4 | Telegram (@tbilisi_expat_community and @georgiaafisha first), Facebook, Instagram, City Hall | Manual curation or user submissions; @georgiaafisha could feed Sanity drafts like the news watcher | Few stable channels; platform terms restrict scraping |
+| 4 | Telegram (@tbilisi_expat_community and @georgiaafisha first), Facebook, Instagram, City Hall | Manual curation or user submissions; @georgiaafisha is read by `telegram.py` into Sanity drafts, like the news watcher | Few stable channels; platform terms restrict scraping |
 | Excluded | Resident Advisor | None | Blocks AI crawlers by name in robots.txt |
 
 - **Duplicates are common.** On 2026-12-08 the TAEMIN concert (9 Dec, Tbilisi Sports Palace) appeared on biletebi.ge, yolo.ge and Yandex Afisha. Merge on venue + start time + normalised title.
@@ -122,6 +122,8 @@ News never publishes an event by itself. It creates a draft that an editor compl
 
 Built so far: `ingest/src/kartuli_ingest/news.py` polls the Civil.ge and newsgeorgia.ge feeds and reads Georgia Today through its public WordPress REST API (`/wp-json/wp/v2/posts`; its RSS feed is broken), keeps items that match the keywords (English, Georgian, Russian stems) and writes each as an unpublished `event` draft in Sanity (placement `featured`, no start or venue yet), listed in the Studio under Events > From the news; it needs `SANITY_WRITE_TOKEN`. `uv run python -m kartuli_ingest.news` (`--dry-run` prints matches); the crawl workflow runs it after the spiders. After each run, drafts that look like the same story get `duplicateOfUrl` pointing at the earliest one: titles that share half their words, or two articles that name the same calendar date ("13 декабря", "December 13"), published within 3 days. That is how a Russian, an English and a Georgian report of one tree lighting end up in one group. When `GEMINI_API_KEY` is set (a repository secret in the crawl workflow), the same run asks Gemini instead, sending only the titles, the first 200 characters of each summary and the source names of the last 30 days' candidates, and falls back to those rules if the call fails. Either way it only labels: nothing is deleted or rejected. 1tv.ge, Interpressnews (English, Georgian and Russian editions) and Business Insider Georgia (English and Georgian) are read from their front pages, since none has a usable feed or API.
 
+Telegram reader, built: `ingest/src/kartuli_ingest/telegram.py` reads the public page `t.me/s/georgiaafisha` (no login; `?before=<post id>` pages back, three pages per run). Only the weekly "WEEK EVENTS" and "WEEKEND EVENTS" roundups are parsed, by rules, since each item has a fixed layout: `12.12 | 19:00`, then `Title — Venue`, then a price. Items that ended or sit in another city (`place.py`) are dropped. Each remaining item becomes an unpublished `event` draft in Sanity with start, venue and lowest price (placement `main`, id from channel, start, title and venue, so a repeat in a later roundup is not made again); a person sets the category and publishes. On 2026-12-11 a run read 54 posts, 26 roundups and 29 upcoming Tbilisi items. It needs `SANITY_WRITE_TOKEN`; the crawl workflow runs it after the news watcher. `uv run python -m kartuli_ingest.telegram` (`--dry-run` prints). Known gaps: a Batumi item with no city in its text gets through to review, and Telegram's terms on automated reading are unchecked. Other channels (@tbilisi_expat_community, @tbilisi_afisha) post free text, not roundups, and are not read yet.
+
 ### Adapter contract
 
 Every spider yields the same record (`SourceEvent` in `ingest/src/kartuli_ingest/models.py`), so the merge step never knows where an event came from:
@@ -143,7 +145,7 @@ Open questions:
 
 The system needs a CMS for the content that no crawler produces. The CMS is not chosen yet; Sanity is the leading candidate. Editors use it for:
 
-- **Curated events:** tier 4 items from Telegram, Facebook, Instagram and City Hall announcements, entered by hand.
+- **Curated events:** tier 4 items from Facebook, Instagram and City Hall announcements, entered by hand. Telegram roundups arrive as drafts (see below).
 - **Corrections:** overriding a crawled event's title, venue, time or category when the source is wrong.
 - **Reference data:** the canonical venue list, the category vocabulary and the holiday calendar.
 

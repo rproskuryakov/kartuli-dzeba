@@ -70,3 +70,9 @@ jobs:
           # Optional: with it Gemini groups duplicate articles; without it simple rules do.
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
         run: uv run python -m kartuli_ingest.news
+      - name: Read Telegram event roundups
+        if: always() && steps.config.outputs.skip != 'true'
+        env:
+          # Drafts go to Sanity, like the news watcher's.
+          SANITY_WRITE_TOKEN: ${{ secrets.SANITY_WRITE_TOKEN }}
+        run: uv run python -m kartuli_ingest.telegram
