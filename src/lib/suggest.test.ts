@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { EVENTS, MOCK_NOW } from '../data/events.ts';
 import { parseQuery, searchEvents } from './search.ts';
-import { SUGGESTED_PHRASES, acceptPhrase, suggestEvents, suggestPhrases } from './suggest.ts';
+import { SUGGESTED_PHRASES, acceptPhrase, acceptPlace, suggestEvents, suggestPhrases, suggestPlaces } from './suggest.ts';
 
 const now = new Date(MOCK_NOW);
 const texts = (raw: string, caret = raw.length) => suggestPhrases(raw, caret, now).map((s) => s.text);
@@ -45,4 +45,20 @@ test('event suggestions come from the current results', () => {
     suggestEvents(raw, raw.length, results).map((e) => e.id),
     ['swan-lake'],
   );
+});
+
+test('venue suggestions start from the typed word and replace it', () => {
+  const venue = EVENTS.find((e) => e.venue.includes(' '))!.venue;
+  const typed = venue.split(/\s+/).at(-1)!.slice(0, 3).toLowerCase();
+  const raw = `jazz ${typed}`;
+  const places = suggestPlaces(raw, raw.length, EVENTS);
+  assert.ok(places.some((p) => p.venue === venue));
+  const pick = places.find((p) => p.venue === venue)!;
+  assert.equal(acceptPlace(raw, pick).value, `jazz ${venue} `);
+});
+
+test('no venue suggestions for one letter or a finished name', () => {
+  assert.deepEqual(suggestPlaces('a', 1, EVENTS), []);
+  const venue = EVENTS[0]!.venue;
+  assert.ok(!suggestPlaces(venue, venue.length, EVENTS).some((p) => p.venue === venue));
 });

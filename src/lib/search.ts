@@ -680,7 +680,10 @@ export function searchEvents(events: TbilisiEvent[], q: ParsedQuery, now: Date, 
   }
 
   const when = (s: { event: TbilisiEvent; at?: string }) => Math.max(Date.parse(s.at ?? s.event.start), nowMs);
-  kept.sort((a, b) => b.score - a.score || when(a) - when(b));
+  // Equal scores among search words: editors' picks first, sold-out ones last, then the soonest.
+  // With no words the list is plain date order.
+  const rank = (e: TbilisiEvent) => (q.terms.length === 0 ? 0 : e.soldOut ? 2 : e.featured ? 0 : 1);
+  kept.sort((a, b) => b.score - a.score || rank(a.event) - rank(b.event) || when(a) - when(b));
   return {
     results: kept.map(({ event, score, at }) => (at ? { event, score, at } : { event, score })),
     relaxed,

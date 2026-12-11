@@ -146,6 +146,7 @@ const examples = live ? pickExamples(LIVE_CANDIDATES, events, new Date()) : FIXT
         <div class="more"><button type="button" id="more" class="mb" hidden>Show more</button></div>
         <div id="empty" class="empty" hidden>
           <p data-i18n="list.empty">No events match these filters.</p>
+          <button type="button" class="mb" id="empty-fix" hidden></button>
           <button type="button" class="mb" id="empty-any" data-i18n="list.emptyAny">Show any date</button>
           <button type="button" class="mb" id="empty-clear" data-i18n="list.emptyClear">Clear all filters</button>
         </div>

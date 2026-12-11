@@ -221,3 +221,13 @@ test('a showing that runs past midnight is not the next day\'s showing', () => {
   const hit = searchEvents([e], parseQuery('sunday', now), now).results[0]!;
   assert.equal(hit.at, '2026-12-13T19:00:00+04:00');
 });
+
+test('among equal matches, editors\' picks come first and sold-out events last', () => {
+  const base = EVENTS.find((e) => e.title)!;
+  const mk = (id: string, extra: object, start: string) => ({ ...base, id, title: 'Zebra night', titleKa: undefined, tags: [], venue: 'X', description: '', categories: [], featured: false, soldOut: false, start, end: undefined, moreStarts: undefined, ...extra });
+  const t0 = Date.parse(MOCK_NOW);
+  const at = (h: number) => new Date(t0 + h * 3600_000).toISOString();
+  const events = [mk('sold', { soldOut: true }, at(5)), mk('plain', {}, at(6)), mk('pick', { featured: true }, at(30))];
+  const ids = searchEvents(events as never, parseQuery('zebra', new Date(MOCK_NOW)), new Date(MOCK_NOW)).results.map((r) => r.event.id);
+  assert.deepEqual(ids, ['pick', 'plain', 'sold']);
+});

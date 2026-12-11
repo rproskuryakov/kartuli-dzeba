@@ -113,6 +113,47 @@ export function suggestEvents(raw: string, caret: number, results: SearchResult[
     .slice(0, limit);
 }
 
+export interface PlaceSuggestion {
+  venue: string;
+  /** Upcoming events at the venue. */
+  count: number;
+  /** The typed words that accepting the suggestion replaces. */
+  replace: Span;
+}
+
+/**
+ * Venues whose name starts with what is typed at the caret ("fab" → "Fabrika"), most events first.
+ * One typed word may start any word of the name; several typed words must start the name.
+ */
+export function suggestPlaces(raw: string, caret: number, events: TbilisiEvent[], limit = 2): PlaceSuggestion[] {
+  const words = wordsBeforeCaret(raw, caret);
+  if (words.length === 0) return [];
+  const counts = new Map<string, number>();
+  for (const e of events) if (e.venue) counts.set(e.venue, (counts.get(e.venue) ?? 0) + 1);
+
+  for (let n = Math.min(3, words.length); n >= 1; n--) {
+    const context = words.slice(-n);
+    const typed = context.map((w) => w.text).join(' ').toLowerCase();
+    if (typed.length < 2) continue;
+    const found = [...counts]
+      .filter(([venue]) => {
+        const lower = venue.toLowerCase();
+        if (lower === typed || raw.slice(0, caret).toLowerCase().endsWith(lower)) return false;
+        return n === 1 ? lower.split(/[^\p{L}\p{N}]+/u).some((w) => w.startsWith(typed)) : lower.startsWith(typed);
+      })
+      .sort((a, b) => b[1] - a[1] || a[0].length - b[0].length)
+      .slice(0, limit)
+      .map(([venue, count]): PlaceSuggestion => ({ venue, count, replace: [context[0]!.start, caret] }));
+    if (found.length) return found;
+  }
+  return [];
+}
+
+/** The query with a venue suggestion accepted, and where the caret should go. */
+export function acceptPlace(raw: string, s: PlaceSuggestion): { value: string; caret: number } {
+  return acceptPhrase(raw, { text: s.venue, replace: s.replace } as PhraseSuggestion);
+}
+
 /** The query with a suggestion accepted, and where the caret should go. */
 export function acceptPhrase(raw: string, s: PhraseSuggestion): { value: string; caret: number } {
   const before = raw.slice(0, s.replace[0]) + s.text;

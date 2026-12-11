@@ -17,7 +17,8 @@ import { parseQuery, type ParsedQuery, type SearchResult } from '../lib/search.t
 import { parseStructuredQuery, toParsedQuery, type StructuredQuery } from '../../worker/structured-query.ts';
 import { dayLabel, priceLabel, startLabel, timeLabel } from '../lib/format.ts';
 import { districtLabel, dtf, t, tn } from '../lib/i18n.ts';
-import { acceptPhrase, suggestEvents, suggestPhrases, type PhraseSuggestion } from '../lib/suggest.ts';
+import { didYouMean } from '../lib/didyoumean.ts';
+import { acceptPhrase, acceptPlace, suggestEvents, suggestPhrases, suggestPlaces, type PhraseSuggestion, type PlaceSuggestion } from '../lib/suggest.ts';
 
 // The page embeds the events it was built from. Fixtures run on a fixed clock; live data on the visitor's.
 const feed = JSON.parse(document.getElementById('feed-data')!.textContent!) as {
@@ -38,6 +39,7 @@ const status = $<HTMLElement>('#suggest-status');
 const listEl = $<HTMLElement>('#list');
 const moreBtn = $<HTMLButtonElement>('#more');
 const emptyEl = $<HTMLElement>('#empty');
+const fixEl = $<HTMLButtonElement>('#empty-fix');
 const notice = $<HTMLElement>('.notice');
 const summary = $<HTMLElement>('#summary');
 const chipsEl = $<HTMLElement>('#chips');
@@ -263,6 +265,12 @@ function render() {
         : t('notice.some');
   }
   emptyEl.hidden = total > 0;
+  const fix = total === 0 ? didYouMean(EVENTS, input.value, effective.terms.map((x) => x.word)) : null;
+  fixEl.hidden = !fix;
+  if (fix) {
+    fixEl.dataset.text = fix;
+    fixEl.textContent = t('list.didYouMean', { text: fix });
+  }
   moreBtn.hidden = total <= limit;
   moreBtn.textContent = t('list.more', { n: Math.min(PAGE, total - limit) });
 
@@ -464,7 +472,10 @@ function goToCard(id: string) {
 
 // --- Suggestions ------------------------------------------------------------------
 
-type Option = { type: 'phrase'; suggestion: PhraseSuggestion } | { type: 'event'; event: TbilisiEvent };
+type Option =
+  | { type: 'phrase'; suggestion: PhraseSuggestion }
+  | { type: 'place'; place: PlaceSuggestion }
+  | { type: 'event'; event: TbilisiEvent };
 let options: Option[] = [];
 let active = -1;
 
@@ -480,9 +491,11 @@ function closeSuggestions() {
 function openSuggestions() {
   const caret = input.selectionStart ?? input.value.length;
   const phrases = suggestPhrases(input.value, caret, now);
+  const places = suggestPlaces(input.value, caret, EVENTS);
   const events = suggestEvents(input.value, caret, lastResults);
   options = [
     ...phrases.map((suggestion): Option => ({ type: 'phrase', suggestion })),
+    ...places.map((place): Option => ({ type: 'place', place })),
     ...events.map((event): Option => ({ type: 'event', event })),
   ];
   active = -1;
@@ -516,6 +529,9 @@ function optionElement(option: Option, i: number): HTMLLIElement {
     rest.textContent = text.slice(typed);
     main.append(done, rest);
     hint.textContent = option.suggestion.hint;
+  } else if (option.type === 'place') {
+    main.textContent = option.place.venue;
+    hint.textContent = t('search.placeHint');
   } else {
     main.textContent = option.event.title;
     hint.textContent = t('search.eventHint', { date: dayFormat().format(new Date(option.event.start)) });
@@ -531,13 +547,15 @@ function optionElement(option: Option, i: number): HTMLLIElement {
 
 function renderSuggestions() {
   const items = options.map(optionElement);
-  const firstEvent = options.findIndex((o) => o.type === 'event');
-  if (firstEvent > 0) {
+  // A heading before each group after the phrases, last group first so the indexes stay right.
+  for (const [type, label] of [['event', 'search.events'], ['place', 'search.places']] as const) {
+    const first = options.findIndex((o) => o.type === type);
+    if (first <= 0) continue;
     const sep = document.createElement('li');
     sep.className = 'suggestion-group';
     sep.setAttribute('role', 'presentation');
-    sep.textContent = t('search.events');
-    items.splice(firstEvent, 0, sep);
+    sep.textContent = t(label);
+    items.splice(first, 0, sep);
   }
   list.replaceChildren(...items);
   list.hidden = false;
@@ -563,6 +581,12 @@ function choose(i: number) {
   if (!option) return;
   if (option.type === 'phrase') {
     const { value, caret } = acceptPhrase(input.value, option.suggestion);
+    input.value = value;
+    input.setSelectionRange(caret, caret);
+    update();
+    closeSuggestions();
+  } else if (option.type === 'place') {
+    const { value, caret } = acceptPlace(input.value, option.place);
     input.value = value;
     input.setSelectionRange(caret, caret);
     update();
@@ -679,6 +703,11 @@ const clearAll = () => {
 };
 $('#clear').addEventListener('click', clearAll);
 $('#empty-clear').addEventListener('click', clearAll);
+fixEl.addEventListener('click', () => {
+  input.value = fixEl.dataset.text ?? input.value;
+  cancelAi();
+  update();
+});
 $('#empty-any').addEventListener('click', () => change({ ...effective, when: 'any', range: undefined }));
 moreBtn.addEventListener('click', () => {
   limit += PAGE;
