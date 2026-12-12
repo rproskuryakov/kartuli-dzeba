@@ -1,6 +1,14 @@
 // @ts-check
 import { defineConfig, fontProviders } from 'astro/config';
 
+// A live-data build is the one deployed beside the Worker, so it calls it unless told otherwise. This
+// covers `npm run deploy` and Cloudflare's own build of each push, which only runs `npm run build`.
+if (process.env.EVENTS_SOURCE === 'postgres') {
+  process.env.PUBLIC_SEARCH_API ??= '/api/search';
+  process.env.PUBLIC_SUBMIT_API ??= '/api/submit';
+  process.env.PUBLIC_EVENTS_API ??= '/api/events';
+}
+
 // The public address, used for canonical links, the sitemap and structured data. Set SITE_URL when
 // building elsewhere; the fallback is the production address.
 export default defineConfig({
