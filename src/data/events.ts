@@ -82,6 +82,8 @@ export interface TbilisiEvent {
   image?: { file: string; alt: string } | { url: string; alt: string };
   /** Who puts the event on, when the source says (crawled events from biletebi.ge). */
   organizer?: string;
+  /** End of the session at `start`, when there are several (`end` is then unset). For structured data. */
+  nextEnd?: string;
   /** Tickets are gone. The event stays listed, with its link. */
   soldOut?: boolean;
   /**

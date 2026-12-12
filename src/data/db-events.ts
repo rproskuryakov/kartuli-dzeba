@@ -160,6 +160,7 @@ export function rowsToEvents(rows: EventRow[], now: Date): TbilisiEvent[] {
     if (district) event.district = district;
     // An end time belongs to a single session; across several it would be one run-on event.
     if (sessions.length === 1 && next.end && next.end > next.start) event.end = tbilisiIso(next.end);
+    if (sessions.length > 1 && next.end && next.end > next.start) event.nextEnd = tbilisiIso(next.end);
     if (r.all_day) event.allDay = true;
     if (sessions.length > 1) event.moreStarts = sessions.slice(1).map((s) => tbilisiIso(s.start));
     if (sessions.every((s) => s.row.sold_out)) event.soldOut = true;

@@ -20,7 +20,7 @@ export const eventPath = (e: Pick<TbilisiEvent, 'id'>) => `/events/${e.id}/`;
 /** The drawn title card of an event that has no picture of its own (`pages/events/[id].png.ts`). */
 export const cardPath = (e: Pick<TbilisiEvent, 'id'>) => `/events/${e.id}.png`;
 
-/** Organizers whose own website we know. Sources give only names, so others are left out of JSON-LD. */
+/** Organizers whose own website we know. Sources give only names, so others have no `url`. */
 const ORGANIZER_URLS: Record<string, string> = {
   'Cavea Cinemas': 'https://cavea.ge/',
   'FOMO Cinema': 'https://fomocinema.ge/',
@@ -44,6 +44,8 @@ export function eventSummary(e: TbilisiEvent): string {
 export function eventJsonLd(e: TbilisiEvent, site: string | URL): Record<string, unknown> {
   const image = e.image && 'url' in e.image ? e.image.url : absoluteUrl(site, cardPath(e));
   const organizerUrl = e.organizer ? ORGANIZER_URLS[e.organizer] : undefined;
+  // With several sessions `end` is unset; `startDate` is the next one's, so its end goes with it.
+  const end = e.end ?? e.nextEnd;
   return {
     '@context': 'https://schema.org',
     '@type': 'Event',
@@ -51,7 +53,7 @@ export function eventJsonLd(e: TbilisiEvent, site: string | URL): Record<string,
     ...(e.titleKa && { alternateName: e.titleKa }),
     url: absoluteUrl(site, eventPath(e)),
     startDate: e.allDay ? e.start.slice(0, 10) : e.start,
-    ...(e.end && { endDate: e.allDay ? e.end.slice(0, 10) : e.end }),
+    ...(end && { endDate: e.allDay ? end.slice(0, 10) : end }),
     eventStatus: 'https://schema.org/EventScheduled',
     eventAttendanceMode: 'https://schema.org/OfflineEventAttendanceMode',
     location: {
@@ -64,17 +66,16 @@ export function eventJsonLd(e: TbilisiEvent, site: string | URL): Record<string,
         addressCountry: 'GE',
       },
     },
-    ...(organizerUrl && { organizer: { '@type': 'Organization', name: e.organizer, url: organizerUrl } }),
+    ...(e.organizer && { organizer: { '@type': 'Organization', name: e.organizer, ...(organizerUrl && { url: organizerUrl }) } }),
     description: e.description || eventSummary(e),
     ...(e.priceGel === 0 && { isAccessibleForFree: true }),
     image: [image],
-    // Only with a known price: Google reports an offer without one as incomplete.
-    ...(e.priceGel != null && {
+    // A known price, or a booking link (then the offer just points at the tickets, without a price).
+    ...((e.priceGel != null || e.booking) && {
       offers: {
         '@type': 'Offer',
         url: e.booking?.url ?? absoluteUrl(site, eventPath(e)),
-        price: e.priceGel,
-        priceCurrency: 'GEL',
+        ...(e.priceGel != null && { price: e.priceGel, priceCurrency: 'GEL' }),
         availability: e.soldOut ? 'https://schema.org/SoldOut' : 'https://schema.org/InStock',
       },
     }),

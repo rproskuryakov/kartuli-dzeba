@@ -16,19 +16,26 @@ test('event JSON-LD has the fields Google requires', () => {
   assert.equal(ld.url, `https://example.org${eventPath(e)}`);
 });
 
-test('an offer needs a known price; sold out is marked', () => {
-  assert.equal((eventJsonLd({ ...EVENTS[0]!, priceGel: null }, site) as any).offers, undefined);
-  const free = (eventJsonLd({ ...EVENTS[0]!, priceGel: 0 }, site) as any).offers;
-  assert.equal(free.price, 0);
-  assert.equal(free.priceCurrency, 'GEL');
+test('unknown price without booking gives no offer; a booking link gives a priceless one; sold out is marked', () => {
+  const e = { ...EVENTS[0]!, priceGel: null, booking: undefined };
+  assert.equal((eventJsonLd(e, site) as any).offers, undefined);
+  const b = { ...EVENTS[0]!, priceGel: null, booking: { kind: 'tickets' as const, url: 'https://t.example/x' } };
+  const o = (eventJsonLd(b, site) as any).offers;
+  assert.equal(o.url, 'https://t.example/x');
+  assert.equal(o.price, undefined);
   const sold = eventJsonLd({ ...EVENTS[0]!, priceGel: 20, soldOut: true }, site) as any;
   assert.equal(sold.offers.availability, 'https://schema.org/SoldOut');
 });
 
-test('organizer is marked up only with a website we know', () => {
+test('organizer is marked up when known, with a url only for websites we know', () => {
   const e = { ...EVENTS[0]!, organizer: 'Cavea Cinemas' };
-  assert.deepEqual((eventJsonLd(e, site) as any).organizer, { '@type': 'Organization', name: 'Cavea Cinemas', url: 'https://cavea.ge/' });
-  assert.equal((eventJsonLd({ ...e, organizer: 'Basti-bubu' }, site) as any).organizer, undefined);
+  assert.equal((eventJsonLd(e, site) as any).organizer.url, 'https://cavea.ge/');
+  assert.deepEqual((eventJsonLd({ ...e, organizer: 'Basti-bubu' }, site) as any).organizer, { '@type': 'Organization', name: 'Basti-bubu' });
+});
+
+test('with several sessions endDate is the end of the next one', () => {
+  const e = { ...EVENTS[0]!, end: undefined, nextEnd: '2026-12-12T22:00:00+04:00' };
+  assert.equal((eventJsonLd(e, site) as any).endDate, e.nextEnd);
 });
 
 test('an event without a picture gets its title card as the image', () => {
