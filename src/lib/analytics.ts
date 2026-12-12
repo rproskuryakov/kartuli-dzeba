@@ -1,12 +1,87 @@
-// Thin wrapper over the PostHog global that Analytics.astro installs. A no-op when analytics is
-// off (no key at build time), blocked by the visitor's browser, or running under Node tests.
+// Sends each event to two places, either of which may be off: the PostHog global that
+// Analytics.astro installs, and our own Worker (`/api/events`, which writes to Workers Analytics
+// Engine). Both are no-ops when not configured, blocked, or running under Node tests.
 type PostHog = { capture: (name: string, props?: Record<string, unknown>) => void };
 
-export function track(name: string, props?: Record<string, unknown>): void {
+export interface SentEvent {
+  name: string;
+  /** When it happened on the visitor's clock, in ms. */
+  at: number;
+  props: Record<string, unknown>;
+}
+
+/** A batch waits this long for company before it is sent. */
+const FLUSH_MS = 1000;
+/** Keeps one beacon well under the Worker's size limit. */
+const BATCH = 10;
+const SESSION_KEY = 'kartuli-dzeba:session';
+
+let queue: SentEvent[] = [];
+let timer: ReturnType<typeof setTimeout> | undefined;
+let listening = false;
+let session = '';
+
+/** A random id for this tab, gone when it closes: it ties a click to the list it was made on. */
+function sessionId(): string {
+  if (session) return session;
+  try {
+    session = sessionStorage.getItem(SESSION_KEY) ?? '';
+  } catch {
+    // Storage can be refused; the id then lasts one page.
+  }
+  session ||= crypto.randomUUID();
+  try {
+    sessionStorage.setItem(SESSION_KEY, session);
+  } catch {
+    // As above.
+  }
+  return session;
+}
+
+/** The Worker's address, which Analytics.astro writes into the head; empty when it is off. */
+function endpoint(): string {
+  return globalThis.document?.querySelector<HTMLMetaElement>('meta[name="events-api"]')?.content ?? '';
+}
+
+export function flush(): void {
+  clearTimeout(timer);
+  timer = undefined;
+  const url = endpoint();
+  if (!url || queue.length === 0) return;
+  const events = queue;
+  queue = [];
+  try {
+    // A beacon still goes out while the page is closing.
+    navigator.sendBeacon(url, JSON.stringify({ session: sessionId(), lang: document.documentElement.lang, events }));
+  } catch {
+    // Analytics must never break the page.
+  }
+}
+
+function send(name: string, props: Record<string, unknown>): void {
+  if (!endpoint() || navigator.doNotTrack === '1') return;
+  if (!listening) {
+    listening = true;
+    addEventListener('pagehide', flush);
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'hidden') flush();
+    });
+  }
+  queue.push({ name, at: Date.now(), props });
+  if (queue.length >= BATCH) flush();
+  else timer ??= setTimeout(flush, FLUSH_MS);
+}
+
+export function track(name: string, props: Record<string, unknown> = {}): void {
   try {
     (globalThis as { posthog?: PostHog }).posthog?.capture(name, props);
   } catch {
     // Analytics must never break the page.
+  }
+  try {
+    send(name, props);
+  } catch {
+    // As above.
   }
 }
 

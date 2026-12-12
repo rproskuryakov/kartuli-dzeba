@@ -208,6 +208,33 @@ function noteSearch(trigger: 'enter' | 'pause' | 'open') {
   });
 }
 
+/** A list counts as shown once it has stayed this long, so typing doesn't record every letter. */
+const LIST_SETTLE_MS = 1500;
+let listTimer: ReturnType<typeof setTimeout> | undefined;
+/** The last list recorded, so redrawing the same one is not a second showing. */
+let listSeen = '';
+/** Ties a click to the list it was made on. */
+let listId = '';
+
+/** Records what is on offer, clicked or not: the other half of the training data. */
+function noteList() {
+  clearTimeout(listTimer);
+  const ids = (selector: string, key: 'id' | 'event' | 'pick') =>
+    [...document.querySelectorAll<HTMLElement>(selector)].map((el) => el.dataset[key]!);
+  const list = {
+    shown: [...listEl.querySelectorAll<HTMLElement>('.row:not([hidden])')].map((el) => el.dataset.id!),
+    featured: featEl && !featEl.hidden ? ids('[data-event].fcard-link', 'event') : [],
+    foryou: forYouEl.hidden ? [] : ids('#foryou [data-pick]', 'pick'),
+    filters: new URLSearchParams(toParams(effective)).toString(),
+    query: input.value.trim() || undefined,
+  };
+  const signature = JSON.stringify(list);
+  if (signature === listSeen) return;
+  listSeen = signature;
+  listId = Date.now().toString(36);
+  track('list_shown', { ...list, list_id: listId, results: lastResults.length, partial: relaxed, by_meaning: effective.similar !== undefined });
+}
+
 /** Where an event stands in the list as shown, from 1; undefined if it isn't in it. */
 function positionOf(id: string): number | undefined {
   const i = [...listEl.querySelectorAll<HTMLElement>('.row:not([hidden])')].findIndex((row) => row.dataset.id === id);
@@ -350,6 +377,8 @@ function render() {
   if (selected && !lastResults.some((r) => r.event.id === selected) && !narrow.matches) closePreview({ refocus: false });
   else markSelected();
   syncUrl();
+  clearTimeout(listTimer);
+  listTimer = setTimeout(noteList, LIST_SETTLE_MS);
 }
 
 /** Nothing narrower is asked for than the day the page opens on, or any date. */
@@ -521,10 +550,13 @@ function select(id: string, { open = true, from = 'list' } = {}) {
   if (open) {
     remember(id, feed.extras[id]?.similar);
     if (input.value.trim()) noteSearch('open');
+    // A quick click can beat the timer: the list it was made on goes first.
+    noteList();
     track('event_opened', {
       event_id: id,
       title: e.title,
       from,
+      list_id: listId,
       ...(from === 'similar' && { of: selected }),
       ...(from === 'list' && { position: positionOf(id), results: lastResults.length, query: input.value.trim() || undefined }),
     });

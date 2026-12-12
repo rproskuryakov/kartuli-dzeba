@@ -146,7 +146,7 @@ const mapUrl = `https://www.google.com/maps/search/?api=1&query=${encodeURICompo
     </main>
     <MobileNav />
     <script>
-      import { trackLinks } from '../../lib/analytics.ts';
+      import { track, trackLinks } from '../../lib/analytics.ts';
       import { remember } from '../../lib/foryou.ts';
 
       // Most visitors from a search engine start here, so this counts towards their picks.
@@ -154,6 +154,9 @@ const mapUrl = `https://www.google.com/maps/search/?api=1&query=${encodeURICompo
       remember(main.dataset.id!, main.dataset.near!.split(' ').filter(Boolean));
 
       trackLinks(document);
+      // Says how the visitor got here: from within the site, another site, or nowhere (typed, shared).
+      const referrer = document.referrer ? new URL(document.referrer).origin : '';
+      track('event_viewed', { event_id: main.dataset.id, from: !referrer ? 'direct' : referrer === location.origin ? 'site' : 'external' });
 
       // Coming from the list, "back" goes back to it: same filters, same place.
       for (const link of document.querySelectorAll<HTMLAnchorElement>('[data-back]')) {

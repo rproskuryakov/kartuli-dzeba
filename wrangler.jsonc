@@ -19,7 +19,13 @@
   },
   // Searches per visitor address per minute that may call Gemini; past it, the rule-based parser
   // answers. Counted per Cloudflare location, and only approximately.
-  "ratelimits": [{ "name": "SEARCH_LIMITER", "namespace_id": "1001", "simple": { "limit": 30, "period": 60 } }],
+  "ratelimits": [
+    { "name": "SEARCH_LIMITER", "namespace_id": "1001", "simple": { "limit": 30, "period": 60 } },
+    // Event batches from one address (/api/events).
+    { "name": "EVENTS_LIMITER", "namespace_id": "1002", "simple": { "limit": 120, "period": 60 } }
+  ],
+  // The site's analytics events (worker/events.ts has the column order). Kept for three months.
+  "analytics_engine_datasets": [{ "binding": "EVENTS", "dataset": "kartulidzeba_events" }],
   "vars": {
     "GEMINI_MODEL": "gemini-3.5-flash-lite",
     "GEMINI_TIMEOUT_MS": "2500"

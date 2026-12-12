@@ -267,6 +267,8 @@ The site and the backend functions run as one Cloudflare Worker (`kartulidzeba`)
 
 The build reads events with a plain `pg` connection at build time; the Search Worker, which will connect through Hyperdrive, is still to do. Local development uses the same schema: `docker-compose.yml` runs Postgres 17 on port 5433, and `db/init/001_schema.sql` creates the `events` table with a weighted full-text column (English and Russian stemming, `simple` for Georgian) and trigram indexes on titles.
 
+Analytics: the browser batches its events (what a list showed, what was opened, booking and calendar clicks, searches) to the same Worker at `/api/events`, which writes them to Workers Analytics Engine for later model training. Analytics Engine keeps three months, so the data has to be exported before then. Cloudflare Web Analytics counts page views only, because it has no custom events.
+
 Release flow:
 
 1. A commit to `main` builds and deploys the site to production. There is no staging environment yet.

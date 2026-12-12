@@ -1,10 +1,21 @@
 ---
-// PostHog product analytics. Renders nothing unless PUBLIC_POSTHOG_KEY is set at build time, so
-// local dev, tests and the fixture demo send nothing. PUBLIC_POSTHOG_HOST picks the region
-// (default US cloud; EU is https://eu.i.posthog.com).
+// Analytics. Each part renders only when its setting is present at build time, so local dev, tests
+// and the fixture demo send nothing:
+// - PUBLIC_EVENTS_API: our own events, sent by src/lib/analytics.ts to the Worker (`npm run deploy`
+//   sets it).
+// - PUBLIC_CF_BEACON_TOKEN: Cloudflare Web Analytics (page views only; it has no custom events).
+//   Leave it unset if the dashboard injects the beacon automatically, or views count twice.
+// - PUBLIC_POSTHOG_KEY: PostHog. PUBLIC_POSTHOG_HOST picks the region (default US cloud; EU is
+//   https://eu.i.posthog.com).
 const key = import.meta.env.PUBLIC_POSTHOG_KEY as string | undefined;
+const eventsApi = import.meta.env.PUBLIC_EVENTS_API as string | undefined;
+const beacon = import.meta.env.PUBLIC_CF_BEACON_TOKEN as string | undefined;
 const host = (import.meta.env.PUBLIC_POSTHOG_HOST as string | undefined) || 'https://us.i.posthog.com';
 ---
+
+{eventsApi && <meta name="events-api" content={eventsApi} />}
+
+{beacon && <script is:inline type="module" src={`https://static.cloudflareinsights.com/beacon.min.js?token=${beacon}`} />}
 
 {
   key && (

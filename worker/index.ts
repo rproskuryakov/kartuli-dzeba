@@ -5,6 +5,7 @@
  */
 import { loadFeed, type Feed } from '../src/data/feed.ts';
 import { decodeIndex, type VectorIndex } from '../src/lib/embed.ts';
+import { createEventsHandler, type DataPoint } from './events.ts';
 import { createSearchHandler, PhraseCache } from './handler.ts';
 import { createSubmitHandler } from './submit.ts';
 
@@ -13,6 +14,10 @@ export interface Env {
   ASSETS?: { fetch: (req: Request) => Promise<Response> };
   /** Caps the searches per visitor that may call Gemini (`ratelimits` in wrangler.jsonc). */
   SEARCH_LIMITER?: { limit: (options: { key: string }) => Promise<{ success: boolean }> };
+  /** Workers Analytics Engine, for the site's events (`analytics_engine_datasets` in wrangler.jsonc). */
+  EVENTS?: { writeDataPoint: (point: DataPoint) => void };
+  /** Caps the event batches per visitor. */
+  EVENTS_LIMITER?: { limit: (options: { key: string }) => Promise<{ success: boolean }> };
   GEMINI_API_KEY?: string;
   GEMINI_MODEL?: string;
   /** Milliseconds to wait for Gemini before using the rule-based parser. */
@@ -89,11 +94,27 @@ export function submitHandlerFor(env: Env) {
   });
 }
 
-/** Routes by path: `/api/submit` stores a proposed event, everything else is search. */
+export function eventsHandlerFor(env: Env) {
+  const limiter = env.EVENTS_LIMITER;
+  return createEventsHandler({
+    dataset: env.EVENTS,
+    allow: limiter
+      ? async (req) => (await limiter.limit({ key: req.headers.get('cf-connecting-ip') ?? 'unknown' })).success
+      : undefined,
+    allowedOrigin: env.ALLOWED_ORIGIN,
+  });
+}
+
+/** Routes by path: `/api/submit` stores a proposed event, `/api/events` records analytics, everything else is search. */
 export function routerFor(env: Env, feed?: () => Promise<Feed>, index?: () => Promise<VectorIndex | null>) {
   const search = handlerFor(env, feed, index);
   const submit = submitHandlerFor(env);
-  return (req: Request) => (new URL(req.url).pathname === '/api/submit' ? submit(req) : search(req));
+  const events = eventsHandlerFor(env);
+  return (req: Request) => {
+    const { pathname } = new URL(req.url);
+    if (pathname === '/api/submit') return submit(req);
+    return pathname === '/api/events' ? events(req) : search(req);
+  };
 }
 
 export default {

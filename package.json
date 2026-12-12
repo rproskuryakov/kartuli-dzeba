@@ -7,7 +7,7 @@
     "dev": "astro dev",
     "build": "astro build",
     "preview": "astro preview",
-    "deploy": "EVENTS_SOURCE=postgres PUBLIC_SEARCH_API=/api/search PUBLIC_SUBMIT_API=/api/submit node --env-file=.env node_modules/astro/bin/astro.mjs build && npx wrangler deploy",
+    "deploy": "EVENTS_SOURCE=postgres PUBLIC_SEARCH_API=/api/search PUBLIC_SUBMIT_API=/api/submit PUBLIC_EVENTS_API=/api/events node --env-file=.env node_modules/astro/bin/astro.mjs build && npx wrangler deploy",
     "check": "astro check",
     "test": "node --test 'src/**/*.test.ts' 'worker/**/*.test.ts'",
     "worker:dev": "node --env-file-if-exists=.env scripts/search-worker-dev.ts",
