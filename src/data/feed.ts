@@ -80,10 +80,3 @@ export async function loadFeed(
   }
   return { events, now: now.toISOString(), live: true };
 }
-
-let cached: Promise<Feed> | undefined;
-
-/** The feed for this build: loaded once, shared by the page and the calendar files. */
-export function feed(): Promise<Feed> {
-  return (cached ??= loadFeed());
-}

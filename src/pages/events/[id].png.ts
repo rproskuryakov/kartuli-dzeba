@@ -7,7 +7,7 @@ import satori from 'satori';
 import sharp from 'sharp';
 import { SITE_NAME } from '../../config.ts';
 import type { TbilisiEvent } from '../../data/events.ts';
-import { feed } from '../../data/feed.ts';
+import { feed } from '../../data/site-feed.ts';
 import { FAMILY, fonts } from '../../lib/card-fonts.ts';
 
 export const getStaticPaths = (async () => {

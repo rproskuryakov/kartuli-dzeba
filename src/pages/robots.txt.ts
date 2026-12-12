@@ -1,5 +1,5 @@
 import type { APIRoute } from 'astro';
-import { feed } from '../data/feed.ts';
+import { feed } from '../data/site-feed.ts';
 
 /** AI assistants and search crawlers we welcome by name, so the intent is explicit. */
 const BOTS = ['GPTBot', 'OAI-SearchBot', 'ChatGPT-User', 'ClaudeBot', 'Claude-SearchBot', 'Claude-User', 'PerplexityBot', 'Google-Extended'];

@@ -1,7 +1,7 @@
 ---
 import type { GetStaticPaths } from 'astro';
 import LandingPage from '../../components/LandingPage.astro';
-import { feed } from '../../data/feed.ts';
+import { feed } from '../../data/site-feed.ts';
 import { landingPages, type Landing } from '../../lib/landing.ts';
 
 export const getStaticPaths = (async () => {

@@ -1,6 +1,6 @@
 import type { APIRoute, GetStaticPaths } from 'astro';
 import type { TbilisiEvent } from '../../data/events.ts';
-import { feed } from '../../data/feed.ts';
+import { feed } from '../../data/site-feed.ts';
 import { toIcs } from '../../lib/calendar.ts';
 
 /** One downloadable .ics file per event, generated at build time: /calendar/<id>.ics */

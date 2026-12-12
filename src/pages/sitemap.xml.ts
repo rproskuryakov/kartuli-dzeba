@@ -1,5 +1,5 @@
 import type { APIRoute } from 'astro';
-import { feed } from '../data/feed.ts';
+import { feed } from '../data/site-feed.ts';
 import { landingPages } from '../lib/landing.ts';
 import { eventPath } from '../lib/seo.ts';
 

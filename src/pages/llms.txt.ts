@@ -1,6 +1,6 @@
 import type { APIRoute } from 'astro';
 import { SITE_DESCRIPTION, SITE_NAME } from '../config.ts';
-import { feed } from '../data/feed.ts';
+import { feed } from '../data/site-feed.ts';
 import { landingPages } from '../lib/landing.ts';
 import { absoluteUrl, eventPath } from '../lib/seo.ts';
 

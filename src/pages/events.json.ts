@@ -1,5 +1,5 @@
 import type { APIRoute } from 'astro';
-import { feed } from '../data/feed.ts';
+import { feed } from '../data/site-feed.ts';
 import { absoluteUrl, eventPath, eventSummary } from '../lib/seo.ts';
 
 /** The listings as plain JSON, for assistants and scripts that would rather not parse HTML. */
