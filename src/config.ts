@@ -11,7 +11,7 @@ export const SUPPORT_LINKS = [
 export const TELEGRAM_CHANNEL = { name: 'Telegram', url: 'https://t.me/kartulidzieba' } as const;
 
 /** The address people write to about their data, shown on /privacy. */
-export const PRIVACY_EMAIL: string = '';
+export const PRIVACY_EMAIL: string = 'noisyrave@gmail.com';
 
 export const SITE_NAME = 'kartuli dzieba';
 /** The name in Georgian, shown beside the Latin one. */
