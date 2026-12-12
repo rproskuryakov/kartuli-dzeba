@@ -1,7 +1,8 @@
 ---
-import { BOOKING_LABELS, CATEGORIES, type TbilisiEvent } from '../data/events.ts';
+import { CATEGORIES, type TbilisiEvent } from '../data/events.ts';
 import AddToCalendar from './AddToCalendar.astro';
-import { cardMeta, priceKey, priceLabel, startLabel } from '../lib/format.ts';
+import { t } from '../lib/i18n.ts';
+import { bookingLabel, cardMeta, priceKey, priceLabel, startLabel } from '../lib/format.ts';
 import { eventPath } from '../lib/seo.ts';
 import { tintFor } from '../lib/tile.ts';
 import EventImage from './EventImage.astro';
@@ -16,6 +17,7 @@ const { event, eager = false } = Astro.props;
 const ongoing = Boolean(event.end) && Date.parse(event.end!) - Date.parse(event.start) > 86_400_000 && !event.allDay;
 const titleId = `title-${event.id}`;
 const booking = event.booking;
+const label = booking && bookingLabel(booking, event.priceGel);
 const walkIn = event.priceGel === 0 ? 'No booking needed' : 'Pay at the door';
 const more = event.moreStarts?.length ?? 0;
 // A card's words are written in English and translated in the browser (src/scripts/i18n.ts).
@@ -44,14 +46,14 @@ const place = [event.venue, event.district].filter(Boolean).join(', ');
       <div class="card-actions">
       <div class="card-book">
         {
-          booking ? (
+          booking && label ? (
             <a
               class="book-btn"
               href={booking.url}
               target="_blank"
               rel="noopener"
             >
-              <span data-i18n={`book.${booking.kind}`}>{BOOKING_LABELS[booking.kind]}</span>
+              <span data-i18n={label.key} data-p-site={label.site}>{t(label.key, label.site ? { site: label.site } : undefined)}</span>
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17 17 7M9 7h8v8"></path></svg>
               <span class="visually-hidden">: {event.title} <span data-i18n="newTab">(opens in a new tab)</span></span>
             </a>

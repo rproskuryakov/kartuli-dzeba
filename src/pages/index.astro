@@ -137,19 +137,25 @@ const examples = live ? pickExamples(LIVE_CANDIDATES, events, new Date()) : FIXT
         </div>
         <div class="fbar">
           <div class="fchips" id="chips" aria-label="Active filters" data-i18n-attr="aria-label:filters.active"></div>
-          <p id="summary" class="summary" role="status" aria-live="polite"></p>
+          <button type="button" class="clr" id="chips-clear" data-i18n="filters.clear" hidden>Clear all</button>
         </div>
         {featured.length > 0 && <FeaturedStrip events={featured} />}
         <section class="feat foryou" id="foryou" aria-labelledby="foryou-title" hidden>
           <div class="foryou-head">
-            <h2 id="foryou-title" data-i18n="foryou.title">Picked for you</h2>
+            <div>
+              <h2 id="foryou-title" data-i18n="foryou.title">Picked for you</h2>
+              <p data-i18n="foryou.why">Based on events you opened. Kept in this browser only.</p>
+            </div>
             <button type="button" id="foryou-clear" data-i18n="foryou.clear">Clear my history</button>
           </div>
           <ul class="feat-track"></ul>
         </section>
+        <div class="list-head">
+          <h2 id="when-title">All upcoming events</h2>
+          <p id="summary" class="summary" role="status" aria-live="polite"></p>
+        </div>
         <p class="notice" hidden>Nothing matched every word, so these match some of them.</p>
         <button type="button" class="mb fix" id="empty-fix" hidden></button>
-        <h2 class="visually-hidden" data-i18n="list.all">All upcoming events</h2>
         <div id="list">
           {initial.map((event, i) => <EventRow event={event} eager={i < 3} />)}
         </div>
@@ -175,7 +181,7 @@ const examples = live ? pickExamples(LIVE_CANDIDATES, events, new Date()) : FIXT
     </div>
 
     <div id="scrim" class="scrim" hidden></div>
-    <MobileNav />
+    <MobileNav home />
 
     <button type="button" class="to-top" aria-label="Back to top" data-i18n-attr="aria-label:toTop" hidden>
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 15 6-6 6 6"></path></svg>

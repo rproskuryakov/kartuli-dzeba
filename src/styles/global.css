@@ -232,7 +232,13 @@ button {
   color: var(--saffron-soft);
 }
 
-/* Narrow phones: the Georgian name stays beside the Latin one, just smaller, on one line. */
+/* Narrow phones: the header buttons need the room the Georgian name would take. */
+@media (max-width: 719px) {
+  .has-mn .masthead .hdr-submit {
+    display: none;
+  }
+}
+
 @media (max-width: 420px) {
   .masthead {
     gap: 0.5rem;
@@ -244,8 +250,7 @@ button {
   }
 
   .brand span {
-    margin-left: 0.25rem;
-    font-size: 0.75rem;
+    display: none;
   }
 }
 
@@ -1442,6 +1447,16 @@ h1 {
 .event-facts dd { margin: 0; }
 .event-more summary { min-height: 44px; display: inline-flex; align-items: center; color: var(--accent-text); font-weight: 600; cursor: pointer; }
 .event-more p { margin-top: 0; }
+.event-lead, .event-more p { white-space: pre-line; }
+.event-actions .cal-label { position: static; width: auto; height: auto; overflow: visible; clip-path: none; }
+.event-date { display: flex; flex-wrap: wrap; align-items: center; gap: 0 0.75rem; min-height: 40px; }
+.event-date-cal, .event-facts .map, .page-back a { display: inline-flex; align-items: center; min-height: 40px; }
+.page-back { margin: 0; }
+
+/* The bottom bar covers the end of the page on phones. */
+@media (max-width: 1039px) {
+  .has-mn { padding-bottom: calc(52px + env(safe-area-inset-bottom)); }
+}
 
 /* Browse links (category and district pages) */
 .browse { margin: 2rem 0; }
@@ -1505,3 +1520,56 @@ h1 {
 .similar span { font-size: 0.8125rem; color: var(--muted-foreground); }
 .similar a:hover b, .similar a:focus-visible b { color: var(--accent-text); }
 .submit .similar a { text-decoration: none; }
+
+/* Bottom bar (phones) ------------------------------------------------------ */
+
+.mn {
+  position: fixed;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  z-index: 30;
+  display: flex;
+  background: var(--background);
+  border-top: 1px solid var(--border);
+  padding-bottom: env(safe-area-inset-bottom);
+}
+
+.mn a,
+.mn button {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  min-height: 52px;
+  border: 0;
+  background: none;
+  color: var(--muted-foreground);
+  font: inherit;
+  font-size: 0.8125rem;
+  text-decoration: none;
+}
+
+.mn .on {
+  color: var(--accent-text);
+  font-weight: 600;
+}
+
+.badge {
+  display: inline-grid;
+  place-items: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: var(--accent);
+  color: var(--accent-foreground);
+  font-size: 0.6875rem;
+}
+
+@media (min-width: 1040px) {
+  .mn {
+    display: none;
+  }
+}

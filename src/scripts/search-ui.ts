@@ -16,10 +16,11 @@ import {
 import { parseQuery, type ParsedQuery, type SearchResult } from '../lib/search.ts';
 import { parseStructuredQuery, toParsedQuery, type StructuredQuery } from '../../worker/structured-query.ts';
 import { SHOWN, upcoming } from '../lib/similar.ts';
-import { cardMeta, dayLabel, priceLabel, startLabel, timeLabel } from '../lib/format.ts';
+import { factLines } from '../lib/facts.ts';
+import { bookingLabel, cardMeta, dayLabel, priceLabel, startLabel, timeLabel } from '../lib/format.ts';
 import { districtLabel, dtf, t, tn } from '../lib/i18n.ts';
 import { didYouMean } from '../lib/didyoumean.ts';
-import { forget, MIN_PICKS, pickForYou, readHistory, remember } from '../lib/foryou.ts';
+import { forget, MIN_PICKS, PICKS, pickForYou, readHistory, remember } from '../lib/foryou.ts';
 import { parseSimilar, withSimilar } from '../lib/semantic.ts';
 import { acceptPhrase, acceptPlace, suggestEvents, suggestPhrases, suggestPlaces, type PhraseSuggestion, type PlaceSuggestion } from '../lib/suggest.ts';
 
@@ -72,6 +73,10 @@ let loosened = false;
 /** Filter groups given up because nothing matched them all. */
 let dropped: Group[] = [];
 let limit = PAGE;
+/** All-day sections the visitor opened; the rest stay folded under the timed events. */
+const unfolded = new Set<string>();
+/** A folded section this small is shown anyway. */
+const FOLD_OVER = 3;
 let selected: string | null = null;
 
 // Pressing Enter (or opening a link with a search in it) asks the Search Worker what the phrase
@@ -134,7 +139,7 @@ function read(raw: string): ParsedQuery {
 
 /** Reads the same text again (a new answer or language), keeping the filters that were clicked. */
 function reread() {
-  const clickedFilters = clicked ? new URLSearchParams(toParams(effective)) : null;
+  const clickedFilters = clicked ? new URLSearchParams(toParams({ ...effective, when: filters.when })) : null;
   query = read(input.value);
   filters = fromParsed(query, now);
   if (clickedFilters) filters = applyParams(filters, clickedFilters);
@@ -170,7 +175,8 @@ function relabel() {
 
 /** A filter was clicked: change the filters, leave the text. */
 function change(next: Filters) {
-  filters = next;
+  // Options are toggled on the resolved filters; a day nobody chose stays unchosen.
+  filters = filters.when === 'auto' && next.when === effective.when ? { ...next, when: 'auto' } : next;
   clicked = true;
   limit = PAGE;
   render();
@@ -249,13 +255,18 @@ function render() {
   $$('.bh').forEach((h) => h.remove());
   const shown = new Set<string>();
   let room = limit;
+  let listable = 0;
   for (const section of sections) {
-    const ids = section.ids.slice(0, room);
-    if (ids.length === 0) break;
+    const folds = 'ongoing' in section && section.ongoing && sections.length > 1 && section.total > FOLD_OVER;
+    const open = !folds || unfolded.has(section.key);
+    if (open) listable += section.total;
+    if (room <= 0) continue;
+    const ids = open ? section.ids.slice(0, room) : [];
     room -= ids.length;
     const h = document.createElement('h2');
     h.className = 'bh';
-    h.innerHTML = `<span>${esc(section.label)}</span><span>${section.total}</span>`;
+    const inner = `<span>${esc(section.label)}</span><span>${section.total}</span>`;
+    h.innerHTML = folds ? `<button type="button" aria-expanded="${open}" data-fold-key="${esc(section.key)}">${inner}</button>` : inner;
     listEl.append(h);
     for (const id of ids) {
       shown.add(id);
@@ -294,7 +305,7 @@ function render() {
     if (d.querySelector('.opt[aria-pressed="true"]')) d.open = true;
   }
   // The picks only help when nothing narrower is asked for: any date, no search words.
-  const browsing = effective.when === 'any' && !byRelevance;
+  const browsing = isBrowsing();
   if (featEl) featEl.hidden = !browsing;
   // Drawn again on coming back to browsing, so it takes in what was opened meanwhile.
   if (browsing && forYouEl.hidden) renderForYou();
@@ -304,6 +315,7 @@ function render() {
 
   renderStrip();
   renderChips();
+  $('#when-title').textContent = whenTitle();
   const total = events.length;
   summary.textContent = `${tn('list.count', total)}${byRelevance ? t('list.bestFirst') : ''}`;
   $('#apply').textContent = total ? tn('filters.showN', total) : t('filters.none');
@@ -330,14 +342,31 @@ function render() {
     fixEl.dataset.text = fix;
     fixEl.textContent = t('list.didYouMean', { text: fix });
   }
-  moreBtn.hidden = total <= limit;
-  moreBtn.textContent = t('list.more', { n: Math.min(PAGE, total - limit) });
+  moreBtn.hidden = listable <= limit;
+  moreBtn.textContent = t('list.more', { n: Math.min(PAGE, listable - limit) });
 
   if (selected && !byId.has(selected)) selected = null;
   // The preview column appears when an event is chosen; it goes away if that event leaves the list.
-  if (selected && !shown.has(selected) && !narrow.matches) closePreview({ refocus: false });
+  if (selected && !lastResults.some((r) => r.event.id === selected) && !narrow.matches) closePreview({ refocus: false });
   else markSelected();
   syncUrl();
+}
+
+/** Nothing narrower is asked for than the day the page opens on, or any date. */
+function isBrowsing() {
+  return (filters.when === 'auto' || effective.when === 'any') && effective.terms.length === 0 && effective.similar === undefined;
+}
+
+/** The list's heading: which days it shows, as in "Today, Saturday 12 December". */
+function whenTitle(): string {
+  const long = dtf({ weekday: 'long', day: 'numeric', month: 'long' });
+  // "Today" lasts until 05:00 the next morning.
+  const today = now.getTime() - 5 * 3_600_000;
+  if (effective.when === 'today') return `${t('day.today')}, ${long.format(new Date(today))}`;
+  if (effective.when === 'tomorrow') return `${t('day.tomorrow')}, ${long.format(new Date(today + DAY_MS))}`;
+  if (effective.when === 'weekend') return t('when.weekend');
+  if (effective.when === 'custom') return effective.whenLabel ?? t('chip.dates');
+  return t('list.all');
 }
 
 /**
@@ -346,7 +375,10 @@ function render() {
  */
 const forYouEl = $<HTMLElement>('#foryou');
 function renderForYou() {
-  const picks = pickForYou(readHistory(), byId, (id) => feed.extras[id]?.similar, now);
+  // Only events with a picture: a row of drawn tiles reads as broken.
+  const picks = pickForYou(readHistory(), byId, (id) => feed.extras[id]?.similar, now, PICKS * 4)
+    .filter((e) => feed.extras[e.id]?.img)
+    .slice(0, PICKS);
   forYouEl.hidden = picks.length < MIN_PICKS;
   if (forYouEl.hidden) return;
   forYouEl.querySelector('ul')!.replaceChildren(
@@ -361,9 +393,11 @@ function renderForYou() {
       const img = feed.extras[e.id]?.img;
       li.insertAdjacentHTML(
         'beforeend',
-        `${img ? `<img class="fcard-img" src="${esc(img)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : ''}
+        `<img class="fcard-img" src="${esc(img!)}" alt="" loading="lazy" referrerpolicy="no-referrer">
         <a class="fcard-link" href="/events/${esc(e.id)}" data-pick="${esc(e.id)}"><b>${esc(e.title)}</b><small>${esc([cardMeta(e, e.venue), priceLabel(e)].filter(Boolean).join(' · '))}</small></a>`,
       );
+      // A picture that fails to load leaves the drawn tile, not a broken image.
+      li.querySelector('img')!.addEventListener('error', (e) => (e.target as HTMLElement).remove());
       return li;
     }),
   );
@@ -417,7 +451,10 @@ stripEl.addEventListener('click', (e) => {
 });
 
 function renderChips() {
-  const chips = chipsOf(effective, { cat: (c) => CATEGORIES[c].label });
+  // The day the page opens on is named by the heading; it needs no chip to take off.
+  const chips = chipsOf(effective, { cat: (c) => CATEGORIES[c].label }).filter((c) => !(c.group === 'when' && filters.when === 'auto'));
+  // On phones the day's chip is hidden (the day row is its control), so it doesn't count here.
+  $<HTMLElement>('#chips-clear').hidden = !chips.some((c) => c.group !== 'when' || !narrow.matches);
   chipsEl.replaceChildren(
     ...chips.map((chip) => {
       const b = document.createElement('button');
@@ -440,12 +477,13 @@ function renderChips() {
 
 function syncUrl() {
   const url = new URL(location.href);
-  const keep = ['q', 'when', 'time', 'price', 'cat', 'district', 'page'];
+  const keep = ['q', 'when', 'time', 'price', 'cat', 'district', 'page', 'filters'];
   keep.forEach((k) => url.searchParams.delete(k));
   if (input.value.trim() !== '') url.searchParams.set('q', input.value);
-  if (clicked) for (const [k, v] of Object.entries(toParams(effective))) url.searchParams.set(k, v);
+  if (clicked) for (const [k, v] of Object.entries(toParams({ ...effective, when: filters.when }))) url.searchParams.set(k, v);
   url.hash = '';
-  history.replaceState(null, '', url);
+  // How far the list was opened, so coming back to this page finds the same rows.
+  history.replaceState({ limit, unfolded: [...unfolded] }, '', url);
 }
 
 // --- Preview ------------------------------------------------------------------
@@ -465,6 +503,12 @@ function similarHtml(ids: string[] = []): string {
     .slice(0, SHOWN)
     .map((e) => `<li><a href="/events/${esc(e.id)}" data-similar="${esc(e.id)}"><b>${esc(e.title)}</b><span>${esc(cardMeta(e, e.venue))}</span></a></li>`);
   return `<section class="similar"><h3>${esc(t('pv.similar'))}</h3><ul>${items.join('')}</ul></section>`;
+}
+
+/** The booking button's words, with the price when it is an amount. */
+function bookingText(booking: Parameters<typeof bookingLabel>[0], priceGel: number | null): string {
+  const { key, site } = bookingLabel(booking, priceGel);
+  return [t(key, site ? { site } : undefined), priceGel ? `₾${priceGel}` : ''].filter(Boolean).join(' · ');
 }
 
 /** `from` says where an opened event was clicked, for analytics. */
@@ -506,8 +550,8 @@ function select(id: string, { open = true, from = 'list' } = {}) {
     <dl><dt>${esc(t('pv.when'))}</dt><dd>${esc(when)}${more ? esc(tn('pv.more', more)) : ''}</dd>
     <dt>${esc(t('pv.where'))}</dt><dd>${esc(place)}<br><a class="map" href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${e.venue} Tbilisi`)}" target="_blank" rel="noopener">${esc(t('pv.map'))} ↗<span class="visually-hidden"> ${esc(t('newTabShort'))}</span></a></dd>
     ${cats ? `<dt>${esc(t('pv.type'))}</dt><dd>${esc(cats)}</dd>` : ''}<dt>${esc(t('pv.price'))}</dt><dd>${esc(price || t('pv.notListed'))}</dd></dl>
-    ${e.description ? `<p class="pv-desc">${esc(e.description)}</p>` : ''}
-    ${x.booking ? `<a class="cta" href="${esc(x.booking.url)}" data-track="booking_clicked" data-kind="${x.booking.kind}" data-from="preview" data-ev="${esc(id)}" target="_blank" rel="noopener">${esc(t(`book.${x.booking.kind}`))} ↗<span class="visually-hidden"> ${esc(t('newTabShort'))}</span></a>` : `<span class="cta ghost">${esc(t(e.priceGel === 0 ? 'book.free' : 'book.paid'))}</span>`}
+    ${e.description ? `<p class="pv-desc">${esc(factLines(e.description))}</p>` : ''}
+    ${x.booking ? `<a class="cta" href="${esc(x.booking.url)}" data-track="booking_clicked" data-kind="${x.booking.kind}" data-from="preview" data-ev="${esc(id)}" target="_blank" rel="noopener">${esc(bookingText(x.booking, e.priceGel))} ↗<span class="visually-hidden"> ${esc(t('newTabShort'))}</span></a>` : `<span class="cta ghost">${esc(t(e.priceGel === 0 ? 'book.free' : 'book.paid'))}</span>`}
     <details class="pv-cal"><summary>${esc(t('cal.add'))} ▾</summary><a href="${esc(gcal)}" data-track="calendar_clicked" data-kind="google" data-from="preview" data-ev="${esc(id)}" target="_blank" rel="noopener">${esc(t('cal.google'))}</a><a href="/calendar/${esc(id)}.ics" data-track="calendar_clicked" data-kind="ics" data-from="preview" data-ev="${esc(id)}" download="${esc(id)}.ics">${esc(t('cal.ics'))}</a></details>
     <a class="pv-page" href="/events/${esc(id)}">${esc(t('pv.page'))}</a>
     ${similarHtml(x.similar)}`;
@@ -551,7 +595,7 @@ function openSheet(from: HTMLElement) {
   filtersEl.setAttribute('aria-modal', 'true');
   scrim.hidden = false;
   document.body.style.overflow = 'hidden';
-  $<HTMLElement>('#filters .opt').focus();
+  $<HTMLElement>('#filters button.opt:not([data-empty])').focus();
 }
 
 function closeSheet() {
@@ -587,10 +631,11 @@ function goToCard(id: string) {
     clicked = true;
     update({ keepFilters: true });
   }
-  const index = lastResults.findIndex((r) => r.event.id === id);
-  if (index < 0) return;
-  if (index >= limit) {
-    limit = index + 1;
+  if (!lastResults.some((r) => r.event.id === id)) return;
+  if (rows.get(id)!.hidden) {
+    // Past "show more", or in a folded section: open the list down to it.
+    for (const s of sectionsOf(lastResults.map((r) => r.event), now)) if (s.ids.includes(id)) unfolded.add(s.key);
+    limit = lastResults.length;
     render();
   }
   select(id, { open: false });
@@ -848,6 +893,16 @@ fixEl.addEventListener('click', () => {
   update();
 });
 $('#empty-any').addEventListener('click', () => change({ ...effective, when: 'any', range: undefined }));
+listEl.addEventListener('click', (e) => {
+  const fold = (e.target as HTMLElement).closest<HTMLElement>('[data-fold-key]');
+  if (!fold) return;
+  const key = fold.dataset.foldKey!;
+  if (!unfolded.delete(key)) unfolded.add(key);
+  render();
+  // The heading was drawn again; keep the keyboard on it.
+  listEl.querySelector<HTMLElement>(`[data-fold-key="${CSS.escape(key)}"]`)?.focus({ preventScroll: true });
+});
+$('#chips-clear').addEventListener('click', clearAll);
 moreBtn.addEventListener('click', () => {
   limit += PAGE;
   render();
@@ -919,8 +974,12 @@ if (['when', 'time', 'price', 'cat', 'district'].some((k) => params.has(k))) {
   filters = applyParams(filters, params);
   clicked = true;
 }
-limit = PAGE;
+const back = history.state as { limit?: number; unfolded?: string[] } | null;
+limit = back?.limit ?? PAGE;
+back?.unfolded?.forEach((key) => unfolded.add(key));
 render();
+// "Filters" in the bottom bar of another page.
+if (params.has('filters') && narrow.matches) openSheet(document.querySelector<HTMLElement>('[data-open-filters]')!);
 const linked = location.hash.startsWith('#event-') ? decodeURIComponent(location.hash.slice('#event-'.length)) : '';
 if (linked) goToCard(linked);
 // A shared search link gets the same reading as pressing Enter.

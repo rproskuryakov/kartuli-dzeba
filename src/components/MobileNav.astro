@@ -1,10 +1,23 @@
 ---
 /** Bottom bar on phones: back to the list, open the filter sheet, and the two header links. */
+interface Props {
+  /** The home page has the filter sheet; other pages link to it. */
+  home?: boolean;
+}
+const { home = false } = Astro.props;
 ---
 
 <nav class="mn" aria-label="Quick navigation" data-i18n-attr="aria-label:nav.label">
-  <a href="#results" class="on" aria-current="page" data-i18n="nav.events">Events</a>
-  <button type="button" data-open-filters aria-haspopup="dialog"><span data-i18n="nav.filters">Filters</span><span id="fcount" class="badge" hidden></span></button>
+  {home ? (
+    <a href="#results" class="on" aria-current="page" data-i18n="nav.events">Events</a>
+  ) : (
+    <a href="/" data-back data-i18n="nav.events">Events</a>
+  )}
+  {home ? (
+    <button type="button" data-open-filters aria-haspopup="dialog"><span data-i18n="nav.filters">Filters</span><span id="fcount" class="badge" hidden></span></button>
+  ) : (
+    <a href="/?filters=1" data-i18n="nav.filters">Filters</a>
+  )}
   <a href="/submit" data-i18n="nav.submit">Submit</a>
   <button type="button" data-open-tip data-i18n="nav.tip">Tip me</button>
 </nav>

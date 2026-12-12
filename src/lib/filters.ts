@@ -36,7 +36,7 @@ export interface Filters {
 }
 
 export function emptyFilters(): Filters {
-  return { when: 'any', time: null, price: null, categories: [], districts: [], terms: [], text: '' };
+  return { when: 'auto', time: null, price: null, categories: [], districts: [], terms: [], text: '' };
 }
 
 const SPECS: Record<'today' | 'tomorrow' | 'weekend', WhenSpec> = {
@@ -50,6 +50,8 @@ const hh = (h: number) => `${String(Math.floor(h) % 24).padStart(2, '0')}:00`;
 /** Reads a parsed phrase into filters. Anything that is not one of the panel's options stays as a custom value. */
 export function fromParsed(p: ParsedQuery, now: Date): Filters {
   const f = emptyFilters();
+  // Typed words search every date; only the untouched page starts at today.
+  if (p.raw.trim()) f.when = 'any';
   const chip = (kind: string) => p.chips.find((c) => c.kind === kind)?.label;
   if (p.range) {
     const key = (Object.keys(SPECS) as (keyof typeof SPECS)[]).find((k) => {
@@ -249,29 +251,43 @@ export interface Section {
   ids: string[];
   /** All events in the section, also those past the "show more" limit. */
   total: number;
+  /** All-day events and runs over several days; the page can fold these away. */
+  ongoing: boolean;
 }
 
+/** An event with no time of day worth listing it by: dates only, or running over several days. */
+export function isOngoing(e: Pick<TbilisiEvent, 'start' | 'end' | 'allDay'>): boolean {
+  return Boolean(e.allDay) || (e.end !== undefined && Date.parse(e.end) - Date.parse(e.start) > 86_400_000);
+}
+
+const BAND_ORDER = ['day', 'evening', 'late', 'all'] as const;
+
 /**
- * Sections for a list in date order: one per day and part of the day. The day is named only when
- * the list spans several, as in "Sat 13 Dec · Evening · from 18:00".
+ * Sections for a list in date order: one per day and part of the day, then one per day for all-day
+ * and ongoing events, after the timed ones. A run that began before today belongs to today. The day
+ * is named only when the list spans several, as in "Sat 13 Dec · Evening · from 18:00".
  */
 export function sectionsOf(events: TbilisiEvent[], now: Date): Section[] {
-  const multiDay = new Set(events.map((e) => dayKey(new Date(e.start)))).size > 1;
-  const out: Section[] = [];
-  const totals = new Map<string, number>();
-  const keyOf = (e: TbilisiEvent) => `${dayKey(new Date(e.start))}|${bandOf(new Date(e.start))}`;
-  for (const e of events) totals.set(keyOf(e), (totals.get(keyOf(e)) ?? 0) + 1);
+  // A day runs until 05:00, so "today" is read the same way as an event's start.
+  const today = dayKey(now);
+  const found = new Map<string, { day: number; band: (typeof BAND_ORDER)[number]; start: Date; events: string[] }>();
   for (const e of events) {
-    const key = keyOf(e);
-    let s = out[out.length - 1];
-    if (!s || s.key !== key) {
-      const band = TIME_BANDS[bandOf(new Date(e.start))].heading;
-      s = { key, label: multiDay ? `${dayHeading(new Date(e.start), now)} · ${band}` : band, ids: [], total: totals.get(key)! };
-      out.push(s);
-    }
-    s.ids.push(e.id);
+    const start = new Date(e.start);
+    const day = Math.max(dayKey(start), today);
+    const band = isOngoing(e) ? 'all' : bandOf(start);
+    const key = `${day}|${band}`;
+    let s = found.get(key);
+    if (!s) found.set(key, (s = { day, band, start, events: [] }));
+    s.events.push(e.id);
   }
-  return out;
+  const multiDay = new Set([...found.values()].map((s) => s.day)).size > 1;
+  return [...found]
+    .sort(([, a], [, b]) => a.day - b.day || BAND_ORDER.indexOf(a.band) - BAND_ORDER.indexOf(b.band))
+    .map(([key, s]) => {
+      const band = s.band === 'all' ? t('list.ongoing') : TIME_BANDS[s.band].heading;
+      const label = multiDay ? `${dayHeading(s.start, now)} · ${band}` : band;
+      return { key, label, ids: s.events, total: s.events.length, ongoing: s.band === 'all' };
+    });
 }
 
 // ---------------------------------------------------------------------------
@@ -290,7 +306,7 @@ export function rangeText(range: { from: Date; to: Date }): string {
 export function toParams(f: Filters): Record<string, string> {
   const p: Record<string, string> = {};
   if (f.when === 'custom' && f.range) p.when = `r:${f.range.from.getTime()}-${f.range.to.getTime()}`;
-  else if (f.when !== 'any') p.when = f.when;
+  else if (f.when !== 'auto') p.when = f.when;
   if (f.time === 'custom' && f.hours) p.time = `h:${f.hours[0]}-${f.hours[1]}`;
   else if (f.time) p.time = f.time;
   if (f.price === 'custom' && f.maxPrice !== undefined) p.price = `p:${f.maxPrice}`;
@@ -304,7 +320,7 @@ const WHEN_KEYS = ['today', 'tomorrow', 'weekend', 'any'];
 
 /** Filters from URL parameters on top of `base` (the text's reading). Unusable values are ignored. */
 export function applyParams(base: Filters, p: URLSearchParams): Filters {
-  const f: Filters = { ...emptyFilters(), terms: base.terms, text: base.text };
+  const f: Filters = { ...emptyFilters(), when: base.when, terms: base.terms, text: base.text };
   if (base.similar) f.similar = base.similar;
   const when = p.get('when') ?? '';
   if (WHEN_KEYS.includes(when)) f.when = when as WhenKey;

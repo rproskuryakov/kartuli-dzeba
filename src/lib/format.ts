@@ -67,3 +67,25 @@ export function endLabel(e: Pick<TbilisiEvent, 'start' | 'end' | 'allDay'>): str
 function endsLater(e: Pick<TbilisiEvent, 'start' | 'end'>): boolean {
   return Date.parse(e.end!) - Date.parse(e.start) > 24 * 3_600_000 - 5 * 3_600_000;
 }
+
+/** Sites that sell the ticket themselves; a link anywhere else is just the event's page. */
+const SELLERS = ['biletebi.ge', 'tkt.ge', 'cavea.ge', 'fomocinema.ge'];
+
+/** What the booking button says, as a dictionary entry: it has to match what the link does. */
+export function bookingLabel(
+  booking: { kind: 'tickets' | 'booking' | 'registration'; url: string },
+  priceGel: number | null,
+): { key: 'book.on' | 'book.site' | 'book.tickets' | 'book.booking' | 'book.registration'; site?: string } {
+  if (booking.kind !== 'tickets') return { key: `book.${booking.kind}` };
+  let host = '';
+  try {
+    host = new URL(booking.url).hostname.replace(/^www\./, '');
+  } catch {
+    // Not an address: the general label stands.
+    return { key: 'book.tickets' };
+  }
+  // The fixtures' invented links.
+  if (host === 'example.com') return { key: 'book.tickets' };
+  const site = SELLERS.find((s) => host === s || host.endsWith(`.${s}`));
+  return site && priceGel !== 0 ? { key: 'book.on', site } : { key: 'book.site' };
+}

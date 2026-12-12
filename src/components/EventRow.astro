@@ -33,7 +33,7 @@ const title = e.title.replace(/\p{Extended_Pictographic}\uFE0F?/gu, '').replace(
     {ongoing ? <span class="t" data-i18n="row.nowOn">Now on</span> : <time class="t" datetime={e.start}>
         <span class="visually-hidden" data-fmt="day" data-iso={e.start}>{`${dayLabel(e.start)}, `}</span>{startLabel(e)}
       </time>}
-    {!e.soldOut && <span class:list={['p', { free: e.priceGel === 0 }]} data-i18n={priceKey(e) ?? undefined}>{priceLabel(e)}</span>}
+    {!e.soldOut && <span class:list={['p', { free: e.priceGel === 0, unknown: e.priceGel === null }]} data-i18n={priceKey(e) ?? undefined}>{priceLabel(e)}</span>}
   </div>
   {e.soldOut && <span class="sold" data-i18n="price.soldOut">Sold out</span>}
   <h3><a class="rl" href={eventPath(e)}>{title}</a></h3>

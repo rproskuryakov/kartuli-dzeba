@@ -1,7 +1,7 @@
 ---
 /** The editors' picks: a short swipeable strip above the list. Each links to the event's page; the script opens the preview instead. */
 import type { TbilisiEvent } from '../data/events.ts';
-import { priceKey, priceLabel, startLabel } from '../lib/format.ts';
+import { dayLabel, priceKey, priceLabel, startLabel } from '../lib/format.ts';
 import { eventPath } from '../lib/seo.ts';
 import { tintFor } from '../lib/tile.ts';
 import EventImage from './EventImage.astro';
@@ -24,7 +24,7 @@ const { events } = Astro.props;
           <a class="fcard-link" href={eventPath(e)} data-event={e.id}>
             <b>{e.title}</b>
             <small>
-              {e.venue ? `${e.venue} · ` : ''}{startLabel(e)} · <span data-i18n={priceKey(e) ?? undefined}>{priceLabel(e)}</span>
+              <span data-fmt="day" data-iso={e.start}>{`${dayLabel(e.start)}, `}</span>{startLabel(e)} · <span data-i18n={priceKey(e) ?? undefined}>{priceLabel(e)}</span>{e.venue ? ` · ${e.venue}` : ''}
             </small>
           </a>
         </li>

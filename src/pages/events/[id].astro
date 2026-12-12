@@ -5,14 +5,18 @@ import TipMenu from '../../components/TipMenu.astro';
 import type { GetStaticPaths } from 'astro';
 import { Font } from 'astro:assets';
 import EventImage from '../../components/EventImage.astro';
+import MobileNav from '../../components/MobileNav.astro';
 import Analytics from '../../components/Analytics.astro';
 import Seo from '../../components/Seo.astro';
-import { BOOKING_LABELS, CATEGORIES, type TbilisiEvent } from '../../data/events.ts';
+import { CATEGORIES, type TbilisiEvent } from '../../data/events.ts';
 import { feed, feedSimilar } from '../../data/site-feed.ts';
 import SimilarEvents from '../../components/SimilarEvents.astro';
 import { SHOWN } from '../../lib/similar.ts';
 import AddToCalendar from '../../components/AddToCalendar.astro';
-import { priceKey, priceLabel } from '../../lib/format.ts';
+import { bookingLabel, priceKey, priceLabel } from '../../lib/format.ts';
+import { factLines } from '../../lib/facts.ts';
+import { googleCalendarUrl } from '../../lib/calendar.ts';
+import { t } from '../../lib/i18n.ts';
 import { absoluteUrl, cardPath, eventJsonLd, eventPath, eventSummary } from '../../lib/seo.ts';
 import { SITE_NAME, SITE_NAME_KA } from '../../config.ts';
 import '../../styles/global.css';
@@ -47,9 +51,12 @@ const starts = [event.start, ...(event.moreStarts ?? [])];
 // The page shows the source's own description, not a generated sentence that repeats the facts
 // below (the generated one stays as the meta description). Long text folds behind "Read more".
 const FOLD_AT = 400;
-const cut = event.description.length > FOLD_AT ? event.description.lastIndexOf(' ', FOLD_AT) : -1;
-const lead = cut > 0 ? event.description.slice(0, cut) : event.description;
-const rest = cut > 0 ? event.description.slice(cut + 1) : '';
+const text = factLines(event.description);
+const cut = text.length > FOLD_AT ? text.lastIndexOf(' ', FOLD_AT) : -1;
+const lead = cut > 0 ? text.slice(0, cut) : text;
+const rest = cut > 0 ? text.slice(cut + 1) : '';
+const label = event.booking && bookingLabel(event.booking, event.priceGel);
+const mapUrl = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${event.venue} Tbilisi`)}`;
 ---
 
 <!doctype html>
@@ -73,7 +80,7 @@ const rest = cut > 0 ? event.description.slice(cut + 1) : '';
     <Font cssVariable="--font-georgian" />
     <Analytics />
   </head>
-  <body>
+  <body class="has-mn">
     <header class="masthead">
       <div class="masthead-id">
         <p class="brand"><a href="/"><svg viewBox="0 0 40 40" aria-hidden="true"><path d="M20 3 24 12 33 7 28 16 37 20 28 24 33 33 24 28 20 37 16 28 7 33 12 24 3 20 12 16 7 7 16 12Z"></path><circle cx="20" cy="20" r="3.2"></circle></svg>{SITE_NAME}</a> <span lang="ka">{SITE_NAME_KA}</span></p>
@@ -86,7 +93,7 @@ const rest = cut > 0 ? event.description.slice(cut + 1) : '';
     </header>
 
     <main class="submit event-page" data-id={event.id} data-near={(nearIds ?? []).join(' ')}>
-      <p><a href="/" data-i18n="page.allEvents">← All events in Tbilisi</a></p>
+      <p class="page-back"><a href="/" data-back data-i18n="page.allEvents">← All events in Tbilisi</a></p>
       <h1>{event.title}</h1>
       {event.titleKa && <p lang="ka">{event.titleKa}</p>}
       <EventImage event={event} class="event-page-image" sizes="(max-width: 720px) 100vw, 680px" loading="eager" />
@@ -104,20 +111,32 @@ const rest = cut > 0 ? event.description.slice(cut + 1) : '';
             const time = <time datetime={s} data-fmt="long" data-iso={s}>{fmt(s)}</time>;
             // A date sold on its own page links to it; the button below is for the first.
             const url = event.sessionUrls?.[s];
-            return <div>{url ? <a href={url} target="_blank" rel="noopener" data-track="booking_clicked" data-kind={event.booking?.kind} data-from="page" data-ev={event.id}>{time}</a> : time}</div>;
+            const date = url ? <a href={url} target="_blank" rel="noopener" data-track="booking_clicked" data-kind={event.booking?.kind} data-from="page" data-ev={event.id}>{time}</a> : time;
+            if (starts.length === 1) return <div>{date}</div>;
+            return (
+              <div class="event-date">
+                {date}
+                <a class="event-date-cal" href={googleCalendarUrl({ ...event, start: s, end: undefined })} target="_blank" rel="noopener" data-track="calendar_clicked" data-kind="google" data-from="page" data-ev={event.id} data-i18n="cal.add">Add to calendar</a>
+              </div>
+            );
           })}
         </dd>
         <dt data-i18n="pv.where">Where</dt>
-        <dd>{[event.venue, event.district, 'Tbilisi'].filter(Boolean).join(', ')}</dd>
+        <dd>
+          {[event.venue, event.district, 'Tbilisi'].filter(Boolean).join(', ')}
+          <br />
+          <a class="map" href={mapUrl} target="_blank" rel="noopener" data-i18n="pv.map">Open in Google Maps</a>
+        </dd>
         <dt data-i18n="pv.price">Price</dt>
         <dd data-i18n={priceKey(event) ?? undefined}>{priceLabel(event)}</dd>
         {event.categories.length > 0 && <><dt data-i18n="pv.type">Type</dt><dd>{event.categories.map((c, i) => <>{i > 0 && ', '}<span data-i18n={`cat.${c}`}>{CATEGORIES[c].label}</span></>)}</dd></>}
       </dl>
       <div class="event-actions">
         {
-          event.booking && (
-            <a class="book-btn" href={event.booking.url} data-track="booking_clicked" data-kind={event.booking.kind} data-from="page" data-ev={event.id} target="_blank" rel="noopener" data-i18n={`book.${event.booking.kind}`}>
-              {BOOKING_LABELS[event.booking.kind]}
+          event.booking && label && (
+            <a class="book-btn" href={event.booking.url} data-track="booking_clicked" data-kind={event.booking.kind} data-from="page" data-ev={event.id} target="_blank" rel="noopener">
+              <span data-i18n={label.key} data-p-site={label.site}>{t(label.key, label.site ? { site: label.site } : undefined)}</span>
+              {event.priceGel ? <span>· ₾{event.priceGel}</span> : null}
             </a>
           )
         }
@@ -125,6 +144,7 @@ const rest = cut > 0 ? event.description.slice(cut + 1) : '';
       </div>
       <SimilarEvents events={near} of={event.id} />
     </main>
+    <MobileNav />
     <script>
       import { trackLinks } from '../../lib/analytics.ts';
       import { remember } from '../../lib/foryou.ts';
@@ -134,6 +154,24 @@ const rest = cut > 0 ? event.description.slice(cut + 1) : '';
       remember(main.dataset.id!, main.dataset.near!.split(' ').filter(Boolean));
 
       trackLinks(document);
+
+      // Coming from the list, "back" goes back to it: same filters, same place.
+      for (const link of document.querySelectorAll<HTMLAnchorElement>('[data-back]')) {
+        link.addEventListener('click', (e) => {
+          const from = document.referrer ? new URL(document.referrer) : null;
+          if (from?.origin !== location.origin || from.pathname !== '/' || history.length < 2) return;
+          e.preventDefault();
+          history.back();
+        });
+      }
+      document.querySelector('[data-open-tip]')?.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const tip = document.querySelector<HTMLDetailsElement>('.hdr-menu.tip');
+        if (!tip) return;
+        scrollTo({ top: 0 });
+        tip.open = true;
+        tip.querySelector('summary')?.focus();
+      });
     </script>
   </body>
 </html>
