@@ -244,7 +244,7 @@ html {
   align-items: center;
   min-height: 36px;
   padding: 0 0.8rem;
-  border: 1px solid var(--accent);
+  border: 1px solid var(--saffron);
   border-radius: 999px;
   background: var(--chip);
   color: var(--accent-text);
@@ -387,7 +387,7 @@ html {
 }
 
 .cats .opt[aria-pressed='true'] {
-  border-color: var(--accent);
+  border-color: var(--saffron);
 }
 
 .days .opt {
@@ -402,7 +402,7 @@ html {
 }
 
 .days .opt[aria-pressed='true'] {
-  border-color: var(--accent);
+  border-color: var(--saffron);
 }
 
 @media (min-width: 1040px) {
@@ -675,7 +675,7 @@ html {
 }
 
 .mb:hover {
-  border-color: var(--accent);
+  border-color: var(--saffron);
   color: var(--accent);
 }
 
@@ -917,7 +917,7 @@ html {
 
   .opt[aria-pressed='true'],
   .opt[data-on] {
-    border-color: var(--accent);
+    border-color: var(--saffron);
   }
 
   .apply {

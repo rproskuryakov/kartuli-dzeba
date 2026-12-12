@@ -302,7 +302,7 @@ button {
 
 /* Submit is the one outlined button; Tip me and the language switch are plain links. */
 .hdr-submit {
-  border-color: var(--accent);
+  border-color: var(--saffron);
   color: var(--accent);
 }
 
@@ -356,12 +356,12 @@ button {
 }
 
 .lang-option:hover {
-  border-color: var(--accent);
+  border-color: var(--saffron);
   color: var(--accent);
 }
 
 .lang-option[aria-pressed='true'] {
-  border-color: var(--accent);
+  border-color: var(--saffron);
   color: var(--accent);
   font-weight: 600;
 }
@@ -410,7 +410,7 @@ button {
   gap: 1.5rem;
   min-height: 44px;
   padding: 0 0.9rem;
-  border: 1px solid var(--accent);
+  border: 1px solid var(--saffron);
   border-radius: 4px;
   color: var(--accent);
   font-weight: 600;
@@ -1061,7 +1061,7 @@ h1 {
   gap: 0.4rem;
   min-height: 44px;
   padding: 0 1rem;
-  border: 1px solid var(--accent);
+  border: 1px solid var(--saffron);
   border-radius: 8px;
   background: var(--accent);
   color: var(--accent-foreground);
@@ -1135,7 +1135,7 @@ h1 {
 
 .cal-menu summary:hover,
 .cal-menu[open] summary {
-  border-color: var(--accent);
+  border-color: var(--saffron);
   color: var(--accent);
 }
 
@@ -1395,7 +1395,7 @@ h1 {
 .submit-button {
   min-height: 44px;
   padding: 0 1.4rem;
-  border: 1px solid var(--accent);
+  border: 1px solid var(--saffron);
   border-radius: 4px;
   background: var(--accent);
   color: var(--accent-foreground);
