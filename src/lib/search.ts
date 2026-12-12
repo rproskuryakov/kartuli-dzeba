@@ -40,6 +40,13 @@ export interface ParsedQuery {
    */
   terms: { word: string; variants: string[]; related?: string[] }[];
   chips: Chip[];
+  /** Set for a semantic search (`semantic.ts`): each event's closeness to the phrase, and the least that counts. */
+  similar?: Similar;
+}
+
+export interface Similar {
+  scores: Map<string, number>;
+  floor: number;
 }
 
 export interface SearchResult {
@@ -674,7 +681,7 @@ export function searchEvents(events: TbilisiEvent[], q: ParsedQuery, now: Date, 
 
   let relaxed = false;
   let kept = scored.filter((s) => s.perTerm.every((x) => x > 0));
-  if (kept.length === 0 && q.terms.length > 0) {
+  if (!q.similar && kept.length === 0 && q.terms.length > 0) {
     kept = scored.filter((s) => s.score > 0);
     relaxed = kept.length > 0;
   }
@@ -682,14 +689,36 @@ export function searchEvents(events: TbilisiEvent[], q: ParsedQuery, now: Date, 
   const when = (s: { event: TbilisiEvent; at?: string }) => Math.max(Date.parse(s.at ?? s.event.start), nowMs);
   // Equal scores among search words: editors' picks first, sold-out ones last, then the soonest.
   // With no words the list is plain date order.
-  const rank = (e: TbilisiEvent) => (q.terms.length === 0 ? 0 : e.soldOut ? 2 : e.featured ? 0 : 1);
-  kept.sort((a, b) => b.score - a.score || rank(a.event) - rank(b.event) || when(a) - when(b));
+  const rank = (e: TbilisiEvent) => (q.terms.length === 0 && !q.similar ? 0 : e.soldOut ? 2 : e.featured ? 0 : 1);
+  const order = (a: (typeof scored)[number], b: (typeof scored)[number]) =>
+    b.score - a.score || rank(a.event) - rank(b.event) || when(a) - when(b);
+  if (q.similar) kept = fuse(q.terms.length ? kept.sort(order) : [], scored, q.similar);
+  kept.sort(order);
   return {
     results: kept.map(({ event, score, at }) => (at ? { event, score, at } : { event, score })),
     relaxed,
     dropped: [],
     loosened: loose && kept.length > 0,
   };
+}
+
+/** The constant of reciprocal rank fusion: how little the very top of either list outweighs the rest. */
+const RRF_K = 60;
+
+/**
+ * Merges the events that have every search word with those close enough in meaning, by reciprocal
+ * rank fusion: each list adds 1 / (k + position), so an event high in both comes first. Words keep
+ * names and titles on top; meaning finds what no word matches.
+ */
+function fuse<T extends { event: TbilisiEvent; score: number }>(byWords: T[], all: T[], { scores, floor }: Similar): T[] {
+  const byMeaning = all
+    .filter((s) => (scores.get(s.event.id) ?? -Infinity) >= floor)
+    .sort((a, b) => scores.get(b.event.id)! - scores.get(a.event.id)!);
+  const fused = new Map<T, number>();
+  for (const list of [byWords, byMeaning]) {
+    list.forEach((s, i) => fused.set(s, (fused.get(s) ?? 0) + 1 / (RRF_K + i + 1)));
+  }
+  return [...fused].map(([s, score]) => ({ ...s, score }));
 }
 
 /**
@@ -712,8 +741,9 @@ const RELAX_ORDER: { kind: ChipKind; has: (q: ParsedQuery) => boolean; drop: (q:
 export function searchRelaxed(events: TbilisiEvent[], q: ParsedQuery, now: Date): SearchOutcome {
   let outcome = searchEvents(events, q, now);
   if (outcome.results.length > 0) return outcome;
-  // Loosen the words first: a typo or an ending is likelier than a wrong filter.
-  const hasTerms = q.terms.length > 0;
+  // Loosen the words first: a typo or an ending is likelier than a wrong filter. A semantic search
+  // already allows for those.
+  const hasTerms = q.terms.length > 0 && !q.similar;
   if (hasTerms) {
     outcome = searchEvents(events, q, now, true);
     if (outcome.results.length > 0) return outcome;

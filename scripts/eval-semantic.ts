@@ -11,7 +11,9 @@
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import type { TbilisiEvent } from '../src/data/events.ts';
-import { docText, queryText } from '../src/lib/embed.ts';
+import { decodeIndex, docText, encodeIndex, quantize, queryText, similarities } from '../src/lib/embed.ts';
+import { fromParsed, runRelaxed } from '../src/lib/filters.ts';
+import { withSimilar } from '../src/lib/semantic.ts';
 import { parseQuery, searchEvents, searchRelaxed, type ParsedQuery } from '../src/lib/search.ts';
 import { askGemini } from '../worker/gemini.ts';
 import { toParsedQuery } from '../worker/structured-query.ts';
@@ -132,6 +134,17 @@ async function rank(queries: string[]): Promise<Run> {
     await embed([...events.map(docText), ...queries.map(queryText)], dims);
   }
 
+  const index = decodeIndex(encodeIndex(events.map((e) => ({ id: e.id, vector: quantize(vectors[keyOf(docText(e))]!) }))).buffer)!;
+  const known = new Set(events.map((e) => e.id));
+  /** What the page shows once the Worker has answered. */
+  const shipped = (q: string, rules: ParsedQuery, gemini: ParsedQuery): Hit[] => {
+    const similar = similarities(index, vectors[keyOf(queryText(q))]!)
+      .sort((a, b) => b.score - a.score)
+      .map(({ id, score }): [string, number] => [id, score]);
+    const parsed = withSimilar(gemini, rules, similar, (id) => known.has(id));
+    return runRelaxed(events, fromParsed(parsed, now), now).results.map((r) => ({ id: r.event.id }));
+  };
+
   const out: Run = {};
   for (const q of queries) {
     const { rules, gemini, words } = parsed[q]!;
@@ -177,6 +190,7 @@ async function rank(queries: string[]): Promise<Run> {
     const named = byName && !byName.relaxed ? byName.results.map((r) => ({ id: r.event.id })) : [];
     const pinned = new Set(named.map((h) => h.id));
     out[q] = {
+      shipped: shipped(q, rules, gemini),
       'names-first': [...named, ...noCategory.filter((h) => !pinned.has(h.id))],
       'rrf-no-category': [...fused].sort((a, b) => b[1] - a[1]).map(([id]) => ({ id })),
       'int8-no-category': noCategory,

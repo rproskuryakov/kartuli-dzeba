@@ -19,6 +19,7 @@ import { dayLabel, priceLabel, startLabel, timeLabel } from '../lib/format.ts';
 import { districtLabel, dtf, t, tn } from '../lib/i18n.ts';
 import { didYouMean } from '../lib/didyoumean.ts';
 import { acceptPhrase, acceptPlace, suggestEvents, suggestPhrases, suggestPlaces, type PhraseSuggestion, type PlaceSuggestion } from '../lib/suggest.ts';
+import { parseSimilar, withSimilar } from '../lib/semantic.ts';
 
 // The page embeds the events it was built from. Fixtures run on a fixed clock; live data on the visitor's.
 const feed = JSON.parse(document.getElementById('feed-data')!.textContent!) as {
@@ -71,10 +72,11 @@ let dropped: Group[] = [];
 let limit = PAGE;
 let selected: string | null = null;
 
-// Pressing Enter asks the Search Worker (Gemini) what the phrase means. Its answer then replaces
-// the typed-text parser until the text is edited. Without PUBLIC_SEARCH_API the box is rule-based only.
+// Pressing Enter (or opening a link with a search in it) asks the Search Worker what the phrase
+// means: Gemini's filters, which then replace the typed-text parser until the text is edited, and
+// how close each event is in meaning. Without PUBLIC_SEARCH_API the box is rule-based only.
 const SEARCH_API: string | undefined = import.meta.env.PUBLIC_SEARCH_API || undefined;
-let ai: { raw: string; query: StructuredQuery } | null = null;
+let ai: { raw: string; query: StructuredQuery | null; similar: [string, number][] } | null = null;
 let askToken = 0;
 let asking: AbortController | null = null;
 
@@ -98,12 +100,14 @@ async function askAi() {
       signal: AbortSignal.any([asking.signal, AbortSignal.timeout(4000)]),
     });
     if (!res.ok) return;
-    const body = (await res.json()) as { source?: string; structured?: unknown };
-    const parsed = body.source === 'gemini' ? parseStructuredQuery(body.structured) : null;
+    const body = (await res.json()) as { source?: string; structured?: unknown; similar?: unknown };
+    const structured = body.source === 'gemini' ? parseStructuredQuery(body.structured) : null;
+    const similar = parseSimilar(body.similar);
     // Ignore an answer for text that has changed meanwhile.
-    if (mine !== askToken || input.value.trim() !== raw || !parsed) return;
-    ai = { raw, query: parsed };
-    update();
+    if (mine !== askToken || input.value.trim() !== raw || (!structured && !similar.length)) return;
+    ai = { raw, query: structured, similar };
+    limit = PAGE;
+    reread();
   } catch {
     // Offline, slow or blocked: the rule-based results already on screen stand.
   } finally {
@@ -119,10 +123,27 @@ function cancelAi() {
 }
 
 /** The text changed: read it into the filters afresh, dropping what was clicked. */
+/** What the text means: by the rules, or by the Worker's answer for exactly this text. */
+function read(raw: string): ParsedQuery {
+  const rules = parseQuery(raw, now);
+  if (!ai) return rules;
+  const parsed = ai.query ? toParsedQuery(raw, ai.query, now) : rules;
+  return withSimilar(parsed, rules, ai.similar, (id) => byId.has(id));
+}
+
+/** Reads the same text again (a new answer or language), keeping the filters that were clicked. */
+function reread() {
+  const clickedFilters = clicked ? new URLSearchParams(toParams(effective)) : null;
+  query = read(input.value);
+  filters = fromParsed(query, now);
+  if (clickedFilters) filters = applyParams(filters, clickedFilters);
+  render();
+}
+
 function update({ keepFilters = false } = {}) {
   const raw = input.value;
   if (ai && ai.raw !== raw.trim()) ai = null;
-  query = ai ? toParsedQuery(raw, ai.query, now) : parseQuery(raw, now);
+  query = read(raw);
   if (!keepFilters) {
     filters = fromParsed(query, now);
     clicked = false;
@@ -136,12 +157,8 @@ function update({ keepFilters = false } = {}) {
  * dates) come out in the new language, then redraw the list and the preview.
  */
 function relabel() {
-  const clickedFilters = clicked ? new URLSearchParams(toParams(effective)) : null;
-  query = ai ? toParsedQuery(input.value, ai.query, now) : parseQuery(input.value, now);
-  filters = fromParsed(query, now);
-  if (clickedFilters) filters = applyParams(filters, clickedFilters);
   closeSuggestions();
-  render();
+  reread();
   if (selected && (appEl.hasAttribute('data-pv') || previewEl.hasAttribute('data-open'))) select(selected, { open: false });
 }
 
@@ -185,7 +202,7 @@ function render() {
   // With a date or time filter on, an event is listed at the session that matched, not its next one.
   const matched = new Map(lastResults.filter((r) => r.at).map((r) => [r.event.id, r.at!]));
   const listed = events.map((e) => (matched.has(e.id) ? { ...e, start: matched.get(e.id)! } : e));
-  const byRelevance = effective.terms.length > 0;
+  const byRelevance = effective.terms.length > 0 || effective.similar !== undefined;
 
   // Sections, and the rows that fit under "show more".
   const sections = byRelevance
@@ -782,3 +799,5 @@ if (toTop) {
   toTop.addEventListener('click', () => window.scrollTo({ top: 0, behavior: reducedMotion.matches ? 'auto' : 'smooth' }));
   sync();
 }
+// A shared search link gets the same reading as pressing Enter.
+else void askAi();

@@ -31,6 +31,8 @@ export interface Filters {
   terms: ParsedQuery['terms'];
   /** The free-text words, for their chip. */
   text: string;
+  /** From a semantic search of those words; goes away with them. */
+  similar?: ParsedQuery['similar'];
 }
 
 export function emptyFilters(): Filters {
@@ -84,12 +86,18 @@ export function fromParsed(p: ParsedQuery, now: Date): Filters {
   f.districts = [...p.districts];
   f.terms = p.terms;
   f.text = p.terms.map((t) => t.word).join(' ');
+  if (p.similar) {
+    f.similar = p.similar;
+    // Gemini may read a whole mood as filters only; the chip then shows what was typed.
+    f.text ||= p.raw.trim();
+  }
   return f;
 }
 
 /** The search query for these filters. `auto` counts as any date; resolve it first with `resolveAuto`. */
 export function toQuery(f: Filters, now: Date): ParsedQuery {
   const q: ParsedQuery = { raw: f.text, categories: f.categories, districts: f.districts, terms: f.terms, chips: [] };
+  if (f.similar) q.similar = f.similar;
   if (f.when === 'custom') q.range = f.range;
   else if (f.when === 'today' || f.when === 'tomorrow' || f.when === 'weekend') q.range = resolveWhen(SPECS[f.when], now).range;
   if (f.time === 'custom') q.hours = f.hours;
@@ -225,6 +233,7 @@ export function dropChip(f: Filters, chip: FilterChip): Filters {
     case 'text':
       next.terms = [];
       next.text = '';
+      delete next.similar;
       break;
   }
   return next;
@@ -296,6 +305,7 @@ const WHEN_KEYS = ['today', 'tomorrow', 'weekend', 'any'];
 /** Filters from URL parameters on top of `base` (the text's reading). Unusable values are ignored. */
 export function applyParams(base: Filters, p: URLSearchParams): Filters {
   const f: Filters = { ...emptyFilters(), terms: base.terms, text: base.text };
+  if (base.similar) f.similar = base.similar;
   const when = p.get('when') ?? '';
   if (WHEN_KEYS.includes(when)) f.when = when as WhenKey;
   else if (/^r:\d+-\d+$/.test(when)) {
