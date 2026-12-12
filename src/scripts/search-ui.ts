@@ -7,7 +7,7 @@
 import './i18n.ts'; // first: it sets the saved language before anything is drawn
 import { CATEGORIES, type Category, type TbilisiEvent } from '../data/events.ts';
 import { googleCalendarUrl } from '../lib/calendar.ts';
-import { track } from '../lib/analytics.ts';
+import { track, trackLinks } from '../lib/analytics.ts';
 import { dayKey } from '../lib/days.ts';
 import {
   activeCount, applyParams, chipsOf, dropChip, emptyFilters, facetCount, fromParsed, GROUP_OF_KIND, resolveAuto, run, runRelaxed,
@@ -151,6 +151,9 @@ function update({ keepFilters = false } = {}) {
   }
   limit = PAGE;
   render();
+  clearTimeout(searchTimer);
+  if (raw.trim()) searchTimer = setTimeout(() => noteSearch('pause'), SEARCH_PAUSE_MS);
+  else noted = '';
 }
 
 /**
@@ -169,6 +172,38 @@ function change(next: Filters) {
   clicked = true;
   limit = PAGE;
   render();
+}
+
+// --- Analytics ------------------------------------------------------------------
+
+/** A search counts as made on Enter, on opening a result, or once the text rests this long. */
+const SEARCH_PAUSE_MS = 2000;
+let searchTimer: ReturnType<typeof setTimeout> | undefined;
+/** The text of the last search sent, so one search is sent once. */
+let noted = '';
+
+function noteSearch(trigger: 'enter' | 'pause' | 'open') {
+  clearTimeout(searchTimer);
+  const raw = input.value.trim();
+  if (raw === noted) return;
+  noted = raw;
+  if (!raw) return;
+  track('search', {
+    query: raw,
+    trigger,
+    results: lastResults.length,
+    // True when nothing matched everything asked for: `results` are then near misses.
+    partial: relaxed,
+    dropped,
+    reading: ai?.query ? 'gemini' : 'rules',
+    by_meaning: effective.similar !== undefined,
+  });
+}
+
+/** Where an event stands in the list as shown, from 1; undefined if it isn't in it. */
+function positionOf(id: string): number | undefined {
+  const i = [...listEl.querySelectorAll<HTMLElement>('.row:not([hidden])')].findIndex((row) => row.dataset.id === id);
+  return i < 0 ? undefined : i + 1;
 }
 
 // --- Rendering ----------------------------------------------------------------
@@ -390,7 +425,16 @@ function similarHtml(ids: string[] = []): string {
 function select(id: string, { open = true, from = 'list' } = {}) {
   const e = byId.get(id);
   if (!e) return;
-  if (open) track('event_opened', { event_id: id, title: e.title, from, ...(from === 'similar' && { of: selected }) });
+  if (open) {
+    if (input.value.trim()) noteSearch('open');
+    track('event_opened', {
+      event_id: id,
+      title: e.title,
+      from,
+      ...(from === 'similar' && { of: selected }),
+      ...(from === 'list' && { position: positionOf(id), results: lastResults.length, query: input.value.trim() || undefined }),
+    });
+  }
   selected = id;
   markSelected();
   const x = feed.extras[id] ?? {};
@@ -411,8 +455,8 @@ function select(id: string, { open = true, from = 'list' } = {}) {
     <dt>${esc(t('pv.where'))}</dt><dd>${esc(place)}<br><a class="map" href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${e.venue} Tbilisi`)}" target="_blank" rel="noopener">${esc(t('pv.map'))} ↗<span class="visually-hidden"> ${esc(t('newTabShort'))}</span></a></dd>
     ${cats ? `<dt>${esc(t('pv.type'))}</dt><dd>${esc(cats)}</dd>` : ''}<dt>${esc(t('pv.price'))}</dt><dd>${esc(price || t('pv.notListed'))}</dd></dl>
     ${e.description ? `<p class="pv-desc">${esc(e.description)}</p>` : ''}
-    ${x.booking ? `<a class="cta" href="${esc(x.booking.url)}" target="_blank" rel="noopener">${esc(t(`book.${x.booking.kind}`))} ↗<span class="visually-hidden"> ${esc(t('newTabShort'))}</span></a>` : `<span class="cta ghost">${esc(t(e.priceGel === 0 ? 'book.free' : 'book.paid'))}</span>`}
-    <details class="pv-cal"><summary>${esc(t('cal.add'))} ▾</summary><a href="${esc(gcal)}" target="_blank" rel="noopener">${esc(t('cal.google'))}</a><a href="/calendar/${esc(id)}.ics" download="${esc(id)}.ics">${esc(t('cal.ics'))}</a></details>
+    ${x.booking ? `<a class="cta" href="${esc(x.booking.url)}" data-track="booking_clicked" data-kind="${x.booking.kind}" data-from="preview" data-ev="${esc(id)}" target="_blank" rel="noopener">${esc(t(`book.${x.booking.kind}`))} ↗<span class="visually-hidden"> ${esc(t('newTabShort'))}</span></a>` : `<span class="cta ghost">${esc(t(e.priceGel === 0 ? 'book.free' : 'book.paid'))}</span>`}
+    <details class="pv-cal"><summary>${esc(t('cal.add'))} ▾</summary><a href="${esc(gcal)}" data-track="calendar_clicked" data-kind="google" data-from="preview" data-ev="${esc(id)}" target="_blank" rel="noopener">${esc(t('cal.google'))}</a><a href="/calendar/${esc(id)}.ics" data-track="calendar_clicked" data-kind="ics" data-from="preview" data-ev="${esc(id)}" download="${esc(id)}.ics">${esc(t('cal.ics'))}</a></details>
     <a class="pv-page" href="/events/${esc(id)}">${esc(t('pv.page'))}</a>
     ${similarHtml(x.similar)}`;
   if (!narrow.matches) appEl.setAttribute('data-pv', '');
@@ -627,6 +671,9 @@ function choose(i: number) {
   } else {
     closeSuggestions();
     input.blur();
+    track('suggestion_picked', { event_id: option.event.id, query: input.value.trim() });
+    // The text was the way to this event, not a search of its own.
+    clearTimeout(searchTimer);
     goToCard(option.event.id);
   }
 }
@@ -660,8 +707,12 @@ input.addEventListener('keydown', (e) => {
         choose(active);
       } else {
         closeSuggestions();
-        if (input.value.trim()) track('search', { query: input.value.trim(), results: lastResults.length });
-        void askAi();
+        const sent = input.value.trim();
+        // Noted once the Worker has answered (or not), so the counts are those the visitor sees.
+        clearTimeout(searchTimer);
+        void askAi().then(() => {
+          if (input.value.trim() === sent) noteSearch('enter');
+        });
         // On phones, Enter ("Search" on the keyboard) puts the keyboard away to show results.
         if (coarsePointer.matches) input.blur();
       }
@@ -793,6 +844,7 @@ document.addEventListener('click', (e) => {
 });
 
 document.addEventListener('langchange', relabel);
+trackLinks(document);
 
 // Leaving the phone layout (rotating, resizing) closes what was open on top of the page.
 narrow.addEventListener('change', () => {

@@ -21,8 +21,8 @@ const { event } = Astro.props;
     <span class="cal-label" data-i18n="cal.add">Add to calendar</span>
   </summary>
   <ul class="cal-panel">
-    <li><a href={googleCalendarUrl(event)} target="_blank" rel="noopener" data-i18n="cal.google">Google Calendar</a></li>
-    <li><a href={`/calendar/${event.id}.ics`} download={`${event.id}.ics`}>.ics (Apple / Outlook)</a></li>
+    <li><a href={googleCalendarUrl(event)} data-track="calendar_clicked" data-kind="google" data-from="page" data-ev={event.id} target="_blank" rel="noopener" data-i18n="cal.google">Google Calendar</a></li>
+    <li><a href={`/calendar/${event.id}.ics`} data-track="calendar_clicked" data-kind="ics" data-from="page" data-ev={event.id} download={`${event.id}.ics`}>.ics (Apple / Outlook)</a></li>
   </ul>
 </details>
 

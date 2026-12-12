@@ -108,7 +108,7 @@ const rest = cut > 0 ? event.description.slice(cut + 1) : '';
       <div class="event-actions">
         {
           event.booking && (
-            <a class="book-btn" href={event.booking.url} target="_blank" rel="noopener" data-i18n={`book.${event.booking.kind}`}>
+            <a class="book-btn" href={event.booking.url} data-track="booking_clicked" data-kind={event.booking.kind} data-from="page" data-ev={event.id} target="_blank" rel="noopener" data-i18n={`book.${event.booking.kind}`}>
               {BOOKING_LABELS[event.booking.kind]}
             </a>
           )
@@ -117,5 +117,10 @@ const rest = cut > 0 ? event.description.slice(cut + 1) : '';
       </div>
       <SimilarEvents events={near} of={event.id} />
     </main>
+    <script>
+      import { trackLinks } from '../../lib/analytics.ts';
+
+      trackLinks(document);
+    </script>
   </body>
 </html>
