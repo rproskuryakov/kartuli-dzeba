@@ -171,6 +171,67 @@ export function rowsToEvents(rows: EventRow[], now: Date): TbilisiEvent[] {
   return mergeSellers(events).sort((a, b) => Date.parse(a.start) - Date.parse(b.start));
 }
 
+/** A run of several days, or dates without hours: not a session that can be listed with others. */
+const isRun = (e: TbilisiEvent) => Boolean(e.allDay) || (Boolean(e.end) && Date.parse(e.end!) - Date.parse(e.start) > 12 * 3_600_000);
+
+/** The listings of one thing at one venue as a single event with all their dates. */
+function fold(group: TbilisiEvent[]): TbilisiEvent {
+  const [first, ...rest] = group as [TbilisiEvent, ...TbilisiEvent[]];
+  const links = new Map<string, string>();
+  // A listing with tickets left gives a date its link first.
+  for (const e of [...group].sort((a, b) => Number(a.soldOut ?? false) - Number(b.soldOut ?? false))) {
+    for (const s of [e.start, ...(e.moreStarts ?? [])]) if (e.booking && !links.has(s)) links.set(s, e.booking.url);
+  }
+  const starts = [...new Set(group.flatMap((e) => [e.start, ...(e.moreStarts ?? [])]))].sort((a, b) => Date.parse(a) - Date.parse(b));
+  const out: TbilisiEvent = { ...first, start: starts[0]!, aliases: rest.map((e) => e.id) };
+  if (starts.length > 1) {
+    out.moreStarts = starts.slice(1);
+    // As in `rowsToEvents`: an end belongs to one session.
+    const end = first.nextEnd ?? first.end;
+    delete out.end;
+    if (end) out.nextEnd = end;
+  }
+  for (const e of rest) {
+    out.titleKa ??= e.titleKa;
+    out.district ??= e.district;
+    out.image ??= e.image;
+    out.organizer ??= e.organizer;
+    out.booking ??= e.booking;
+    if (!out.description) out.description = e.description;
+    if (out.categories.length === 0) out.categories = e.categories;
+    if (e.featured) out.featured = true;
+  }
+  const prices = group.flatMap((e) => e.priceGel ?? []);
+  out.priceGel = prices.length ? Math.min(...prices) : null;
+  if (!group.every((e) => e.soldOut)) delete out.soldOut;
+  const own = [...links].filter(([, url]) => url !== out.booking?.url);
+  if (own.length) out.sessionUrls = Object.fromEntries(own);
+  return out;
+}
+
+/**
+ * One event per title and venue. Sources with a page for each date (and a second seller of the same
+ * run) otherwise fill the list with one workshop many times over. Runs of days stay as they are.
+ * The events must be sorted by start; each group takes the place and id of its soonest.
+ */
+export function foldRepeats(events: TbilisiEvent[]): TbilisiEvent[] {
+  const keyOf = (e: TbilisiEvent) => {
+    const title = titleKey(e.title);
+    const venue = titleKey(e.venue);
+    return title && venue && !isRun(e) ? `${title}|${venue}` : undefined;
+  };
+  const groups = new Map<string, TbilisiEvent[]>();
+  for (const e of events) {
+    const key = keyOf(e);
+    if (key) groups.set(key, [...(groups.get(key) ?? []), e]);
+  }
+  return events.flatMap((e) => {
+    const group = groups.get(keyOf(e) ?? '');
+    if (!group || group.length === 1) return [e];
+    return group[0] === e ? [fold(group)] : [];
+  });
+}
+
 /**
  * Marks up to `count` events to feature: the soonest that have a picture and are not sold out,
  * one per title (the same show can be listed by two ticket sites).

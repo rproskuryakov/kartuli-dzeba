@@ -21,10 +21,12 @@ export const getStaticPaths = (async () => {
   const { events, live } = await feed();
   const similar = await feedSimilar();
   const byId = new Map(events.map((e) => [e.id, e]));
-  return events.map((event) => {
+  return events.flatMap((event) => {
     const nearIds = similar.get(event.id) ?? [];
     const near = nearIds.slice(0, SHOWN).map((id) => byId.get(id)!);
-    return { params: { id: event.id }, props: { event, live, near, nearIds } };
+    const props = { event, live, near, nearIds };
+    // A folded listing keeps its address; the page's canonical link points to the main one.
+    return [event.id, ...(event.aliases ?? [])].map((id) => ({ params: { id }, props }));
   });
 }) satisfies GetStaticPaths;
 
@@ -98,7 +100,12 @@ const rest = cut > 0 ? event.description.slice(cut + 1) : '';
       <dl class="event-facts">
         <dt data-i18n={starts.length > 1 ? 'pv.dates' : 'pv.when'}>{starts.length > 1 ? 'Dates' : 'When'}</dt>
         <dd>
-          {starts.map((s) => <div><time datetime={s} data-fmt="long" data-iso={s}>{fmt(s)}</time></div>)}
+          {starts.map((s) => {
+            const time = <time datetime={s} data-fmt="long" data-iso={s}>{fmt(s)}</time>;
+            // A date sold on its own page links to it; the button below is for the first.
+            const url = event.sessionUrls?.[s];
+            return <div>{url ? <a href={url} target="_blank" rel="noopener" data-track="booking_clicked" data-kind={event.booking?.kind} data-from="page" data-ev={event.id}>{time}</a> : time}</div>;
+          })}
         </dd>
         <dt data-i18n="pv.where">Where</dt>
         <dd>{[event.venue, event.district, 'Tbilisi'].filter(Boolean).join(', ')}</dd>

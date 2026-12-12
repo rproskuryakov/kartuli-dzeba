@@ -469,8 +469,11 @@ function similarHtml(ids: string[] = []): string {
 
 /** `from` says where an opened event was clicked, for analytics. */
 function select(id: string, { open = true, from = 'list' } = {}) {
-  const e = byId.get(id);
-  if (!e) return;
+  const found = byId.get(id);
+  if (!found) return;
+  // With a date filter on, the list shows the session that matched, so the preview does too.
+  const at = lastResults.find((r) => r.event.id === id)?.at;
+  const e = at ? { ...found, start: at, end: undefined } : found;
   if (open) {
     remember(id, feed.extras[id]?.similar);
     if (input.value.trim()) noteSearch('open');
@@ -484,7 +487,9 @@ function select(id: string, { open = true, from = 'list' } = {}) {
   }
   selected = id;
   markSelected();
-  const x = feed.extras[id] ?? {};
+  let x = feed.extras[id] ?? {};
+  const own = e.sessionUrls?.[e.start];
+  if (own && x.booking) x = { ...x, booking: { ...x.booking, url: own } };
   const start = new Date(e.start);
   const today = dayKey(new Date(now.getTime() + 5 * 3_600_000)) === dayKey(start);
   const long = Boolean(e.end) && Date.parse(e.end!) - start.getTime() > 86_400_000 && !e.allDay;

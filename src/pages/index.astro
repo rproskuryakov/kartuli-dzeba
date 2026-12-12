@@ -26,7 +26,7 @@ const { events, now: nowIso, live } = await feed();
 const now = new Date(nowIso);
 const initial = searchEvents(events, parseQuery('', now), now).results.map((r) => r.event);
 // What the search script needs; rows, images and links are already in the page.
-const searchable = events.map(({ image, booking, featured, ...rest }) => rest);
+const searchable = events.map(({ image, booking, featured, aliases, ...rest }) => rest);
 // What only the preview panel needs: the large picture, the booking link and similar events.
 const similar = await feedSimilar();
 const extras: Record<string, { img?: string; alt?: string; booking?: { kind: string; url: string }; similar?: string[] }> = {};

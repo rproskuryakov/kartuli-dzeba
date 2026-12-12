@@ -1,6 +1,7 @@
+import type { TbilisiEvent } from './events.ts';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { pickFeatured, rowsToEvents, tbilisiIso, type EventRow } from './db-events.ts';
+import { pickFeatured, rowsToEvents, tbilisiIso, type EventRow, foldRepeats } from './db-events.ts';
 import { EVENTS_SQL, loadFeed } from './feed.ts';
 import { EVENTS, MOCK_NOW } from './events.ts';
 
@@ -130,4 +131,54 @@ test('postgres feed queries with the clock and fails rather than build an empty 
   assert.deepEqual(calls[0], [EVENTS_SQL, [now, 3]]);
   await assert.rejects(loadFeed({ EVENTS_SOURCE: 'postgres' }, { clock: () => now, sanityEvents: async () => [], query: async () => [] }), /no upcoming events/);
   await assert.rejects(loadFeed({ EVENTS_SOURCE: 'sqlite' }), /must be/);
+});
+
+const listing = (id: string, start: string, extra: Partial<TbilisiEvent> = {}): TbilisiEvent => ({
+  id,
+  title: 'Ceramics Workshop',
+  categories: [],
+  tags: [],
+  venue: 'Nari Studio',
+  start,
+  priceGel: null,
+  description: '',
+  booking: { kind: 'tickets', url: `https://example.com/${id}` },
+  ...extra,
+});
+
+test('listings of one title at one venue are one event with all their dates', () => {
+  const other = listing('other', '2026-12-13T12:00:00+04:00', { venue: 'Elsewhere' });
+  const out = foldRepeats([
+    listing('a', '2026-12-12T14:00:00+04:00', { soldOut: true }),
+    other,
+    listing('b', '2026-12-14T14:00:00+04:00', { title: 'Ceramics workshop!', priceGel: 60, categories: ['art'] }),
+    listing('c', '2026-12-16T14:00:00+04:00', { priceGel: 50 }),
+  ]);
+  assert.deepEqual(out.map((e) => e.id), ['a', 'other']);
+  assert.equal(out[1], other);
+  const e = out[0]!;
+  assert.deepEqual(e.moreStarts, ['2026-12-14T14:00:00+04:00', '2026-12-16T14:00:00+04:00']);
+  assert.deepEqual(e.aliases, ['b', 'c']);
+  assert.equal(e.priceGel, 50);
+  assert.equal(e.soldOut, undefined);
+  assert.deepEqual(e.categories, ['art']);
+  assert.deepEqual(e.sessionUrls, {
+    '2026-12-14T14:00:00+04:00': 'https://example.com/b',
+    '2026-12-16T14:00:00+04:00': 'https://example.com/c',
+  });
+});
+
+test('the same start listed twice is one date, and keeps its end', () => {
+  const at = '2026-12-12T14:00:00+04:00';
+  const [e] = foldRepeats([listing('a', at, { end: '2026-12-12T16:00:00+04:00' }), listing('b', at)]);
+  assert.equal(e!.moreStarts, undefined);
+  assert.equal(e!.end, '2026-12-12T16:00:00+04:00');
+});
+
+test('runs of days are not folded', () => {
+  const runs = [
+    listing('a', '2026-12-12T05:00:00+04:00', { allDay: true }),
+    listing('b', '2026-12-19T05:00:00+04:00', { allDay: true }),
+  ];
+  assert.deepEqual(foldRepeats(runs), runs);
 });

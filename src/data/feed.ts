@@ -8,7 +8,7 @@
  *
  * `DATABASE_URL` defaults to the local Docker database (`npm run db:up`).
  */
-import { pickFeatured, rowsToEvents, type EventRow } from './db-events.ts';
+import { foldRepeats, pickFeatured, rowsToEvents, type EventRow } from './db-events.ts';
 import { mergeSanityEvents, sanityToEvents, SANITY_EVENTS_QUERY, type SanityEventDoc } from './sanity-events.ts';
 import { EVENTS, MOCK_NOW, type TbilisiEvent } from './events.ts';
 
@@ -72,7 +72,7 @@ export async function loadFeed(
   // Events checked in the Studio go over the crawled ones. Those placed in the carousel come first;
   // crawled events with pictures fill the remaining slots.
   const curated = sanityToEvents(await (options.sanityEvents ?? sanityFetch)(), now);
-  const merged = mergeSanityEvents(rowsToEvents(rows, now), curated);
+  const merged = foldRepeats(mergeSanityEvents(rowsToEvents(rows, now), curated));
   const events = pickFeatured(merged, Math.max(0, 5 - merged.filter((e) => e.featured).length));
   if (events.length === 0) {
     // An empty page would replace a good one, so a build with no events is a failed build.
