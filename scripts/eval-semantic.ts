@@ -4,6 +4,7 @@
  *
  *   node --env-file=.env scripts/eval-semantic.ts run     # embed, search, write the pool to label
  *   node scripts/eval-semantic.ts report                  # score the systems against labels.json
+ *   node --env-file=.env scripts/eval-semantic.ts names   # searches for an artist, venue or title
  *
  * Everything fetched from Gemini is cached in .cache/semantic/, so a rerun resumes.
  */
@@ -113,7 +114,11 @@ async function structured(phrase: string) {
 interface Hit { id: string; sim?: number }
 type Run = Record<string, Record<string, Hit[]>>;
 
-async function run() {
+/** The events without everything but their title and venue (and district, for that filter). */
+const namesOnly = events.map((e) => ({ ...e, description: '', categories: [] }));
+
+/** Every system's top results for each query. */
+async function rank(queries: string[]): Promise<Run> {
   await embed(events.map(docText));
   const parsed: Record<string, { rules: ParsedQuery; gemini: ParsedQuery; words: string }> = {};
   for (const q of queries) {
@@ -165,7 +170,14 @@ async function run() {
     for (const list of [byWords, noCategory]) {
       list.forEach((h, rank) => fused.set(h.id, (fused.get(h.id) ?? 0) + 1 / (60 + rank + 1)));
     }
+    // Events whose title or venue has every searched word come first, then the rest by similarity.
+    const byName = gemini.terms.length
+      ? searchEvents(namesOnly, { ...gemini, categories: [], terms: gemini.terms.map(({ word, variants }) => ({ word, variants })) }, now)
+      : undefined;
+    const named = byName && !byName.relaxed ? byName.results.map((r) => ({ id: r.event.id })) : [];
+    const pinned = new Set(named.map((h) => h.id));
     out[q] = {
+      'names-first': [...named, ...noCategory.filter((h) => !pinned.has(h.id))],
       'rrf-no-category': [...fused].sort((a, b) => b[1] - a[1]).map(([id]) => ({ id })),
       'int8-no-category': noCategory,
       ...Object.fromEntries(byFormat),
@@ -176,6 +188,11 @@ async function run() {
     };
     for (const name of Object.keys(out[q]!)) out[q]![name] = out[q]![name]!.slice(0, TOP);
   }
+  return out;
+}
+
+async function run() {
+  const out = await rank(queries);
   save(`${DIR}/run.json`, out);
 
   // The pool to judge: every system's top results, in an order that doesn't say who found what.
@@ -242,5 +259,48 @@ function report() {
   }
 }
 
+/**
+ * Searches for an artist, venue or title. No judging needed: an event is right when the name (in
+ * any script) is in its title, venue or description.
+ */
+async function names() {
+  const cases = JSON.parse(readFileSync('scripts/semantic-eval/names.json', 'utf8')) as [string, string][];
+  const out = await rank(cases.map(([q]) => q));
+  const byId = new Map(events.map((e) => [e.id, e]));
+  const totals: Record<string, { found: number; first: number }> = {};
+  const rows: Record<string, unknown>[] = [];
+  let counted = 0;
+  for (const [q, pattern] of cases) {
+    const re = new RegExp(pattern, 'iu');
+    const matches = (e: TbilisiEvent) => re.test([e.title, e.titleKa, e.venue, e.description].join(' '));
+    const there = events.filter((e) => Date.parse(e.end ?? e.start) + 3 * 3_600_000 > now.getTime() && matches(e)).length;
+    if (!there) {
+      console.log(`${q}: no such event in this build, skipped`);
+      continue;
+    }
+    counted++;
+    const row: Record<string, unknown> = { query: q, there };
+    for (const [system, hits] of Object.entries(out[q]!)) {
+      if (/float|int8$|384|hybrid/.test(system) && system !== 'int8-no-category') continue;
+      const right = hits.map((h) => matches(byId.get(h.id)!));
+      const found = right.filter(Boolean).length;
+      const total = (totals[system] ??= { found: 0, first: 0 });
+      total.found += found / Math.min(there, TOP);
+      total.first += right[0] ? 1 : 0;
+      row[system] = `${found}/${Math.min(there, TOP)}`;
+    }
+    rows.push(row);
+  }
+  console.table(rows);
+  console.table(
+    Object.entries(totals).map(([system, t]) => ({
+      system,
+      'share of the matching events in the top 8': +(t.found / counted).toFixed(2),
+      'first result is right': `${t.first}/${counted}`,
+    })),
+  );
+}
+
 if (process.argv[2] === 'report') report();
+else if (process.argv[2] === 'names') await names();
 else await run();
