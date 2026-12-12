@@ -6,6 +6,7 @@
 
 .home {
   --header-h: 64px;
+  --orn-tile: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='36' height='18'%3E%3Cpath d='M18 2 28 9 18 16 8 9Z' fill='none' stroke='%23000' stroke-width='1.6'/%3E%3Cpath d='M18 6 22 9 18 12 14 9Z' fill='%23000'/%3E%3Cpath d='M0 9h6M30 9h6' stroke='%23000' stroke-width='1.6'/%3E%3C/svg%3E");
   display: block;
   min-height: 0;
 }
@@ -43,8 +44,31 @@ html {
   gap: 0.4rem 1rem;
   align-items: center;
   padding: 0.6rem 1rem 0.7rem;
-  background: var(--background);
-  border-bottom: 1px solid var(--border);
+  background: var(--wine);
+  color: var(--wine-foreground);
+}
+
+/* Ornament under the header: a band of wine with a row of saffron diamonds. The diamonds are a mask
+   over a flat colour, so they follow the theme variables. */
+.hd::before,
+.hd::after {
+  content: '';
+  position: absolute;
+  top: 100%;
+  right: 0;
+  left: 0;
+  height: 10px;
+  pointer-events: none;
+}
+
+.hd::before {
+  background: var(--wine);
+}
+
+.hd::after {
+  background: var(--saffron);
+  -webkit-mask: var(--orn-tile) repeat-x center / 20px 10px;
+  mask: var(--orn-tile) repeat-x center / 20px 10px;
 }
 
 .logo {
@@ -57,15 +81,81 @@ html {
 }
 
 .logo a {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
   color: inherit;
   text-decoration: none;
+}
+
+.logo svg {
+  flex: none;
+  width: 1.9rem;
+  height: 1.9rem;
+  fill: none;
+  stroke: var(--saffron);
+  stroke-width: 1.8;
+  stroke-linejoin: round;
+}
+
+.logo svg circle {
+  fill: var(--saffron);
+  stroke: none;
 }
 
 .logo span {
   margin-left: 0.5rem;
   font-size: 0.8125rem;
   font-weight: 400;
-  color: var(--muted-foreground);
+  color: var(--saffron-soft);
+}
+
+/* Header controls on the wine ground. */
+.hd .hdr-menu summary,
+.hd .hdr-link {
+  color: var(--wine-foreground);
+}
+
+.hd .hdr-menu summary svg,
+.hd .hdr-link svg {
+  stroke: var(--saffron);
+}
+
+.hd .hdr-menu summary:hover,
+.hd .hdr-menu[open] summary,
+.hd .hdr-link:hover {
+  color: var(--saffron-soft);
+}
+
+.hd .hdr-submit {
+  border-color: var(--saffron);
+  color: var(--saffron-soft);
+}
+
+.hd .hdr-submit:hover {
+  background: var(--saffron);
+  color: var(--wine);
+}
+
+.hd .hdr-submit:hover svg {
+  stroke: var(--wine);
+}
+
+.hd .search {
+  border: 2px solid var(--saffron);
+}
+
+.hd .search:hover,
+.hd .search:focus-within {
+  border-color: var(--saffron-soft);
+}
+
+.hd .search:focus-within {
+  outline-color: var(--saffron-soft);
+}
+
+.hd :focus-visible {
+  outline-color: var(--saffron-soft);
 }
 
 .hd-search {
@@ -146,7 +236,7 @@ html {
 
 @media (min-width: 1040px) {
   .hd {
-    grid-template-columns: 230px minmax(0, 1fr) auto;
+    grid-template-columns: 280px minmax(0, 1fr) auto;
     grid-template-areas: 'logo search actions';
     padding: 0.6rem 1.5rem;
   }
@@ -300,14 +390,29 @@ html {
   font-variant-numeric: tabular-nums;
 }
 
-.sd:hover {
-  background: var(--surface);
+.sd b {
+  color: var(--foreground);
 }
 
+.sd:hover {
+  background: var(--surface);
+  border-color: var(--accent-text);
+}
+
+/* Selected day: wine with the count in saffron, like the header. */
 .sd[aria-pressed='true'] {
-  border-color: var(--accent);
-  background: var(--chip);
-  color: var(--accent-text);
+  border-color: var(--wine);
+  background: var(--wine);
+  color: var(--wine-foreground);
+}
+
+.sd[aria-pressed='true'] span,
+.sd[aria-pressed='true'] i {
+  color: var(--saffron-soft);
+}
+
+.sd[aria-pressed='true'] b {
+  color: var(--wine-foreground);
 }
 
 .sd[data-empty] {

@@ -21,6 +21,11 @@
   --line-strong: #d6cdc3;
   --soft: #4d443b;
   --accent-text: #8f2a17; /* on --chip: 7:1 */
+  /* Georgian ornament: wine header and selected states, saffron details on it. */
+  --wine: #4a0f1f;
+  --wine-foreground: #f7ece4; /* 14:1 on --wine */
+  --saffron: #e2a63b;
+  --saffron-soft: #f3c96b;
 
   /* Georgian first: its faces cover only Georgian characters, so all other text uses Inter. */
   --font: var(--font-georgian), var(--font-sans), system-ui, sans-serif;
@@ -45,6 +50,7 @@
     --line-strong: #4a423b;
     --soft: #d6cbbf;
     --accent-text: #ff9c86;
+    --wine: #2e0a15;
   }
 }
 
