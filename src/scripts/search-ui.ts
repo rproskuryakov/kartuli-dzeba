@@ -19,6 +19,7 @@ import { SHOWN, upcoming } from '../lib/similar.ts';
 import { cardMeta, dayLabel, priceLabel, startLabel, timeLabel } from '../lib/format.ts';
 import { districtLabel, dtf, t, tn } from '../lib/i18n.ts';
 import { didYouMean } from '../lib/didyoumean.ts';
+import { forget, MIN_PICKS, pickForYou, readHistory, remember } from '../lib/foryou.ts';
 import { parseSimilar, withSimilar } from '../lib/semantic.ts';
 import { acceptPhrase, acceptPlace, suggestEvents, suggestPhrases, suggestPlaces, type PhraseSuggestion, type PlaceSuggestion } from '../lib/suggest.ts';
 
@@ -162,6 +163,7 @@ function update({ keepFilters = false } = {}) {
  */
 function relabel() {
   closeSuggestions();
+  forYouEl.hidden = true; // so `render` draws it again, in the new language
   reread();
   if (selected && (appEl.hasAttribute('data-pv') || previewEl.hasAttribute('data-open'))) select(selected, { open: false });
 }
@@ -292,7 +294,11 @@ function render() {
     if (d.querySelector('.opt[aria-pressed="true"]')) d.open = true;
   }
   // The picks only help when nothing narrower is asked for: any date, no search words.
-  if (featEl) featEl.hidden = !(effective.when === 'any' && !byRelevance);
+  const browsing = effective.when === 'any' && !byRelevance;
+  if (featEl) featEl.hidden = !browsing;
+  // Drawn again on coming back to browsing, so it takes in what was opened meanwhile.
+  if (browsing && forYouEl.hidden) renderForYou();
+  else if (!browsing) forYouEl.hidden = true;
   $<HTMLElement>('.pick').toggleAttribute('data-on', effective.when === 'custom');
   $<HTMLElement>('.pick-text').textContent = effective.when === 'custom' ? effective.whenLabel ?? t('chip.dates') : t('filters.pick');
 
@@ -333,6 +339,46 @@ function render() {
   else markSelected();
   syncUrl();
 }
+
+/**
+ * "Picked for you", from what this browser has opened. Not redrawn while it is in use, so a card
+ * doesn't vanish from under the finger that opened it.
+ */
+const forYouEl = $<HTMLElement>('#foryou');
+function renderForYou() {
+  const picks = pickForYou(readHistory(), byId, (id) => feed.extras[id]?.similar, now);
+  forYouEl.hidden = picks.length < MIN_PICKS;
+  if (forYouEl.hidden) return;
+  forYouEl.querySelector('ul')!.replaceChildren(
+    ...picks.map((e) => {
+      const li = document.createElement('li');
+      li.className = 'fcard';
+      // The row's colour and drawn tile, with the large picture over them.
+      const thumb = rows.get(e.id)!.querySelector<HTMLElement>('.im')!;
+      li.style.background = thumb.style.background;
+      const tile = thumb.querySelector('.tile');
+      if (tile) li.append(tile.cloneNode(true));
+      const img = feed.extras[e.id]?.img;
+      li.insertAdjacentHTML(
+        'beforeend',
+        `${img ? `<img class="fcard-img" src="${esc(img)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : ''}
+        <a class="fcard-link" href="/events/${esc(e.id)}" data-pick="${esc(e.id)}"><b>${esc(e.title)}</b><small>${esc([cardMeta(e, e.venue), priceLabel(e)].filter(Boolean).join(' · '))}</small></a>`,
+      );
+      return li;
+    }),
+  );
+}
+forYouEl.addEventListener('click', (e) => {
+  const link = (e.target as HTMLElement).closest<HTMLElement>('[data-pick]');
+  if (!link || e.ctrlKey || e.metaKey || e.shiftKey || e.button !== 0) return;
+  e.preventDefault();
+  select(link.dataset.pick!, { from: 'foryou' });
+});
+$<HTMLButtonElement>('#foryou-clear').addEventListener('click', () => {
+  forget();
+  forYouEl.hidden = true;
+  input.focus({ preventScroll: true });
+});
 
 /** Desktop day strip: the next 14 days, each with how many events it would show with the other filters kept. */
 const stripEl = $<HTMLElement>('#strip');
@@ -426,6 +472,7 @@ function select(id: string, { open = true, from = 'list' } = {}) {
   const e = byId.get(id);
   if (!e) return;
   if (open) {
+    remember(id, feed.extras[id]?.similar);
     if (input.value.trim()) noteSearch('open');
     track('event_opened', {
       event_id: id,
@@ -484,6 +531,8 @@ function closePreview({ refocus = true } = {}) {
     markSelected();
   }
   if (was && refocus) rows.get(was)?.querySelector<HTMLElement>('.rl')?.focus({ preventScroll: true });
+  // A first pick can appear once something has been looked at.
+  if (forYouEl.hidden && effective.when === 'any' && effective.terms.length === 0 && effective.similar === undefined) renderForYou();
 }
 
 // --- Filter sheet (phones) --------------------------------------------------------
@@ -674,6 +723,7 @@ function choose(i: number) {
     track('suggestion_picked', { event_id: option.event.id, query: input.value.trim() });
     // The text was the way to this event, not a search of its own.
     clearTimeout(searchTimer);
+    remember(option.event.id, feed.extras[option.event.id]?.similar);
     goToCard(option.event.id);
   }
 }

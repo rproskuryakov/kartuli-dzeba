@@ -140,6 +140,13 @@ const examples = live ? pickExamples(LIVE_CANDIDATES, events, new Date()) : FIXT
           <p id="summary" class="summary" role="status" aria-live="polite"></p>
         </div>
         {featured.length > 0 && <FeaturedStrip events={featured} />}
+        <section class="feat foryou" id="foryou" aria-labelledby="foryou-title" hidden>
+          <div class="foryou-head">
+            <h2 id="foryou-title" data-i18n="foryou.title">Picked for you</h2>
+            <button type="button" id="foryou-clear" data-i18n="foryou.clear">Clear my history</button>
+          </div>
+          <ul class="feat-track"></ul>
+        </section>
         <p class="notice" hidden>Nothing matched every word, so these match some of them.</p>
         <button type="button" class="mb fix" id="empty-fix" hidden></button>
         <h2 class="visually-hidden" data-i18n="list.all">All upcoming events</h2>

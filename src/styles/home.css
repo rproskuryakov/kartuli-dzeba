@@ -506,6 +506,31 @@ html {
   }
 }
 
+/* Picked for you: the featured strip's cards, under a heading. */
+.foryou-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.foryou-head h2 {
+  margin: 0;
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.foryou-head button {
+  min-height: 40px;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-size: 0.8125rem;
+  color: var(--muted-foreground);
+  cursor: pointer;
+}
+
 /* The list ---------------------------------------------------------------- */
 
 .bh {

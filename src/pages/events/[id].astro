@@ -22,12 +22,13 @@ export const getStaticPaths = (async () => {
   const similar = await feedSimilar();
   const byId = new Map(events.map((e) => [e.id, e]));
   return events.map((event) => {
-    const near = (similar.get(event.id) ?? []).slice(0, SHOWN).map((id) => byId.get(id)!);
-    return { params: { id: event.id }, props: { event, live, near } };
+    const nearIds = similar.get(event.id) ?? [];
+    const near = nearIds.slice(0, SHOWN).map((id) => byId.get(id)!);
+    return { params: { id: event.id }, props: { event, live, near, nearIds } };
   });
 }) satisfies GetStaticPaths;
 
-const { event, live, near } = Astro.props as { event: TbilisiEvent; live: boolean; near: TbilisiEvent[] };
+const { event, live, near, nearIds } = Astro.props as { event: TbilisiEvent; live: boolean; near: TbilisiEvent[]; nearIds: string[] };
 const summary = eventSummary(event);
 const remoteImage = event.image && 'url' in event.image ? event.image.url : undefined;
 const fmt = (d: string) =>
@@ -82,7 +83,7 @@ const rest = cut > 0 ? event.description.slice(cut + 1) : '';
       </div>
     </header>
 
-    <main class="submit event-page">
+    <main class="submit event-page" data-id={event.id} data-near={(nearIds ?? []).join(' ')}>
       <p><a href="/" data-i18n="page.allEvents">← All events in Tbilisi</a></p>
       <h1>{event.title}</h1>
       {event.titleKa && <p lang="ka">{event.titleKa}</p>}
@@ -119,6 +120,11 @@ const rest = cut > 0 ? event.description.slice(cut + 1) : '';
     </main>
     <script>
       import { trackLinks } from '../../lib/analytics.ts';
+      import { remember } from '../../lib/foryou.ts';
+
+      // Most visitors from a search engine start here, so this counts towards their picks.
+      const main = document.querySelector<HTMLElement>('main[data-id]')!;
+      remember(main.dataset.id!, main.dataset.near!.split(' ').filter(Boolean));
 
       trackLinks(document);
     </script>
