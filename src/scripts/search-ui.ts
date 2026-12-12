@@ -15,18 +15,19 @@ import {
 } from '../lib/filters.ts';
 import { parseQuery, type ParsedQuery, type SearchResult } from '../lib/search.ts';
 import { parseStructuredQuery, toParsedQuery, type StructuredQuery } from '../../worker/structured-query.ts';
-import { dayLabel, priceLabel, startLabel, timeLabel } from '../lib/format.ts';
+import { SHOWN, upcoming } from '../lib/similar.ts';
+import { cardMeta, dayLabel, priceLabel, startLabel, timeLabel } from '../lib/format.ts';
 import { districtLabel, dtf, t, tn } from '../lib/i18n.ts';
 import { didYouMean } from '../lib/didyoumean.ts';
-import { acceptPhrase, acceptPlace, suggestEvents, suggestPhrases, suggestPlaces, type PhraseSuggestion, type PlaceSuggestion } from '../lib/suggest.ts';
 import { parseSimilar, withSimilar } from '../lib/semantic.ts';
+import { acceptPhrase, acceptPlace, suggestEvents, suggestPhrases, suggestPlaces, type PhraseSuggestion, type PlaceSuggestion } from '../lib/suggest.ts';
 
 // The page embeds the events it was built from. Fixtures run on a fixed clock; live data on the visitor's.
 const feed = JSON.parse(document.getElementById('feed-data')!.textContent!) as {
   now: string;
   live: boolean;
   events: TbilisiEvent[];
-  extras: Record<string, { img?: string; alt?: string; booking?: { kind: 'tickets' | 'booking' | 'registration'; url: string } }>;
+  extras: Record<string, { img?: string; alt?: string; booking?: { kind: 'tickets' | 'booking' | 'registration'; url: string }; similar?: string[] }>;
 };
 const EVENTS = feed.events;
 const byId = new Map(EVENTS.map((e) => [e.id, e]));
@@ -122,7 +123,6 @@ function cancelAi() {
   setAsking(false);
 }
 
-/** The text changed: read it into the filters afresh, dropping what was clicked. */
 /** What the text means: by the rules, or by the Worker's answer for exactly this text. */
 function read(raw: string): ParsedQuery {
   const rules = parseQuery(raw, now);
@@ -140,6 +140,7 @@ function reread() {
   render();
 }
 
+/** The text changed: read it into the filters afresh, dropping what was clicked. */
 function update({ keepFilters = false } = {}) {
   const raw = input.value;
   if (ai && ai.raw !== raw.trim()) ai = null;
@@ -372,10 +373,24 @@ function markSelected() {
   rows.forEach((el, id) => el.toggleAttribute('data-selected', id === selected));
 }
 
-function select(id: string, { open = true } = {}) {
+/** The preview's "Similar events" block: those not over yet. */
+function similarHtml(ids: string[] = []): string {
+  const found = ids.flatMap((id) => {
+    const e = byId.get(id);
+    return (e && upcoming(e, now)) || [];
+  });
+  if (found.length === 0) return '';
+  const items = found
+    .slice(0, SHOWN)
+    .map((e) => `<li><a href="/events/${esc(e.id)}" data-similar="${esc(e.id)}"><b>${esc(e.title)}</b><span>${esc(cardMeta(e, e.venue))}</span></a></li>`);
+  return `<section class="similar"><h3>${esc(t('pv.similar'))}</h3><ul>${items.join('')}</ul></section>`;
+}
+
+/** `from` says where an opened event was clicked, for analytics. */
+function select(id: string, { open = true, from = 'list' } = {}) {
   const e = byId.get(id);
   if (!e) return;
-  if (open) track('event_opened', { event_id: id, title: e.title });
+  if (open) track('event_opened', { event_id: id, title: e.title, from, ...(from === 'similar' && { of: selected }) });
   selected = id;
   markSelected();
   const x = feed.extras[id] ?? {};
@@ -391,14 +406,15 @@ function select(id: string, { open = true } = {}) {
   const gcal = googleCalendarUrl({ ...e, booking: x.booking });
   $('#pv-body').innerHTML = `
     <div class="img" style="background: var(--g${(hash % 6) + 1})">${x.img ? `<img src="${esc(x.img)}" alt="${esc(x.alt ?? '')}" referrerpolicy="no-referrer">` : ''}</div>
-    <h2 id="pv-title">${esc(e.title)}</h2>${e.titleKa ? `<p class="ka" lang="ka">${esc(e.titleKa)}</p>` : ''}
+    <h2 id="pv-title" tabindex="-1">${esc(e.title)}</h2>${e.titleKa ? `<p class="ka" lang="ka">${esc(e.titleKa)}</p>` : ''}
     <dl><dt>${esc(t('pv.when'))}</dt><dd>${esc(when)}${more ? esc(tn('pv.more', more)) : ''}</dd>
     <dt>${esc(t('pv.where'))}</dt><dd>${esc(place)}<br><a class="map" href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${e.venue} Tbilisi`)}" target="_blank" rel="noopener">${esc(t('pv.map'))} ↗<span class="visually-hidden"> ${esc(t('newTabShort'))}</span></a></dd>
     ${cats ? `<dt>${esc(t('pv.type'))}</dt><dd>${esc(cats)}</dd>` : ''}<dt>${esc(t('pv.price'))}</dt><dd>${esc(price || t('pv.notListed'))}</dd></dl>
     ${e.description ? `<p class="pv-desc">${esc(e.description)}</p>` : ''}
     ${x.booking ? `<a class="cta" href="${esc(x.booking.url)}" target="_blank" rel="noopener">${esc(t(`book.${x.booking.kind}`))} ↗<span class="visually-hidden"> ${esc(t('newTabShort'))}</span></a>` : `<span class="cta ghost">${esc(t(e.priceGel === 0 ? 'book.free' : 'book.paid'))}</span>`}
     <details class="pv-cal"><summary>${esc(t('cal.add'))} ▾</summary><a href="${esc(gcal)}" target="_blank" rel="noopener">${esc(t('cal.google'))}</a><a href="/calendar/${esc(id)}.ics" download="${esc(id)}.ics">${esc(t('cal.ics'))}</a></details>
-    <a class="pv-page" href="/events/${esc(id)}">${esc(t('pv.page'))}</a>`;
+    <a class="pv-page" href="/events/${esc(id)}">${esc(t('pv.page'))}</a>
+    ${similarHtml(x.similar)}`;
   if (!narrow.matches) appEl.setAttribute('data-pv', '');
   if (open && narrow.matches) {
     previewEl.setAttribute('data-open', '');
@@ -731,6 +747,16 @@ moreBtn.addEventListener('click', () => {
   render();
 });
 
+// A similar event opens in the preview; the list and the search stay as they are.
+previewEl.addEventListener('click', (e) => {
+  const link = (e.target as HTMLElement).closest<HTMLElement>('[data-similar]');
+  if (!link || e.ctrlKey || e.metaKey || e.shiftKey || e.button !== 0) return;
+  e.preventDefault();
+  select(link.dataset.similar!, { from: 'similar' });
+  previewEl.scrollTop = 0;
+  if (!narrow.matches) $<HTMLElement>('#pv-title').focus({ preventScroll: true });
+});
+
 listEl.addEventListener('click', (e) => {
   const t = e.target as HTMLElement;
   const row = t.closest<HTMLElement>('.row');
@@ -746,7 +772,7 @@ for (const link of $$<HTMLAnchorElement>('.fcard-link')) {
   link.addEventListener('click', (e) => {
     if (e.ctrlKey || e.metaKey || e.shiftKey || e.button !== 0) return;
     e.preventDefault();
-    select(link.dataset.event!);
+    select(link.dataset.event!, { from: 'featured' });
   });
 }
 
@@ -790,6 +816,8 @@ limit = PAGE;
 render();
 const linked = location.hash.startsWith('#event-') ? decodeURIComponent(location.hash.slice('#event-'.length)) : '';
 if (linked) goToCard(linked);
+// A shared search link gets the same reading as pressing Enter.
+else void askAi();
 
 // "Back to top" appears once the list is well below the fold.
 const toTop = document.querySelector<HTMLButtonElement>('.to-top');
@@ -799,5 +827,3 @@ if (toTop) {
   toTop.addEventListener('click', () => window.scrollTo({ top: 0, behavior: reducedMotion.matches ? 'auto' : 'smooth' }));
   sync();
 }
-// A shared search link gets the same reading as pressing Enter.
-else void askAi();

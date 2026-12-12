@@ -12,6 +12,7 @@ import SiteFooter from '../components/SiteFooter.astro';
 import SubmitLink from '../components/SubmitLink.astro';
 import TipMenu from '../components/TipMenu.astro';
 import { feed } from '../data/feed.ts';
+import { feedSimilar } from '../data/feed-vectors.ts';
 import { FIXTURE_EXAMPLES, LIVE_CANDIDATES, pickExamples } from '../lib/examples.ts';
 import { eventImage } from '../lib/images.ts';
 import { parseQuery, searchEvents } from '../lib/search.ts';
@@ -27,12 +28,13 @@ const now = new Date(nowIso);
 const initial = searchEvents(events, parseQuery('', now), now).results.map((r) => r.event);
 // What the search script needs; rows, images and links are already in the page.
 const searchable = events.map(({ image, booking, featured, ...rest }) => rest);
-// What only the preview panel needs: the large picture and the booking link.
-const extras: Record<string, { img?: string; alt?: string; booking?: { kind: string; url: string } }> = {};
+// What only the preview panel needs: the large picture, the booking link and similar events.
+const similar = await feedSimilar();
+const extras: Record<string, { img?: string; alt?: string; booking?: { kind: string; url: string }; similar?: string[] }> = {};
 for (const e of events) {
   const pic = eventImage(e);
   const img = pic ? (pic.remote ? pic.src : (await getImage({ src: pic.src, width: 760 })).src) : undefined;
-  extras[e.id] = { img, alt: pic?.alt, booking: e.booking };
+  extras[e.id] = { img, alt: pic?.alt, booking: e.booking, similar: similar.get(e.id) };
 }
 // `<` is escaped so no event text can close the script element.
 const feedJson = JSON.stringify({ now: nowIso, live, events: searchable, extras }).replace(/</g, '\\u003c');

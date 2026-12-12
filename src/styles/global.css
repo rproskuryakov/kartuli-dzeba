@@ -1494,3 +1494,14 @@ h1 {
   background: var(--muted);
   color: var(--accent);
 }
+
+/* Similar events: in the preview panel and on an event's page. */
+.similar { margin-top: 1.5rem; }
+.similar h3, .similar h2 { margin: 0 0 0.25rem; font-size: 1rem; font-weight: 600; }
+.similar ul { margin: 0; padding: 0; list-style: none; }
+.similar li { border-top: 1px solid var(--border); }
+.similar a { display: flex; flex-direction: column; justify-content: center; min-height: 44px; padding: 0.5rem 0; text-decoration: none; }
+.similar b { font-weight: 500; font-size: 0.9375rem; color: var(--foreground); }
+.similar span { font-size: 0.8125rem; color: var(--muted-foreground); }
+.similar a:hover b, .similar a:focus-visible b { color: var(--accent-text); }
+.submit .similar a { text-decoration: none; }

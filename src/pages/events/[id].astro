@@ -9,6 +9,9 @@ import Analytics from '../../components/Analytics.astro';
 import Seo from '../../components/Seo.astro';
 import { BOOKING_LABELS, CATEGORIES, type TbilisiEvent } from '../../data/events.ts';
 import { feed } from '../../data/feed.ts';
+import { feedSimilar } from '../../data/feed-vectors.ts';
+import SimilarEvents from '../../components/SimilarEvents.astro';
+import { SHOWN } from '../../lib/similar.ts';
 import AddToCalendar from '../../components/AddToCalendar.astro';
 import { priceKey, priceLabel } from '../../lib/format.ts';
 import { absoluteUrl, cardPath, eventJsonLd, eventPath, eventSummary } from '../../lib/seo.ts';
@@ -17,10 +20,15 @@ import '../../styles/global.css';
 
 export const getStaticPaths = (async () => {
   const { events, live } = await feed();
-  return events.map((event) => ({ params: { id: event.id }, props: { event, live } }));
+  const similar = await feedSimilar();
+  const byId = new Map(events.map((e) => [e.id, e]));
+  return events.map((event) => {
+    const near = (similar.get(event.id) ?? []).slice(0, SHOWN).map((id) => byId.get(id)!);
+    return { params: { id: event.id }, props: { event, live, near } };
+  });
 }) satisfies GetStaticPaths;
 
-const { event, live } = Astro.props as { event: TbilisiEvent; live: boolean };
+const { event, live, near } = Astro.props as { event: TbilisiEvent; live: boolean; near: TbilisiEvent[] };
 const summary = eventSummary(event);
 const remoteImage = event.image && 'url' in event.image ? event.image.url : undefined;
 const fmt = (d: string) =>
@@ -108,6 +116,7 @@ const rest = cut > 0 ? event.description.slice(cut + 1) : '';
         }
         <AddToCalendar event={event} />
       </div>
+      <SimilarEvents events={near} of={event.id} />
     </main>
   </body>
 </html>

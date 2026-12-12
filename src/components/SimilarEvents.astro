@@ -1,0 +1,44 @@
+---
+/** Events like the one on the page, as links. The preview panel draws the same block in the script. */
+import type { TbilisiEvent } from '../data/events.ts';
+import { cardMeta } from '../lib/format.ts';
+import { eventPath } from '../lib/seo.ts';
+
+interface Props {
+  events: TbilisiEvent[];
+  /** The id of the event these are similar to. */
+  of: string;
+}
+
+const { events, of } = Astro.props;
+---
+
+{
+  events.length > 0 && (
+    <section class="similar" data-of={of}>
+      <h2 data-i18n="pv.similar">Similar events</h2>
+      <ul>
+        {events.map((e) => (
+          <li>
+            <a href={eventPath(e)} data-similar={e.id} data-title={e.title}>
+              <b>{e.title}</b>
+              <span data-fmt="meta" data-iso={e.start} data-end={e.end} data-allday={e.allDay ? '1' : undefined} data-place={e.venue}>
+                {cardMeta(e, e.venue)}
+              </span>
+            </a>
+          </li>
+        ))}
+      </ul>
+    </section>
+  )
+}
+
+<script>
+  import { track } from '../lib/analytics.ts';
+
+  const block = document.querySelector<HTMLElement>('.similar[data-of]');
+  block?.addEventListener('click', (e) => {
+    const a = (e.target as HTMLElement).closest<HTMLElement>('[data-similar]');
+    if (a) track('event_opened', { event_id: a.dataset.similar, title: a.dataset.title, from: 'similar', of: block.dataset.of });
+  });
+</script>
