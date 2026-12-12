@@ -16,22 +16,26 @@ test('event JSON-LD has the fields Google requires', () => {
   assert.equal(ld.url, `https://example.org${eventPath(e)}`);
 });
 
-test('unknown price without booking gives no offer; a booking link gives a priceless one; sold out is marked', () => {
-  const e = { ...EVENTS[0]!, priceGel: null, booking: undefined };
-  assert.equal((eventJsonLd(e, site) as any).offers, undefined);
-  const b = { ...EVENTS[0]!, priceGel: null, booking: { kind: 'tickets' as const, url: 'https://t.example/x' } };
-  const o = (eventJsonLd(b, site) as any).offers;
-  assert.equal(o.url, 'https://t.example/x');
-  assert.equal(o.price, undefined);
+test('an offer needs a known price; sold out is marked', () => {
+  assert.equal((eventJsonLd({ ...EVENTS[0]!, priceGel: null }, site) as any).offers, undefined);
+  const free = (eventJsonLd({ ...EVENTS[0]!, priceGel: 0 }, site) as any).offers;
+  assert.equal(free.price, 0);
+  assert.equal(free.priceCurrency, 'GEL');
   const sold = eventJsonLd({ ...EVENTS[0]!, priceGel: 20, soldOut: true }, site) as any;
   assert.equal(sold.offers.availability, 'https://schema.org/SoldOut');
 });
 
-test('organizer is marked up when known', () => {
-  const e = { ...EVENTS[0]!, organizer: 'Basti-bubu' };
-  assert.deepEqual((eventJsonLd(e, site) as any).organizer, { '@type': 'Organization', name: 'Basti-bubu' });
-  assert.equal((eventJsonLd({ ...e, organizer: undefined }, site) as any).organizer, undefined);
+test('organizer is marked up only with a website we know', () => {
+  const e = { ...EVENTS[0]!, organizer: 'Cavea Cinemas' };
+  assert.deepEqual((eventJsonLd(e, site) as any).organizer, { '@type': 'Organization', name: 'Cavea Cinemas', url: 'https://cavea.ge/' });
+  assert.equal((eventJsonLd({ ...e, organizer: 'Basti-bubu' }, site) as any).organizer, undefined);
 });
+
+test('an event without a picture gets its title card as the image', () => {
+  const e = { ...EVENTS[0]!, image: undefined };
+  assert.deepEqual((eventJsonLd(e, site) as any).image, [new URL(`/events/${e.id}.png`, site).href]);
+});
+
 
 test('summary states place, time zone and price', () => {
   const text = eventSummary({ ...EVENTS[0]!, priceGel: 0 });

@@ -11,7 +11,7 @@ import { BOOKING_LABELS, CATEGORIES, type TbilisiEvent } from '../../data/events
 import { feed } from '../../data/feed.ts';
 import AddToCalendar from '../../components/AddToCalendar.astro';
 import { priceKey, priceLabel } from '../../lib/format.ts';
-import { eventJsonLd, eventPath, eventSummary } from '../../lib/seo.ts';
+import { absoluteUrl, cardPath, eventJsonLd, eventPath, eventSummary } from '../../lib/seo.ts';
 import { SITE_NAME, SITE_NAME_KA } from '../../config.ts';
 import '../../styles/global.css';
 
@@ -52,7 +52,7 @@ const rest = cut > 0 ? event.description.slice(cut + 1) : '';
       description={summary}
       path={eventPath(event)}
       type="article"
-      image={remoteImage}
+      image={remoteImage ?? absoluteUrl(Astro.site!, cardPath(event))}
       noindex={!live}
       jsonLd={live ? [eventJsonLd(event, Astro.site!)] : []}
     />

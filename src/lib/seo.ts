@@ -17,6 +17,15 @@ const when = new Intl.DateTimeFormat('en-GB', {
 
 export const eventPath = (e: Pick<TbilisiEvent, 'id'>) => `/events/${e.id}/`;
 
+/** The drawn title card of an event that has no picture of its own (`pages/events/[id].png.ts`). */
+export const cardPath = (e: Pick<TbilisiEvent, 'id'>) => `/events/${e.id}.png`;
+
+/** Organizers whose own website we know. Sources give only names, so others are left out of JSON-LD. */
+const ORGANIZER_URLS: Record<string, string> = {
+  'Cavea Cinemas': 'https://cavea.ge/',
+  'FOMO Cinema': 'https://fomocinema.ge/',
+};
+
 export const absoluteUrl = (site: string | URL, path: string) => new URL(path, site).href;
 
 /** One or two plain sentences that stand alone: what, where, when, how much. Used as the meta description. */
@@ -33,8 +42,8 @@ export function eventSummary(e: TbilisiEvent): string {
 
 /** schema.org Event, for Google's event rich results and for answer engines. */
 export function eventJsonLd(e: TbilisiEvent, site: string | URL): Record<string, unknown> {
-  const image = e.image && 'url' in e.image ? e.image.url : undefined;
-  const offerUrl = e.booking?.url ?? absoluteUrl(site, eventPath(e));
+  const image = e.image && 'url' in e.image ? e.image.url : absoluteUrl(site, cardPath(e));
+  const organizerUrl = e.organizer ? ORGANIZER_URLS[e.organizer] : undefined;
   return {
     '@context': 'https://schema.org',
     '@type': 'Event',
@@ -55,16 +64,17 @@ export function eventJsonLd(e: TbilisiEvent, site: string | URL): Record<string,
         addressCountry: 'GE',
       },
     },
-    ...(e.organizer && { organizer: { '@type': 'Organization', name: e.organizer } }),
+    ...(organizerUrl && { organizer: { '@type': 'Organization', name: e.organizer, url: organizerUrl } }),
     description: e.description || eventSummary(e),
     ...(e.priceGel === 0 && { isAccessibleForFree: true }),
-    ...(image && { image: [image] }),
-    // A known price, or a booking link (then the offer just points at the tickets, without a price).
-    ...((e.priceGel != null || e.booking) && {
+    image: [image],
+    // Only with a known price: Google reports an offer without one as incomplete.
+    ...(e.priceGel != null && {
       offers: {
         '@type': 'Offer',
-        url: offerUrl,
-        ...(e.priceGel != null && { price: e.priceGel, priceCurrency: 'GEL' }),
+        url: e.booking?.url ?? absoluteUrl(site, eventPath(e)),
+        price: e.priceGel,
+        priceCurrency: 'GEL',
         availability: e.soldOut ? 'https://schema.org/SoldOut' : 'https://schema.org/InStock',
       },
     }),

@@ -3,9 +3,9 @@
  * so no system fonts are needed, Georgian included) and sharp (SVG → PNG). Layout data comes
  * from `src/lib/carousel.ts`.
  */
-import { readFileSync } from 'node:fs';
 import satori from 'satori';
 import sharp from 'sharp';
+import { FAMILY, fonts } from '../src/lib/card-fonts.ts';
 import type { Slide } from '../src/lib/carousel.ts';
 
 const W = 1080;
@@ -15,19 +15,6 @@ const FG = '#f5efe6';
 const MUTED = '#a99f92';
 const ACCENT = '#e8a33d';
 const CARD = '#211c18';
-
-const SUBSETS = ['latin', 'latin-ext', 'cyrillic', 'georgian-georgian'] as const;
-const FAMILY = SUBSETS.map((s) => `Noto ${s}`).join(', ');
-const dir = new URL('./fonts/', import.meta.url);
-/** One family per subset, chained in `fontFamily`: satori only falls back between differently named families. */
-const fonts = SUBSETS.flatMap((subset) =>
-  ([400, 700] as const).map((weight) => ({
-    name: `Noto ${subset}`,
-    weight,
-    style: 'normal' as const,
-    data: readFileSync(new URL(`noto-sans-${subset}-${weight}-normal.woff`, dir)),
-  })),
-);
 
 type Node = { type: string; props: { style?: Record<string, unknown>; children?: unknown; [k: string]: unknown } };
 const el = (type: string, style: Record<string, unknown>, children?: unknown): Node => ({
