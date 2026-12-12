@@ -56,7 +56,8 @@ const rest = cut > 0 ? event.description.slice(cut + 1) : '';
       noindex={!live}
       jsonLd={live ? [eventJsonLd(event, Astro.site!)] : []}
     />
-    <meta name="theme-color" content="#000000" />
+    <meta name="theme-color" content="#4a0f1f" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#2e0a15" media="(prefers-color-scheme: dark)" />
     <Font cssVariable="--font-sans" preload />
     <Font cssVariable="--font-code" />
     <Font cssVariable="--font-georgian" />
@@ -65,7 +66,7 @@ const rest = cut > 0 ? event.description.slice(cut + 1) : '';
   <body>
     <header class="masthead">
       <div class="masthead-id">
-        <p class="brand"><a href="/">{SITE_NAME}</a> <span lang="ka">{SITE_NAME_KA}</span></p>
+        <p class="brand"><a href="/"><svg viewBox="0 0 40 40" aria-hidden="true"><path d="M20 3 24 12 33 7 28 16 37 20 28 24 33 33 24 28 20 37 16 28 7 33 12 24 3 20 12 16 7 7 16 12Z"></path><circle cx="20" cy="20" r="3.2"></circle></svg>{SITE_NAME}</a> <span lang="ka">{SITE_NAME_KA}</span></p>
       </div>
       <div class="header-actions">
         <SubmitLink />

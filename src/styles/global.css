@@ -26,6 +26,7 @@
   --wine-foreground: #f7ece4; /* 14:1 on --wine */
   --saffron: #e2a63b;
   --saffron-soft: #f3c96b;
+  --orn-tile: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='36' height='18'%3E%3Cpath d='M18 2 28 9 18 16 8 9Z' fill='none' stroke='%23000' stroke-width='1.6'/%3E%3Cpath d='M18 6 22 9 18 12 14 9Z' fill='%23000'/%3E%3Cpath d='M0 9h6M30 9h6' stroke='%23000' stroke-width='1.6'/%3E%3C/svg%3E");
 
   /* Georgian first: its faces cover only Georgian characters, so all other text uses Inter. */
   --font: var(--font-georgian), var(--font-sans), system-ui, sans-serif;
@@ -125,8 +126,93 @@ button {
   align-items: center;
   /* Same left and right edges as the 1180px content column below. */
   padding: 1rem calc(max(0px, (100% - 1180px) / 2) + clamp(1rem, 4vw, 3rem));
-  border-bottom: 1px solid var(--border);
+  position: relative;
+  margin-bottom: 10px; /* room for the ornament band */
+  background: var(--wine);
+  color: var(--wine-foreground);
   font-size: 0.85rem;
+}
+
+/* Ornament under the header: a band of wine with a row of saffron diamonds. The diamonds are a mask
+   over a flat colour, so they follow the theme variables. */
+:is(.hd, .masthead)::before,
+:is(.hd, .masthead)::after {
+  content: '';
+  position: absolute;
+  top: 100%;
+  right: 0;
+  left: 0;
+  height: 10px;
+  pointer-events: none;
+}
+
+/* Wine band behind the diamonds. */
+:is(.hd, .masthead)::before {
+  background: var(--wine);
+}
+
+:is(.hd, .masthead)::after {
+  background: var(--saffron);
+  -webkit-mask: var(--orn-tile) repeat-x center / 20px 10px;
+  mask: var(--orn-tile) repeat-x center / 20px 10px;
+}
+
+:is(.hd, .masthead) :focus-visible {
+  outline-color: var(--saffron-soft);
+}
+
+/* Header controls on the wine ground. */
+:is(.hd, .masthead) .hdr-menu summary,
+:is(.hd, .masthead) .hdr-link {
+  color: var(--wine-foreground);
+}
+
+:is(.hd, .masthead) .hdr-menu summary svg,
+:is(.hd, .masthead) .hdr-link svg {
+  stroke: var(--saffron);
+}
+
+:is(.hd, .masthead) .hdr-menu summary:hover,
+:is(.hd, .masthead) .hdr-menu[open] summary,
+:is(.hd, .masthead) .hdr-link:hover {
+  color: var(--saffron-soft);
+}
+
+:is(.hd, .masthead) .hdr-submit {
+  border-color: var(--saffron);
+  color: var(--saffron-soft);
+}
+
+:is(.hd, .masthead) .hdr-submit:hover {
+  background: var(--saffron);
+  color: var(--wine);
+}
+
+:is(.hd, .masthead) .hdr-submit:hover svg {
+  stroke: var(--wine);
+}
+
+.brand a {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  color: inherit;
+  text-decoration: none;
+}
+
+.brand svg {
+  flex: none;
+  width: 1.9rem;
+  height: 1.9rem;
+  fill: none;
+  stroke: var(--saffron);
+  stroke-width: 1.8;
+  stroke-linejoin: round;
+}
+
+.brand svg circle {
+  fill: var(--saffron);
+  stroke: none;
 }
 
 .brand {
@@ -143,7 +229,7 @@ button {
   margin-left: 0.5rem;
   font-size: 1rem;
   font-weight: 400;
-  color: var(--muted-foreground);
+  color: var(--saffron-soft);
 }
 
 /* Narrow phones: the Georgian name stays beside the Latin one, just smaller, on one line. */
