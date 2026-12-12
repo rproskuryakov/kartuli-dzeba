@@ -79,13 +79,6 @@ html {
   stroke: none;
 }
 
-.logo span {
-  margin-left: 0.5rem;
-  font-size: 0.8125rem;
-  font-weight: 400;
-  color: var(--saffron-soft);
-}
-
 .hd .search {
   border: 2px solid var(--saffron);
 }
@@ -166,12 +159,8 @@ html {
   background: var(--chip);
 }
 
-/* Header buttons on phones: Submit lives in the bottom bar, and the Georgian name has no room. */
+/* Header buttons on phones: Submit lives in the bottom bar. */
 @media (max-width: 719px) {
-  .hd .logo span {
-    display: none;
-  }
-
   .hd .hdr-submit {
     display: none;
   }

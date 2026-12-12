@@ -225,14 +225,7 @@ button {
   min-width: 0;
 }
 
-.brand span {
-  margin-left: 0.5rem;
-  font-size: 1rem;
-  font-weight: 400;
-  color: var(--saffron-soft);
-}
-
-/* Narrow phones: the header buttons need the room the Georgian name would take. */
+/* Phones: Submit is in the bottom bar. */
 @media (max-width: 719px) {
   .has-mn .masthead .hdr-submit {
     display: none;
@@ -247,10 +240,6 @@ button {
   .brand {
     font-size: 0.95rem;
     white-space: nowrap;
-  }
-
-  .brand span {
-    display: none;
   }
 }
 
