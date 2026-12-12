@@ -6,3 +6,4 @@ dist/
 .env
 .neon
 .cache/
+.wrangler/
