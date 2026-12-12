@@ -129,20 +129,30 @@ export function decodeIndex(file: ArrayBuffer): VectorIndex | null {
   return { model, dims, ids: ids as string[], data: new Int8Array(file, 8 + headerLength) };
 }
 
+/** Each index's vector lengths, worked out once. */
+const normsOf = new WeakMap<VectorIndex, Float64Array>();
+
+function norms({ ids, dims, data }: VectorIndex): Float64Array {
+  const out = new Float64Array(ids.length);
+  for (let row = 0, at = 0; row < ids.length; row++) {
+    let sum = 0;
+    for (let i = 0; i < dims; i++, at++) sum += data[at]! * data[at]!;
+    out[row] = Math.sqrt(sum) || 1;
+  }
+  return out;
+}
+
 /** The cosine similarity of the query to every event in the index, in index order. */
 export function similarities(index: VectorIndex, query: ArrayLike<number>): { id: string; score: number }[] {
   const { dims, data } = index;
   let queryNorm = 0;
   for (let i = 0; i < dims; i++) queryNorm += query[i]! * query[i]!;
   queryNorm = Math.sqrt(queryNorm) || 1;
+  let lengths = normsOf.get(index);
+  if (!lengths) normsOf.set(index, (lengths = norms(index)));
   return index.ids.map((id, row) => {
     let dot = 0;
-    let norm = 0;
-    for (let i = 0, at = row * dims; i < dims; i++, at++) {
-      const x = data[at]!;
-      dot += x * query[i]!;
-      norm += x * x;
-    }
-    return { id, score: dot / ((Math.sqrt(norm) || 1) * queryNorm) };
+    for (let i = 0, at = row * dims; i < dims; i++, at++) dot += data[at]! * query[i]!;
+    return { id, score: dot / (lengths[row]! * queryNorm) };
   });
 }

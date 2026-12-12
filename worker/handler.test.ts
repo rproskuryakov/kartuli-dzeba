@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { EVENTS, MOCK_NOW } from '../src/data/events.ts';
+import { decodeIndex, EMBEDDING_DIMS, encodeIndex, quantize } from '../src/lib/embed.ts';
 import { createSearchHandler, PhraseCache, type SearchDeps, type SearchResponse } from './handler.ts';
 
 const wrap = (o: unknown) => ({ candidates: [{ content: { parts: [{ text: JSON.stringify(o) }] } }] });
@@ -104,4 +105,70 @@ test('PhraseCache expires and evicts the least recently used', () => {
   assert.equal(c.get('b', 10), undefined);
   assert.ok(c.get('a', 10));
   assert.equal(c.get('a', 2000), undefined);
+});
+
+/** A vector pointing mostly along one axis. */
+const axis = (i: number) => Array.from({ length: EMBEDDING_DIMS }, (_, j) => (j === i ? 1 : 0.001));
+const index = decodeIndex(
+  encodeIndex([
+    { id: 'far', vector: quantize(axis(1)) },
+    { id: 'near', vector: quantize(axis(0)) },
+  ]).buffer,
+)!;
+
+function semantic(reply: () => Response = () => new Response(JSON.stringify({ embeddings: [{ values: axis(0) }] }))) {
+  const asked: string[] = [];
+  const deps: NonNullable<SearchDeps['semantic']> = {
+    apiKey: 'k',
+    index: async () => index,
+    fetch: (async (_url: unknown, init: RequestInit) => {
+      asked.push(JSON.parse(init.body as string).requests[0].content.parts[0].text);
+      return reply();
+    }) as typeof fetch,
+  };
+  return { deps, asked };
+}
+
+test('similar lists every indexed event, closest first, and the phrase is embedded once', async () => {
+  const { deps, asked } = semantic();
+  const { handler } = setup({ semantic: deps });
+  const out = await read(await handler(post('a romantic evening')));
+  assert.deepEqual(out.similar?.map(([id]) => id), ['near', 'far']);
+  assert.equal(out.source, 'gemini');
+  await handler(post('A romantic  evening'));
+  assert.deepEqual(asked, ['task: search result | query: a romantic evening']);
+});
+
+test('semantic results do not depend on the filters, nor the filters on them', async () => {
+  const noFilters = await read(await setup({ semantic: semantic().deps, geminiReply: () => new Response('no', { status: 503 }) }).handler(post('jazz')));
+  assert.equal(noFilters.source, 'rules');
+  assert.equal(noFilters.similar?.length, 2);
+  const noVectors = await read(await setup({ semantic: semantic(() => new Response('no', { status: 500 })).deps }).handler(post('jazz')));
+  assert.equal(noVectors.source, 'gemini');
+  assert.equal(noVectors.similar, undefined);
+});
+
+test('nothing is embedded for an empty phrase or without an index', async () => {
+  const empty = semantic();
+  await setup({ semantic: empty.deps }).handler(post('   '));
+  const none = semantic();
+  const out = await read(await setup({ semantic: { ...none.deps, index: async () => null } }).handler(post('jazz')));
+  assert.equal(out.similar, undefined);
+  assert.deepEqual([...empty.asked, ...none.asked], []);
+});
+
+test('over the rate limit the rules answer and Gemini is not called, but cached phrases still are', async () => {
+  let allowed = true;
+  const { deps, asked } = semantic();
+  const { handler, calls } = setup({ semantic: deps, allow: async () => allowed });
+  await handler(post('jazz'));
+  allowed = false;
+  const fresh = await read(await handler(post('techno')));
+  assert.equal(fresh.source, 'rules');
+  assert.equal(fresh.similar, undefined);
+  const cached = await read(await handler(post('jazz')));
+  assert.equal(cached.source, 'gemini');
+  assert.equal(cached.similar?.length, 2);
+  assert.equal(calls(), 1);
+  assert.equal(asked.length, 1);
 });

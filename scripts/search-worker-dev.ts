@@ -6,14 +6,20 @@
  *
  * `POST /api/submit` stores a proposed event in Sanity when SANITY_WRITE_TOKEN is set (503 otherwise).
  * Without a key it answers with the rule-based parser only. It searches the fixtures, or with
- * EVENTS_SOURCE=postgres the crawled events (read once, at start).
+ * EVENTS_SOURCE=postgres the crawled events (read once, at start). With a key it also embeds those
+ * events for semantic results (cached in .cache/embeddings/).
  */
 import { createServer } from 'node:http';
+import { buildIndex } from '../src/data/embeddings.ts';
 import { loadFeed } from '../src/data/feed.ts';
+import { decodeIndex } from '../src/lib/embed.ts';
 import { routerFor } from '../worker/index.ts';
 
 const port = Number(process.env.PORT) || 8787;
 const feed = loadFeed(process.env);
+const index = feed.then(async ({ events }) =>
+  decodeIndex((await buildIndex(events, { apiKey: process.env.GEMINI_API_KEY })).buffer),
+);
 const handle = routerFor(
   {
     GEMINI_API_KEY: process.env.GEMINI_API_KEY,
@@ -23,6 +29,7 @@ const handle = routerFor(
     SANITY_WRITE_TOKEN: process.env.SANITY_WRITE_TOKEN,
   },
   () => feed,
+  () => index,
 );
 
 createServer(async (req, res) => {

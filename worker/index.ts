@@ -4,10 +4,15 @@
  * Worker (Hyperdrive) is not built yet.
  */
 import { loadFeed, type Feed } from '../src/data/feed.ts';
+import { decodeIndex, type VectorIndex } from '../src/lib/embed.ts';
 import { createSearchHandler, PhraseCache } from './handler.ts';
 import { createSubmitHandler } from './submit.ts';
 
 export interface Env {
+  /** The static site; the build's `/vectors.bin` is read from it. */
+  ASSETS?: { fetch: (req: Request) => Promise<Response> };
+  /** Caps the searches per visitor that may call Gemini (`ratelimits` in wrangler.jsonc). */
+  SEARCH_LIMITER?: { limit: (options: { key: string }) => Promise<{ success: boolean }> };
   GEMINI_API_KEY?: string;
   GEMINI_MODEL?: string;
   /** Milliseconds to wait for Gemini before using the rule-based parser. */
@@ -23,9 +28,33 @@ export interface Env {
 
 // Kept across requests while this isolate lives.
 const cache = new PhraseCache();
+const vectorCache = new PhraseCache<number[]>();
+let vectors: Promise<VectorIndex | null> | undefined;
 
-export function handlerFor(env: Env, feed: () => Promise<Feed> = () => loadFeed({})) {
+/** Reads the index from the site's files once; a failed read is tried again on the next search. */
+export function assetIndex(assets: NonNullable<Env['ASSETS']>): () => Promise<VectorIndex | null> {
+  return () =>
+    (vectors ??= (async () => {
+      // The binding ignores the host; only the path picks the file.
+      const res = await assets.fetch(new Request('https://assets.local/vectors.bin'));
+      const index = res.ok ? decodeIndex(await res.arrayBuffer()) : null;
+      if (!index) throw new Error('vectors.bin is missing or unreadable');
+      return index;
+    })().catch((err: unknown) => {
+      vectors = undefined;
+      console.warn(err instanceof Error ? err.message : err);
+      return null;
+    }));
+}
+
+export function handlerFor(
+  env: Env,
+  feed: () => Promise<Feed> = () => loadFeed({}),
+  index = env.ASSETS && assetIndex(env.ASSETS),
+) {
   const timeout = Number(env.GEMINI_TIMEOUT_MS);
+  const timeoutMs = Number.isFinite(timeout) && timeout > 0 ? timeout : undefined;
+  const limiter = env.SEARCH_LIMITER;
   return createSearchHandler({
     load: async () => {
       const f = await feed();
@@ -36,9 +65,14 @@ export function handlerFor(env: Env, feed: () => Promise<Feed> = () => loadFeed(
       ? {
           apiKey: env.GEMINI_API_KEY,
           model: env.GEMINI_MODEL,
-          timeoutMs: Number.isFinite(timeout) && timeout > 0 ? timeout : undefined,
+          timeoutMs,
         }
       : undefined,
+    semantic: env.GEMINI_API_KEY && index ? { apiKey: env.GEMINI_API_KEY, index, timeoutMs } : undefined,
+    allow: limiter
+      ? async (req) => (await limiter.limit({ key: req.headers.get('cf-connecting-ip') ?? 'unknown' })).success
+      : undefined,
+    vectorCache,
     allowedOrigin: env.ALLOWED_ORIGIN,
     cache,
     log: (m) => console.warn(m),
@@ -56,8 +90,8 @@ export function submitHandlerFor(env: Env) {
 }
 
 /** Routes by path: `/api/submit` stores a proposed event, everything else is search. */
-export function routerFor(env: Env, feed?: () => Promise<Feed>) {
-  const search = handlerFor(env, feed);
+export function routerFor(env: Env, feed?: () => Promise<Feed>, index?: () => Promise<VectorIndex | null>) {
+  const search = handlerFor(env, feed, index);
   const submit = submitHandlerFor(env);
   return (req: Request) => (new URL(req.url).pathname === '/api/submit' ? submit(req) : search(req));
 }

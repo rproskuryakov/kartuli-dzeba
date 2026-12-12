@@ -12,9 +12,14 @@
   "compatibility_flags": ["nodejs_compat"],
   "assets": {
     "directory": "./dist",
+    // The Worker reads the event vectors (vectors.bin) through this.
+    "binding": "ASSETS",
     // Only API paths run the code; everything else is served as a static file.
     "run_worker_first": ["/api/*"]
   },
+  // Searches per visitor address per minute that may call Gemini; past it, the rule-based parser
+  // answers. Counted per Cloudflare location, and only approximately.
+  "ratelimits": [{ "name": "SEARCH_LIMITER", "namespace_id": "1001", "simple": { "limit": 30, "period": 60 } }],
   "vars": {
     "GEMINI_MODEL": "gemini-3.5-flash-lite",
     "GEMINI_TIMEOUT_MS": "2500"
