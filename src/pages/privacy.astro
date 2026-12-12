@@ -1,0 +1,82 @@
+---
+// What the site does with visitors' data. Keep it in step with the code: analytics.ts and
+// worker/events.ts, worker/handler.ts (Gemini), worker/submit.ts, foryou.ts and Analytics.astro.
+// English only; the footer link is translated.
+import LangMenu from '../components/LangMenu.astro';
+import SubmitLink from '../components/SubmitLink.astro';
+import TipMenu from '../components/TipMenu.astro';
+import { Font } from 'astro:assets';
+import Analytics from '../components/Analytics.astro';
+import Seo from '../components/Seo.astro';
+import { PRIVACY_EMAIL, SITE_NAME, SITE_NAME_KA } from '../config.ts';
+import SiteFooter from '../components/SiteFooter.astro';
+import '../styles/global.css';
+
+// The optional analytics services are described only in builds that switch them on.
+const posthog = Boolean(import.meta.env.PUBLIC_POSTHOG_KEY);
+const beacon = Boolean(import.meta.env.PUBLIC_CF_BEACON_TOKEN);
+---
+
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <Seo title={`Privacy policy · ${SITE_NAME}`} description="What this site collects, who receives it and how long it is kept." path="/privacy" />
+    <meta name="theme-color" content="#4a0f1f" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#2e0a15" media="(prefers-color-scheme: dark)" />
+    <Font cssVariable="--font-sans" preload />
+    <Font cssVariable="--font-code" />
+    <Font cssVariable="--font-georgian" />
+    <Analytics />
+  </head>
+  <body>
+    <header class="masthead">
+      <div class="masthead-id">
+        <p class="brand"><a href="/"><svg viewBox="0 0 40 40" aria-hidden="true"><path d="M20 3 24 12 33 7 28 16 37 20 28 24 33 33 24 28 20 37 16 28 7 33 12 24 3 20 12 16 7 7 16 12Z"></path><circle cx="20" cy="20" r="3.2"></circle></svg><span lang="ka">{SITE_NAME_KA}</span></a></p>
+      </div>
+      <div class="header-actions">
+        <SubmitLink />
+        <LangMenu />
+        <TipMenu />
+      </div>
+    </header>
+
+    <main class="submit policy">
+      <h1>Privacy policy</h1>
+      <p class="submit-lead">Last updated 12 December 2026. {SITE_NAME} is an events listing for Tbilisi. There are no accounts, no advertising, and we do not sell data.</p>
+
+      <h2>Searching</h2>
+      <p>Filtering and most searching happen in your browser. When you press Enter in the search box, or open a link that already contains a search, the words you typed are sent to our server. It passes them to Google's Gemini service to work out what you mean, and Google handles them under its own terms. The words also appear in the page address, and we record them with our usage statistics (below). Please do not type personal information into the search box.</p>
+
+      <h2>Usage statistics</h2>
+      <p>We record how the site is used so we can fix it and order events better: searches, which events were listed and opened, clicks on booking and calendar buttons, the filters chosen, the interface language, and whether an event page was reached from this site or from outside. A random identifier, kept only until you close the tab, links the actions of one visit. It is not tied to your name or email. These records are stored with Cloudflare for three months; we may keep a copy of them longer to improve how events are ranked.</p>
+      <p>If your browser sends “Do Not Track”, we do not record these statistics.</p>
+      {posthog && <p>We also use PostHog to measure page views and the actions above. It stores an identifier in your browser and receives your IP address and browser details. It is switched off when your browser sends “Do Not Track”.</p>}
+      {beacon && <p>We also use Cloudflare Web Analytics to count page views. It does not use cookies.</p>}
+
+      <h2>What stays in your browser</h2>
+      <p>Your browser's local storage keeps your chosen language and the last 20 events you opened, which are used for “Picked for you”. We cannot read this list from our server. “Clear my history” under “Picked for you” empties it, and so does clearing this site's data in your browser. We do not set advertising or tracking cookies.</p>
+
+      <h2>Submitting an event</h2>
+      <p>The submission form sends us what you fill in, including your email address. We store it with Sanity, our content service. We use the email only to ask you about your submission; it is not shown on the site. The event details may be edited and published. We keep submissions until we delete them, and will delete yours if you ask.</p>
+
+      <h2>Other services that see your visit</h2>
+      <ul>
+        <li>Cloudflare hosts the site and processes your IP address and browser details to deliver pages and to limit abuse.</li>
+        <li>Event pictures are often loaded directly from the ticket sellers and event sites the listings come from. Those sites see your IP address and browser details, as they would if you visited them.</li>
+        <li>Booking, calendar, Telegram and donation links lead to other services, which have their own privacy policies.</li>
+      </ul>
+
+      <h2>Listings</h2>
+      <p>Events are collected from public pages and channels and may name organisers, venues or performers. If a listing includes information about you that should be corrected or removed, tell us.</p>
+
+      <h2>Your requests</h2>
+      <p>You can ask what we hold about you, and ask us to correct or delete it.{PRIVACY_EMAIL && <> Write to <a href={`mailto:${PRIVACY_EMAIL}`}>{PRIVACY_EMAIL}</a>.</>}</p>
+      <p>If this policy changes, the new version will appear on this page with a new date.</p>
+      <p class="submit-back"><a href="/">← Back to events</a></p>
+    </main>
+
+    <SiteFooter />
+  </body>
+</html>

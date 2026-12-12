@@ -1306,6 +1306,16 @@ h1 {
   line-height: 1.5;
 }
 
+.policy h2 {
+  margin: 1.8rem 0 0.5rem;
+  font-size: 1.15rem;
+}
+
+.policy p,
+.policy li {
+  line-height: 1.6;
+}
+
 .submit .field {
   margin: 1.1rem 0 0;
 }

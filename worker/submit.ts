@@ -136,7 +136,9 @@ export function createSubmitHandler(deps: SubmitDeps): (req: Request) => Promise
           method: 'POST',
           headers: { 'content-type': 'application/json', authorization: `Bearer ${token}` },
           body: JSON.stringify({
-            mutations: [{ create: { _type: 'eventSubmission', status: 'new', submittedAt: now().toISOString(), ...checked.value } }],
+            // The dot in the id keeps the document out of anonymous reads of the public dataset:
+            // it holds the sender's email.
+            mutations: [{ create: { _id: `submission.${crypto.randomUUID()}`, _type: 'eventSubmission', status: 'new', submittedAt: now().toISOString(), ...checked.value } }],
           }),
         },
       );

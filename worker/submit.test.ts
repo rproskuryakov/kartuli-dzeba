@@ -40,6 +40,7 @@ test('a valid submission is created in Sanity with the token, as an eventSubmiss
   assert.equal((sent[0]!.init.headers as Record<string, string>).authorization, 'Bearer secret');
   const doc = JSON.parse(sent[0]!.init.body as string).mutations[0].create;
   assert.equal(doc._type, 'eventSubmission');
+  assert.match(doc._id, /^submission\./); // a dotted id is private in a public dataset
   assert.equal(doc.status, 'new');
   assert.equal(doc.contactEmail, 'a@b.ge');
 });
