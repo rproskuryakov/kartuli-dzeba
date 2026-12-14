@@ -404,16 +404,16 @@ button {
   gap: 1.5rem;
   min-height: 44px;
   padding: 0 0.9rem;
-  border: 1px solid var(--saffron);
+  border: 1px solid var(--border);
   border-radius: 4px;
-  color: var(--accent);
-  font-weight: 600;
+  color: var(--foreground);
+  font-weight: 500;
   text-decoration: none;
 }
 
 .menu-panel a:hover {
-  background: var(--accent);
-  color: var(--accent-foreground);
+  border-color: var(--saffron);
+  color: var(--accent);
 }
 
 .menu-panel a svg {
