@@ -98,7 +98,8 @@ function midnight(date: Date, addDays = 0): Date {
 }
 
 function dayRange(now: Date, fromDay: number, days = 1) {
-  return { from: midnight(now, fromDay), to: new Date(midnight(now, fromDay + days).getTime() + NIGHT_TAIL) };
+  // Both ends at 05:00, so last night's late shows are not listed again under the next day.
+  return { from: new Date(midnight(now, fromDay).getTime() + NIGHT_TAIL), to: new Date(midnight(now, fromDay + days).getTime() + NIGHT_TAIL) };
 }
 
 // Labels follow the interface language (i18n.ts), so the chips read in it.
@@ -130,7 +131,9 @@ export interface ResolvedWhen {
 }
 
 /** Turns a date phrase, however it was recognised, into a time range against Tbilisi time. */
-export function resolveWhen(spec: WhenSpec, now: Date): ResolvedWhen {
+export function resolveWhen(spec: WhenSpec, clock: Date): ResolvedWhen {
+  // Until 05:00 it is still the day before, as in the day strip and the list's headings.
+  const now = new Date(clock.getTime() - NIGHT_TAIL);
   const today = tbilisiParts(now);
   switch (spec.kind) {
     case 'tonight':

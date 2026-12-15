@@ -139,7 +139,7 @@ const examples = live ? pickExamples(LIVE_CANDIDATES, events, new Date()) : FIXT
           <div class="fchips" id="chips" aria-label="Active filters" data-i18n-attr="aria-label:filters.active"></div>
           <button type="button" class="clr" id="chips-clear" data-i18n="filters.clear" hidden>Clear all</button>
         </div>
-        {featured.length > 0 && <FeaturedStrip events={featured} />}
+        {featured.length > 0 && <FeaturedStrip events={featured} now={now} />}
         <section class="feat foryou" id="foryou" aria-labelledby="foryou-title" hidden>
           <div class="foryou-head">
             <div>

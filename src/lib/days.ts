@@ -14,7 +14,7 @@ export function dayKey(start: Date): number {
 
 /** "Today", "Tomorrow", or "Sat 13 Dec". Events already running (before today) read "Today". */
 export function dayHeading(start: Date, now: Date): string {
-  const diff = Math.round((dayKey(start) - dayKey(new Date(now.getTime() + NIGHT_TAIL))) / DAY);
+  const diff = Math.round((dayKey(start) - dayKey(now)) / DAY);
   if (diff <= 0) return t('day.today');
   if (diff === 1) return t('day.tomorrow');
   return label().format(new Date(start.getTime() - NIGHT_TAIL));

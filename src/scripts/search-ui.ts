@@ -567,7 +567,7 @@ function select(id: string, { open = true, from = 'list' } = {}) {
   const own = e.sessionUrls?.[e.start];
   if (own && x.booking) x = { ...x, booking: { ...x.booking, url: own } };
   const start = new Date(e.start);
-  const today = dayKey(new Date(now.getTime() + 5 * 3_600_000)) === dayKey(start);
+  const today = dayKey(now) === dayKey(start);
   const long = Boolean(e.end) && Date.parse(e.end!) - start.getTime() > 86_400_000 && !e.allDay;
   const when = long ? t('pv.nowOn', { range: timeLabel(e).toLowerCase() }) : e.allDay ? `${today ? t('day.today') : dayFormat().format(start)}, ${timeLabel(e).toLowerCase()}` : `${today ? t('day.today') : dayFormat().format(start)} ${startLabel(e)}`;
   const more = e.moreStarts?.length ?? 0;

@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { EVENTS, MOCK_NOW } from '../data/events.ts';
-import { activeCount, chipsOf, dropChip, emptyFilters, facetCount, fromParsed, resolveAuto, run, runRelaxed, sectionsOf, toggle } from './filters.ts';
-import { parseQuery } from './search.ts';
+import { activeCount, chipsOf, dropChip, emptyFilters, facetCount, fromParsed, resolveAuto, run, runRelaxed, sectionsOf, toggle, withDate } from './filters.ts';
+import { dayHeading } from './days.ts';
+import { parseQuery, resolveWhen } from './search.ts';
 
 const now = new Date(MOCK_NOW);
 const labels = { cat: (c: string) => c };
@@ -76,4 +77,26 @@ test('relaxing leaves the filters alone and says which ones it gave up', () => {
   assert.ok(out.results.length > 0);
   assert.deepEqual(out.dropped, ['district', 'when']);
   assert.deepEqual(f.districts, ['Vera']);
+});
+
+test('after midnight, today and a picked day are still the evening that has not ended', () => {
+  const evening = new Date('2026-12-14T23:00:00+04:00');
+  const night = new Date('2026-12-15T03:18:00+04:00');
+  assert.deepEqual(withDate(emptyFilters(), '2026-12-14', night).range, withDate(emptyFilters(), '2026-12-14', evening).range);
+  assert.deepEqual(resolveWhen({ kind: 'today' }, night), resolveWhen({ kind: 'today' }, evening));
+  assert.equal(dayHeading(new Date('2026-12-15T19:00:00+04:00'), night), 'Tomorrow');
+});
+
+test('a picked day leaves out the shows of the night before', () => {
+  const at = new Date('2026-12-15T12:00:00+04:00');
+  const show = (id: string, start: string, end?: string) => ({ ...EVENTS[0]!, id, start, end, moreStarts: undefined });
+  const events = [
+    show('last-night', '2026-12-15T22:00:00+04:00'),
+    show('until-four', '2026-12-15T22:00:00+04:00', '2026-12-16T04:00:00+04:00'),
+    show('after-midnight', '2026-12-17T01:00:00+04:00'),
+    show('evening', '2026-12-16T19:00:00+04:00'),
+    show('run', '2026-12-01T05:00:00+04:00', '2026-12-30T23:59:00+04:00'),
+  ];
+  const ids = run(events, withDate(emptyFilters(), '2026-12-16', at), at).results.map((r) => r.event.id).sort();
+  assert.deepEqual(ids, ['after-midnight', 'evening', 'run']);
 });

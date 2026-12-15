@@ -7,7 +7,8 @@
  *                              time) fills {time}, and `data-p-<name>` fills {name}
  *   data-i18n-attr="a:key;b:key"  the same for attributes (aria-label, placeholder, title)
  *   data-fmt="day|long|meta" data-iso   a date written in the current language (`meta`: a card's date line,
- *                              with `data-end` and `data-place`)
+ *                              with `data-end` and `data-place`;
+ *                              `until`: "Until 15 Jan", from the last day)
  */
 import { cardMeta, dayLabel } from '../lib/format.ts';
 import { dtf, getLang, isLang, LANG_STORAGE_KEY, savedLang, setLang, t, tn, type Lang } from '../lib/i18n.ts';
@@ -52,6 +53,8 @@ export function applyDom(root: ParentNode = document): void {
     const iso = el.dataset.iso!;
     if (el.dataset.fmt === 'long') {
       el.textContent = dtf({ weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(new Date(iso));
+    } else if (el.dataset.fmt === 'until') {
+      el.textContent = t('time.until', { date: dtf({ day: 'numeric', month: 'short' }).format(new Date(iso)) });
     } else if (el.dataset.fmt === 'meta') {
       el.textContent = cardMeta({ start: iso, end: el.dataset.end, allDay: el.dataset.allday === '1' }, el.dataset.place ?? '');
     } else {

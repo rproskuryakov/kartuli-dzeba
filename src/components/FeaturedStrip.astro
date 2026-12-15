@@ -1,7 +1,7 @@
 ---
 /** The editors' picks: a short swipeable strip above the list. Each links to the event's page; the script opens the preview instead. */
 import type { TbilisiEvent } from '../data/events.ts';
-import { dayLabel, priceKey, priceLabel, startLabel } from '../lib/format.ts';
+import { dayLabel, priceKey, priceLabel, startLabel, timeLabel } from '../lib/format.ts';
 import { eventPath } from '../lib/seo.ts';
 import { tintFor } from '../lib/tile.ts';
 import EventImage from './EventImage.astro';
@@ -9,8 +9,12 @@ import PosterTile from './PosterTile.astro';
 
 interface Props {
   events: TbilisiEvent[];
+  now: Date;
 }
-const { events } = Astro.props;
+const { events, now } = Astro.props;
+// A run that has opened says when it closes: its first day, months back, reads as a past event.
+const running = (e: TbilisiEvent) =>
+  Boolean(e.end) && Date.parse(e.start) <= now.getTime() && Date.parse(e.end!) - Date.parse(e.start) > 86_400_000;
 ---
 
 <section class="feat" aria-label="Featured" data-i18n-attr="aria-label:feat.title">
@@ -24,7 +28,11 @@ const { events } = Astro.props;
           <a class="fcard-link" href={eventPath(e)} data-event={e.id}>
             <b>{e.title}</b>
             <small>
-              <span data-fmt="day" data-iso={e.start}>{`${dayLabel(e.start)}, `}</span>{startLabel(e)} · <span data-i18n={priceKey(e) ?? undefined}>{priceLabel(e)}</span>{e.venue ? ` · ${e.venue}` : ''}
+              {running(e) ? (
+                <span data-fmt="until" data-iso={e.end}>{timeLabel(e)}</span>
+              ) : (
+                <><span data-fmt="day" data-iso={e.start}>{`${dayLabel(e.start)}, `}</span>{startLabel(e)}</>
+              )} · <span data-i18n={priceKey(e) ?? undefined}>{priceLabel(e)}</span>{e.venue ? ` · ${e.venue}` : ''}
             </small>
           </a>
         </li>

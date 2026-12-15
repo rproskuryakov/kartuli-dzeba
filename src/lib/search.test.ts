@@ -122,10 +122,10 @@ test('after 9pm finds the late jazz set, and not the early show', () => {
 test('a month name after "in" means the whole month', () => {
   const q = parseQuery('in January', now);
   assert.equal(q.chips[0]!.label, 'January 2027');
-  assert.equal(q.range!.from.toISOString(), '2026-12-31T20:00:00.000Z'); // 1 Jan 00:00 Tbilisi
+  assert.equal(q.range!.from.toISOString(), '2027-01-01T01:00:00.000Z'); // 1 Jan 05:00 Tbilisi, where the site's day begins
   assert.ok(ids('concert in december').length > 0);
   assert.equal(parseQuery('may i find jazz', now).range, undefined);
-  assert.equal(parseQuery('in december', now).range!.from.toISOString(), '2026-12-07T20:00:00.000Z'); // today, not the 1st
+  assert.equal(parseQuery('in december', now).range!.from.toISOString(), '2026-12-08T01:00:00.000Z'); // today, not the 1st
 });
 
 test('two words for one category make one chip, and removing it removes both', () => {
