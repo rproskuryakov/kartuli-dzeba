@@ -72,11 +72,15 @@ export async function loadFeed(
   // Events checked in the Studio go over the crawled ones. Those placed in the carousel come first;
   // crawled events with pictures fill the remaining slots.
   const curated = sanityToEvents(await (options.sanityEvents ?? sanityFetch)(), now);
-  const merged = foldRepeats(mergeSanityEvents(rowsToEvents(rows, now), curated));
-  const events = pickFeatured(merged, Math.max(0, 5 - merged.filter((e) => e.featured).length));
-  if (events.length === 0) {
-    // An empty page would replace a good one, so a build with no events is a failed build.
-    throw new Error('The events database has no upcoming events; refusing to build an empty site');
+  const crawled = rowsToEvents(rows, now);
+  // A page without them would replace a good one, so this is a failed build. Checked before the Studio
+  // events go in: a few of those must not hide that the crawls stopped or the database is empty.
+  if (crawled.length === 0) {
+    throw new Error(
+      `No crawled events that are upcoming and were seen in the last ${STALE_AFTER_DAYS} days: run the crawlers. Refusing to build`,
+    );
   }
+  const merged = foldRepeats(mergeSanityEvents(crawled, curated));
+  const events = pickFeatured(merged, Math.max(0, 5 - merged.filter((e) => e.featured).length));
   return { events, now: now.toISOString(), live: true };
 }

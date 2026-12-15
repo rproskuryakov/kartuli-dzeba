@@ -119,7 +119,7 @@ test('fixtures are the default feed, on the mock clock', async () => {
   assert.deepEqual([f.now, f.live], [MOCK_NOW, false]);
 });
 
-test('postgres feed queries with the clock and fails rather than build an empty site', async () => {
+test('postgres feed queries with the clock and fails rather than build without crawled events', async () => {
   const calls: unknown[][] = [];
   const f = await loadFeed(
     { EVENTS_SOURCE: 'postgres' },
@@ -129,7 +129,10 @@ test('postgres feed queries with the clock and fails rather than build an empty 
   assert.equal(f.events.length, 1);
   assert.equal(f.events[0]!.featured, true);
   assert.deepEqual(calls[0], [EVENTS_SQL, [now, 3]]);
-  await assert.rejects(loadFeed({ EVENTS_SOURCE: 'postgres' }, { clock: () => now, sanityEvents: async () => [], query: async () => [] }), /no upcoming events/);
+  await assert.rejects(loadFeed({ EVENTS_SOURCE: 'postgres' }, { clock: () => now, sanityEvents: async () => [], query: async () => [] }), /No crawled events/);
+  // Studio events alone don't make up for a crawl that stopped.
+  const studio = [{ _id: 'a', title: 'Lecture', start: '2026-12-12T19:00:00+04:00', venue: 'Auditoria' }];
+  await assert.rejects(loadFeed({ EVENTS_SOURCE: 'postgres' }, { clock: () => now, sanityEvents: async () => studio, query: async () => [] }), /No crawled events/);
   await assert.rejects(loadFeed({ EVENTS_SOURCE: 'sqlite' }), /must be/);
 });
 
