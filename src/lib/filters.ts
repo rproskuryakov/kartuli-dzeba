@@ -264,20 +264,23 @@ const BAND_ORDER = ['day', 'evening', 'late', 'all'] as const;
 
 /**
  * Sections for a list in date order: one per day and part of the day, then one per day for all-day
- * and ongoing events, after the timed ones. A run that began before today belongs to today. The day
+ * and ongoing events, after the timed ones. A run that began before the first day shown (`from`, the
+ * chosen date; today otherwise) belongs to that day, so it never sits above that day's events. The day
  * is named only when the list spans several, as in "Sat 13 Dec · Evening · from 18:00".
  */
-export function sectionsOf(events: TbilisiEvent[], now: Date): Section[] {
+export function sectionsOf(events: TbilisiEvent[], now: Date, from: Date = now): Section[] {
   // A day runs until 05:00, so "today" is read the same way as an event's start.
   const today = dayKey(now);
+  const first = Math.max(dayKey(from), today);
   const found = new Map<string, { day: number; band: (typeof BAND_ORDER)[number]; start: Date; events: string[] }>();
   for (const e of events) {
     const start = new Date(e.start);
-    const day = Math.max(dayKey(start), today);
     const band = isOngoing(e) ? 'all' : bandOf(start);
+    const day = Math.max(dayKey(start), band === 'all' ? first : today);
     const key = `${day}|${band}`;
     let s = found.get(key);
-    if (!s) found.set(key, (s = { day, band, start, events: [] }));
+    // Noon in Tbilisi on the section's day, which for a run may be later than its own start.
+    if (!s) found.set(key, (s = { day, band, start: new Date(day + 8 * 3_600_000), events: [] }));
     s.events.push(e.id);
   }
   const multiDay = new Set([...found.values()].map((s) => s.day)).size > 1;

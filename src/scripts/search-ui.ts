@@ -11,7 +11,7 @@ import { track, trackLinks } from '../lib/analytics.ts';
 import { dayKey } from '../lib/days.ts';
 import {
   activeCount, applyParams, chipsOf, dropChip, emptyFilters, facetCount, fromParsed, GROUP_OF_KIND, resolveAuto, run, runRelaxed,
-  sectionsOf, toggle, toParams, withDate, type Filters, type Group,
+  sectionsOf, toggle, toParams, toQuery, withDate, type Filters, type Group,
 } from '../lib/filters.ts';
 import { parseQuery, type ParsedQuery, type SearchResult } from '../lib/search.ts';
 import { parseStructuredQuery, toParsedQuery, type StructuredQuery } from '../../worker/structured-query.ts';
@@ -262,6 +262,9 @@ function setRowTime(row: HTMLElement, at: string | undefined) {
   el.lastChild!.textContent = startLabel({ start: iso } as TbilisiEvent);
 }
 
+/** The first day the date filter shows. */
+const firstDay = () => toQuery(effective, now).range?.from ?? now;
+
 function render() {
   effective = resolveAuto(EVENTS, filters, now);
   const outcome = runRelaxed(EVENTS, effective, now);
@@ -278,7 +281,7 @@ function render() {
   // Sections, and the rows that fit under "show more".
   const sections = byRelevance
     ? [{ key: 'best', label: relaxed ? t('list.partial') : t('list.best'), ids: events.map((e) => e.id), total: events.length }]
-    : sectionsOf(listed, now);
+    : sectionsOf(listed, now, firstDay());
   $$('.bh').forEach((h) => h.remove());
   const shown = new Set<string>();
   let room = limit;
@@ -666,7 +669,7 @@ function goToCard(id: string) {
   if (!lastResults.some((r) => r.event.id === id)) return;
   if (rows.get(id)!.hidden) {
     // Past "show more", or in a folded section: open the list down to it.
-    for (const s of sectionsOf(lastResults.map((r) => r.event), now)) if (s.ids.includes(id)) unfolded.add(s.key);
+    for (const s of sectionsOf(lastResults.map((r) => r.event), now, firstDay())) if (s.ids.includes(id)) unfolded.add(s.key);
     limit = lastResults.length;
     render();
   }

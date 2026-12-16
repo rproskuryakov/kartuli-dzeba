@@ -55,6 +55,15 @@ test('sections name the day only when the list has several', () => {
   assert.equal(sectionsOf(all.slice(0, 1), now)[0]!.label.includes('Today'), false);
 });
 
+test('on a chosen day, a run that began earlier follows that day\'s timed events', () => {
+  const day = (d: number, h: number) => new Date(Date.UTC(2027, 0, d, h - 4)).toISOString();
+  const run_ = { ...EVENTS[0]!, id: 'run', allDay: true, start: day(2, 5), end: day(30, 23) };
+  const timed = { ...EVENTS[0]!, id: 'timed', allDay: false, start: day(10, 19), end: undefined };
+  const sections = sectionsOf([run_, timed], new Date(day(1, 12)), new Date(day(10, 5)));
+  assert.deepEqual(sections.map((s) => s.ids), [['timed'], ['run']]);
+  assert.equal(sections[1]!.label.includes('·'), false);
+});
+
 test('filters survive a trip through URL parameters', async () => {
   const { toParams, applyParams } = await import('./filters.ts');
   let f = toggle(emptyFilters(), 'cat', 'music');
