@@ -11,7 +11,8 @@ import Seo from '../../components/Seo.astro';
 import { CATEGORIES, type TbilisiEvent } from '../../data/events.ts';
 import { feed, feedSimilar } from '../../data/site-feed.ts';
 import SimilarEvents from '../../components/SimilarEvents.astro';
-import { SHOWN } from '../../lib/similar.ts';
+import { atVenue, SHOWN } from '../../lib/similar.ts';
+import { districtSlug } from '../../lib/landing.ts';
 import AddToCalendar from '../../components/AddToCalendar.astro';
 import { bookingLabel, priceKey, priceLabel } from '../../lib/format.ts';
 import { factLines } from '../../lib/facts.ts';
@@ -28,13 +29,14 @@ export const getStaticPaths = (async () => {
   return events.flatMap((event) => {
     const nearIds = similar.get(event.id) ?? [];
     const near = nearIds.slice(0, SHOWN).map((id) => byId.get(id)!);
-    const props = { event, live, near, nearIds };
+    const venue = atVenue(event, events, nearIds.slice(0, SHOWN));
+    const props = { event, live, near, nearIds, venue };
     // A folded listing keeps its address; the page's canonical link points to the main one.
     return [event.id, ...(event.aliases ?? [])].map((id) => ({ params: { id }, props }));
   });
 }) satisfies GetStaticPaths;
 
-const { event, live, near, nearIds } = Astro.props as { event: TbilisiEvent; live: boolean; near: TbilisiEvent[]; nearIds: string[] };
+const { event, live, near, nearIds, venue } = Astro.props as { event: TbilisiEvent; live: boolean; near: TbilisiEvent[]; nearIds: string[]; venue: TbilisiEvent[] };
 const summary = eventSummary(event);
 const remoteImage = event.image && 'url' in event.image ? event.image.url : undefined;
 const fmt = (d: string) =>
@@ -123,13 +125,15 @@ const mapUrl = `https://www.google.com/maps/search/?api=1&query=${encodeURICompo
         </dd>
         <dt data-i18n="pv.where">Where</dt>
         <dd>
-          {[event.venue, event.district, 'Tbilisi'].filter(Boolean).join(', ')}
+          {event.venue && `${event.venue}, `}
+          {event.district && <><a class="facet" href={`/district/${districtSlug(event.district)}/`}>{event.district}</a>, </>}
+          Tbilisi
           <br />
           <a class="map" href={mapUrl} target="_blank" rel="noopener" data-i18n="pv.map">Open in Google Maps</a>
         </dd>
         <dt data-i18n="pv.price">Price</dt>
         <dd data-i18n={priceKey(event) ?? undefined}>{priceLabel(event)}</dd>
-        {event.categories.length > 0 && <><dt data-i18n="pv.type">Type</dt><dd>{event.categories.map((c, i) => <>{i > 0 && ', '}<span data-i18n={`cat.${c}`}>{CATEGORIES[c].label}</span></>)}</dd></>}
+        {event.categories.length > 0 && <><dt data-i18n="pv.type">Type</dt><dd>{event.categories.map((c, i) => <>{i > 0 && ', '}<a class="facet" href={`/category/${c}/`} data-i18n={`cat.${c}`}>{CATEGORIES[c].label}</a></>)}</dd></>}
       </dl>
       <div class="event-actions">
         {
@@ -143,6 +147,7 @@ const mapUrl = `https://www.google.com/maps/search/?api=1&query=${encodeURICompo
         <AddToCalendar event={event} />
       </div>
       <SimilarEvents events={near} of={event.id} />
+      <SimilarEvents events={venue} of={event.id} venue={event.venue} />
     </main>
     <MobileNav />
     <script>

@@ -1444,6 +1444,7 @@ h1 {
 .event-facts { display: grid; grid-template-columns: max-content 1fr; gap: 0.35rem 1rem; }
 .event-facts dt { font-weight: 600; }
 .event-facts dd { margin: 0; }
+.event-facts .facet { display: inline-block; padding: 0.6rem 0; margin: -0.6rem 0; color: var(--accent-text); }
 .event-more summary { min-height: 44px; display: inline-flex; align-items: center; color: var(--accent-text); font-weight: 600; cursor: pointer; }
 .event-more p { margin-top: 0; }
 .event-lead, .event-more p { white-space: pre-line; }

@@ -41,6 +41,25 @@ function sameListing(a: TbilisiEvent, b: TbilisiEvent, closeness: number): boole
   return together || shared(words(a.venue), words(b.venue)) > 0;
 }
 
+/**
+ * Other events at the same venue, soonest first: one per title, without sold-out ones, the event
+ * itself (under either listing's wording) or those in `shown`, which the page already links to.
+ */
+export function atVenue(event: TbilisiEvent, events: TbilisiEvent[], shown: string[] = [], limit = SHOWN): TbilisiEvent[] {
+  const venue = key(event.venue);
+  if (!venue) return [];
+  const skip = new Set(shown);
+  const titles = new Set([key(event.title)]);
+  const out: TbilisiEvent[] = [];
+  for (const other of events.filter((e) => key(e.venue) === venue).sort((a, b) => a.start.localeCompare(b.start))) {
+    if (out.length === limit) break;
+    if (other.id === event.id || other.soldOut || skip.has(other.id) || titles.has(key(other.title)) || sameListing(event, other, 0)) continue;
+    titles.add(key(other.title));
+    out.push(other);
+  }
+  return out;
+}
+
 function cosine(a: Int8Array, b: Int8Array): number {
   let dot = 0;
   let x = 0;

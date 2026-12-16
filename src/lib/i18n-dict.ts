@@ -207,6 +207,7 @@ const en = {
   // Event page
   'page.allEvents': '← All events in Tbilisi',
   'page.readMore': 'Read more',
+  'page.atVenue': 'More at {venue}',
   'page.upcoming': 'Upcoming',
   'page.soonest': 'Soonest first',
 
@@ -427,6 +428,7 @@ const ka: Record<string, string> = {
 
   'page.allEvents': '← ყველა ღონისძიება თბილისში',
   'page.readMore': 'მეტის ნახვა',
+  'page.atVenue': 'სხვა ღონისძიებები: {venue}',
   'page.upcoming': 'მოახლოებული',
   'page.soonest': 'ჯერ უახლოესი',
 
@@ -658,6 +660,7 @@ const ru: Record<string, string> = {
 
   'page.allEvents': '← Все события в Тбилиси',
   'page.readMore': 'Читать дальше',
+  'page.atVenue': 'Ещё здесь: {venue}',
   'page.upcoming': 'Предстоящие',
   'page.soonest': 'Сначала ближайшие',
 

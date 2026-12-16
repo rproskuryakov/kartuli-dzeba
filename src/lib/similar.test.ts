@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { EVENTS, type TbilisiEvent } from '../data/events.ts';
 import { decodeIndex, encodeIndex, EMBEDDING_DIMS } from './embed.ts';
-import { similarEvents, upcoming } from './similar.ts';
+import { atVenue, similarEvents, upcoming } from './similar.ts';
 
 let day = 0;
 /** Each on its own day, so none read as one listing for starting together. */
@@ -78,4 +78,19 @@ test('upcoming moves to the next session and drops finished events', () => {
   assert.equal(upcoming(e, new Date('2026-12-12T16:00:00Z'))?.start, e.start);
   assert.equal(upcoming(e, new Date('2026-12-13T00:00:00Z'))?.start, '2026-12-14T15:00:00Z');
   assert.equal(upcoming(e, new Date('2026-12-15T00:00:00Z')), null);
+});
+
+test('at the same venue: soonest first, one per title, without sold out or already shown ones', () => {
+  const here = (id: string, extra: Partial<TbilisiEvent> = {}) => event(id, { venue: 'Hall One', ...extra });
+  const self = here('jazz night');
+  const events = [
+    self,
+    here('opera', { start: '2027-03-02T15:00:00Z' }),
+    here('ballet', { start: '2027-03-01T15:00:00Z' }),
+    here('ballet again', { title: 'ballet', start: '2027-03-03T15:00:00Z' }),
+    here('full', { soldOut: true }),
+    here('shown'),
+    event('elsewhere'),
+  ];
+  assert.deepEqual(atVenue(self, events, ['shown']).map((e) => e.id), ['ballet', 'opera']);
 });
