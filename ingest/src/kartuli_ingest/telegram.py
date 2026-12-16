@@ -77,6 +77,18 @@ class Post:
     def url(self) -> str:
         return f"https://t.me/{self.channel}/{self.post_id}"
 
+    #: Start of the draft ids made from this kind of post.
+    prefix = "tg"
+
+    @property
+    def source(self) -> str:
+        """Shown in the Studio as where the draft came from."""
+        return f"t.me/{self.channel}"
+
+    def id_key(self, start: datetime, title: str, venue: str) -> str:
+        """What makes two drafts the same event: a channel repeats it in later posts."""
+        return f"{self.channel}\n{start.isoformat()}\n{_norm(title)}\n{_norm(venue)}"
+
 
 @dataclass
 class Item:
@@ -757,8 +769,8 @@ def _norm(text: str) -> str:
 
 
 def doc_id(item: Item) -> str:
-    key = f"{item.post.channel}\n{item.start.isoformat()}\n{_norm(item.title)}\n{_norm(item.venue)}"
-    return "tg-" + hashlib.sha1(key.encode()).hexdigest()[:24]
+    key = item.post.id_key(item.start, item.title, item.venue)
+    return f"{item.post.prefix}-" + hashlib.sha1(key.encode()).hexdigest()[:24]
 
 
 def event_draft(item: Item, guess: Guess | None = None) -> dict:
@@ -772,7 +784,7 @@ def event_draft(item: Item, guess: Guess | None = None) -> dict:
         "start": item.start.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
         "venue": item.venue,
         "newsUrl": item.post.url,
-        "newsSource": f"t.me/{item.post.channel}",
+        "newsSource": item.post.source,
         "newsPublishedAt": item.post.published.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
     }
     if not item.venue:
@@ -800,7 +812,11 @@ def save_items(sanity: Sanity, items: list[Item], api_key: str | None = None) ->
     made. Known ones are left exactly as they are (a person may have edited them). With an API key,
     Gemini fills in the category and district of the new ones and drops the ones it says are in
     another city; if it fails the drafts are still made, without those fields."""
-    known = {base_id(d["_id"]) for d in sanity.query('*[_type == "event" && _id match "*tg-*"]{_id}')}
+    known = {
+        base_id(d["_id"])
+        for prefix in sorted({item.post.prefix for item in items})
+        for d in sanity.query(f'*[_type == "event" && _id match "*{prefix}-*"]{{_id}}')
+    }
     new: dict[str, Item] = {}
     for item in items:
         if doc_id(item) not in known:

@@ -1,9 +1,9 @@
-"""Completes and publishes the Sanity drafts that the news and Telegram readers make.
+"""Completes and publishes the Sanity drafts that the news, Telegram and Instagram readers make.
 
     uv run python -m kartuli_ingest.autopublish --dry-run     # decide, print, write nothing
     uv run python -m kartuli_ingest.autopublish               # publish what passes the gate
 
-For each unpublished draft that came from a news article or a Telegram post, Gemini reads the draft
+For each unpublished draft that came from a news article, a Telegram post or an Instagram post, Gemini reads the draft
 (and, for news, the article's page) and proposes the missing fields. Gemini only proposes: the code
 decides, and publishes (as `placement: main`, never the carousel) only a draft that passes every
 check in `decide`:
@@ -141,7 +141,7 @@ def load_drafts(sanity: Sanity) -> list[Draft]:
     """Unpublished drafts made by the readers that no person has touched into a published event, and
     that the watcher has not marked as a repeat of another article."""
     rows = sanity.query(
-        '*[_type == "event" && (_id match "drafts.news-*" || _id match "drafts.tg-*")]'
+        '*[_type == "event" && (_id match "drafts.news-*" || _id match "drafts.tg-*" || _id match "drafts.ig-*")]'
         "{_id, title, description, start, end, allDay, venue, district, categories, priceGel, placement,"
         " newsUrl, newsSource, newsPublishedAt, duplicateOfUrl}"
     )
