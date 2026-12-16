@@ -6,7 +6,7 @@
 import type { Category, District, TbilisiEvent } from '../data/events.ts';
 import { districtLabel, dtf, t } from './i18n.ts';
 import { dayHeading, dayKey, TIME_BANDS, bandOf, type TimeBand } from './days.ts';
-import { resolveWhen, searchEvents, searchRelaxed, type ChipKind, type ParsedQuery, type WhenSpec } from './search.ts';
+import { resolveWhen, searchEvents, searchRelaxed, tbilisiParts, type ChipKind, type ParsedQuery, type WhenSpec } from './search.ts';
 
 /** `auto` is today when something is on today, else any date. */
 export type WhenKey = 'auto' | 'today' | 'tomorrow' | 'weekend' | 'any' | 'custom';
@@ -129,11 +129,36 @@ export const GROUP_OF_KIND: Record<ChipKind, Group> = {
   term: 'text',
 };
 
-/** `auto` becomes today if anything is on today under the other filters, else any date. */
+/** From this hour (Tbilisi) until the day ends at 05:00, a day with little left gives way to the next. */
+const LATE_HOUR = 22;
+/** "Little left": fewer timed events than this still to start. */
+const FEW_LEFT = 5;
+/** An event that began this recently can still be joined. */
+const JUST_STARTED = 3_600_000;
+
+/** Is it late, with next to nothing timed left to go to? All-day events and runs don't count. */
+function almostOver(todays: TbilisiEvent[], now: Date): boolean {
+  const { hour } = tbilisiParts(now);
+  if (hour >= 5 && hour < LATE_HOUR) return false;
+  const { from, to } = resolveWhen(SPECS.today, now).range!;
+  const earliest = Math.max(from.getTime(), now.getTime() - JUST_STARTED);
+  const toCome = (s: string) => Date.parse(s) >= earliest && Date.parse(s) < to.getTime();
+  return todays.filter((e) => !isOngoing(e) && [e.start, ...(e.moreStarts ?? [])].some(toCome)).length < FEW_LEFT;
+}
+
+/**
+ * `auto` becomes today if anything is on today under the other filters, and tomorrow once today is
+ * almost over; with neither, any date.
+ */
 export function resolveAuto(events: TbilisiEvent[], f: Filters, now: Date): Filters {
   if (f.when !== 'auto') return f;
   const today: Filters = { ...f, when: 'today' };
-  return run(events, today, now).results.length > 0 ? today : { ...f, when: 'any' };
+  const todays = run(events, today, now).results.map((r) => r.event);
+  if (almostOver(todays, now)) {
+    const tomorrow: Filters = { ...f, when: 'tomorrow' };
+    if (run(events, tomorrow, now).results.length > 0) return tomorrow;
+  }
+  return todays.length > 0 ? today : { ...f, when: 'any' };
 }
 
 export type Group = 'when' | 'time' | 'price' | 'cat' | 'district' | 'text';

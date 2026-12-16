@@ -47,6 +47,21 @@ test('auto becomes today only when something is on today', () => {
   assert.equal(none.when, 'any');
 });
 
+test('late, with little left today, auto opens on tomorrow', () => {
+  // Tbilisi time on 10 January 2027 (hours past 23 run into the 11th).
+  const at = (h: number, d = 10) => new Date(Date.UTC(2027, 0, d, h - 4));
+  const timed = (id: string, h: number, d = 10) => ({ ...EVENTS[0]!, id, allDay: false, start: at(h, d).toISOString(), end: undefined, moreStarts: undefined });
+  const run_ = { ...EVENTS[0]!, id: 'run', allDay: true, start: at(5, 2).toISOString(), end: at(23, 20).toISOString(), moreStarts: undefined };
+  const events = [run_, timed('a', 19), timed('b', 23), timed('c', 19, 11)];
+  const when = (now: Date, list = events) => resolveAuto(list, emptyFilters(), now).when;
+  assert.equal(when(at(15)), 'today');
+  assert.equal(when(at(22)), 'tomorrow');
+  assert.equal(when(at(25)), 'tomorrow');
+  // Enough still to come, or nothing tomorrow: stay.
+  assert.equal(when(at(22), [...events, ...['d', 'e', 'f', 'g'].map((id) => timed(id, 23))]), 'today');
+  assert.equal(when(at(22), [timed('b', 23)]), 'today');
+});
+
 test('sections name the day only when the list has several', () => {
   const all = run(EVENTS, { ...emptyFilters(), when: 'any' }, now).results.map((r) => r.event);
   const sections = sectionsOf(all, now);
