@@ -366,3 +366,28 @@ def test_an_all_day_draft_carries_the_flag_and_matches_a_crawled_event_of_the_sa
     late = datetime(2026, 12, 10, 23, 30, tzinfo=timezone(timedelta(hours=4)))
     assert is_crawled_duplicate(item, [(["Techno night"], ["Birja"], late)])
     assert not is_crawled_duplicate(item, [(["Techno night"], ["Birja"], late + timedelta(days=1))])
+
+
+# --- listings channels ("afisha") ----------------------------------------------------------------
+
+
+def _afisha_entry(title, city="tbilisi", venue="Example Hall"):
+    return {"id": 0, "is_event": True, "title": title, "venue": venue, "city": city, "categories": ["music"],
+            "price_gel": None, "sessions": [{"day": 18, "month": 12, "hour": 19, "minute": 0}]}
+
+
+def test_a_listings_post_gives_each_event_its_venue_and_drops_other_cities():
+    answer = {"posts": [_afisha_entry("Concert"), _afisha_entry("Hike", city="elsewhere"), _afisha_entry("Reading", venue=None)]}
+    items = parse_post_events(answer, [announcement()], "", TODAY)
+    assert [(i.title, i.venue) for i in items] == [("Concert", "Example Hall"), ("Reading", "")]
+
+
+def test_the_same_announcement_in_two_channels_is_kept_once():
+    from kartuli_ingest.telegram import drop_repeats
+
+    items = parse_post_events(
+        {"posts": [_afisha_entry("Winter Solstice Celebration"), _afisha_entry("YULE: Winter Solstice", venue="Hall"),
+                   _afisha_entry("Winter Jazz")]},
+        [announcement()], "", TODAY,
+    )
+    assert [i.title for i in drop_repeats(items)] == ["Winter Solstice Celebration", "Winter Jazz"]
