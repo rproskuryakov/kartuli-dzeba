@@ -1,11 +1,12 @@
 """Reads the recent Instagram posts of chosen accounts, through Apify, into Sanity drafts.
 
-    uv run python -m kartuli_ingest.instagram [--dry-run] [--account NAME ...] [--days N]
-                                              [--limit N] [--posts-file FILE]
+    uv run python -m kartuli_ingest.instagram [--dry-run] [--account NAME ...] [--csv FILE]
+                                              [--days N] [--limit N] [--posts-file FILE]
 
 Apify's `apify/instagram-scraper` returns each account's posts (caption, date, image links) without an
 Instagram login; it needs `APIFY_TOKEN` and bills per post returned, so a run is capped at `--limit`
-posts per account and `MAX_CHARGE_USD` in all. Gemini (`GEMINI_API_KEY`) reads each post's caption
+posts per account, and accounts are asked for `ACCOUNTS_PER_RUN` at a time.
+`--csv` takes the accounts from a file with `handle`, `name` and `organizer_type` columns. Gemini (`GEMINI_API_KEY`) reads each post's caption
 and first images, because venues often put the date only on the poster. Like the Telegram reader, it
 makes unpublished `event` drafts (ids `ig-…`, needs `SANITY_WRITE_TOKEN`) for a person or
 `autopublish` to check. Only the facts go into a draft: no caption text and no pictures are copied.
@@ -19,6 +20,7 @@ from __future__ import annotations
 
 import argparse
 import base64
+import csv
 import json
 import logging
 import os
@@ -26,6 +28,7 @@ import sys
 import urllib.error
 import urllib.request
 from collections.abc import Callable
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field, replace
 from datetime import date, datetime, timedelta
 from pathlib import Path
@@ -55,12 +58,17 @@ ACCOUNTS: dict[str, str] = {}
 
 ACTOR_URL = "https://api.apify.com/v2/acts/apify~instagram-scraper/run-sync-get-dataset-items"
 APIFY_TIMEOUT_SECONDS = 320  # the synchronous endpoint itself gives up after 300
-MAX_CHARGE_USD = 1.0
+#: The synchronous endpoint times out on a long account list, so it is asked for a few at a time.
+ACCOUNTS_PER_RUN = 10
+PRICE_PER_POST_USD = 0.0027  # the free plan's price
 DEFAULT_DAYS = 14
 DEFAULT_LIMIT = 10
 #: Images of one post sent to Gemini (a carousel's programme is usually on the first slides).
 MAX_IMAGES = 3
 MAX_IMAGE_BYTES = 4_000_000
+#: All images of one request: Gemini takes 20 MB, and base64 adds a third.
+MAX_REQUEST_IMAGE_BYTES = 13_000_000
+GEMINI_WORKERS = 4
 IMAGE_HOSTS = (".cdninstagram.com", ".fbcdn.net")
 POSTS_PER_REQUEST = 5  # images make a request large
 
@@ -128,7 +136,7 @@ def fetch_rows(accounts: list[str], token: str, days: int, limit: int, send: Cal
         "onlyPostsNewerThan": f"{days} days",
     }
     request = urllib.request.Request(
-        f"{ACTOR_URL}?maxItems={limit * len(accounts)}&maxTotalChargeUsd={MAX_CHARGE_USD}",
+        f"{ACTOR_URL}?maxItems={limit * len(accounts)}&maxTotalChargeUsd={max(0.5, limit * len(accounts) * PRICE_PER_POST_USD * 1.2):.2f}",
         data=json.dumps(body).encode(),
         headers={"content-type": "application/json", "authorization": f"Bearer {token}"},
     )
@@ -166,6 +174,7 @@ def fetch_image(url: str) -> tuple[str, bytes] | None:
 
 def request_parts(posts: list[InstagramPost], image=fetch_image) -> list[dict]:
     parts: list[dict] = []
+    left = MAX_REQUEST_IMAGE_BYTES
     for n, post in enumerate(posts):
         head = {
             "id": n,
@@ -175,7 +184,8 @@ def request_parts(posts: list[InstagramPost], image=fetch_image) -> list[dict]:
         }
         parts.append({"text": json.dumps(head, ensure_ascii=False)})
         for url in post.images:
-            if got := image(url):
+            if (got := image(url)) and len(got[1]) <= left:
+                left -= len(got[1])
                 parts.append({"inlineData": {"mimeType": got[0], "data": base64.b64encode(got[1]).decode()}})
     return parts
 
@@ -213,20 +223,46 @@ def gemini_events(
         answer = json.loads(reply["candidates"][0]["content"]["parts"][0]["text"])  # type: ignore[index]
     except Exception as err:  # never the request: the key is in its headers
         raise GeminiError(type(err).__name__) from None
-    items = parse_post_events(answer, posts, "", today)
+    # Exactly 00:00 is what the model writes when a post gives no hour (seen on a daytime market), so
+    # those are dropped; a real midnight start is lost with them.
+    items = [i for i in parse_post_events(answer, posts, "", today) if (i.start.hour, i.start.minute) != (0, 0)]
     return [i if i.venue else replace(i, venue=ACCOUNTS.get(i.post.channel, "")) for i in items]
+
+
+def read_csv(path: Path) -> dict[str, str]:
+    """Account -> default venue: the name of a row that is a place (`organizer_type` venue, studio or
+    gallery); organisers and listings accounts have none."""
+    with path.open(encoding="utf-8-sig", newline="") as file:
+        return {
+            row["handle"].strip(): row["name"].strip() if row.get("organizer_type") in ("venue", "studio", "gallery") else ""
+            for row in csv.DictReader(file)
+            if (row.get("handle") or "").strip()
+        }
+
+
+def read_batch(batch: list[InstagramPost], api_key: str) -> list[Item] | None:
+    """`gemini_events` with one retry; None when both fail."""
+    for attempt in (1, 2):
+        try:
+            return gemini_events(batch, api_key)
+        except GeminiError as err:
+            logger.warning("Gemini failed (%s, try %d) on posts of %s", err, attempt, ", ".join(sorted({p.channel for p in batch})))
+    return None
 
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     parser.add_argument("--dry-run", action="store_true", help="print the items, write nothing to Sanity")
     parser.add_argument("--account", action="append", help="read this account instead of ACCOUNTS (repeatable)")
+    parser.add_argument("--csv", type=Path, help="read the accounts listed in this file")
     parser.add_argument("--days", type=int, default=DEFAULT_DAYS, help="how far back to read")
     parser.add_argument("--limit", type=int, default=DEFAULT_LIMIT, help="most posts per account (billed)")
     parser.add_argument("--posts-file", type=Path, help="reuse or save Apify's answer")
     args = parser.parse_args(argv)
     logging.basicConfig(level=logging.INFO, format="%(message)s")
 
+    if args.csv:
+        ACCOUNTS.update(read_csv(args.csv))
     accounts = args.account or list(ACCOUNTS)
     api_key = os.environ.get("GEMINI_API_KEY")
     if not api_key:
@@ -242,13 +278,19 @@ def main(argv: list[str] | None = None) -> int:
         if not token:
             logger.error("APIFY_TOKEN is not set")
             return 1
-        try:
-            rows = fetch_rows(accounts, token, args.days, args.limit)
-        except ApifyError as err:
-            logger.error("Apify: %s", err)
+        rows = []
+        for at in range(0, len(accounts), ACCOUNTS_PER_RUN):
+            some = accounts[at : at + ACCOUNTS_PER_RUN]
+            try:
+                rows += fetch_rows(some, token, args.days, args.limit)
+            except ApifyError as err:
+                logger.error("Apify: %s (accounts %s)", err, ", ".join(some))
+                continue
+            logger.info("Apify: %d of %d accounts read", at + len(some), len(accounts))
+            if args.posts_file:  # after every run, so a later failure loses nothing paid for
+                args.posts_file.write_text(json.dumps(rows, ensure_ascii=False))
+        if not rows:
             return 1
-        if args.posts_file:
-            args.posts_file.write_text(json.dumps(rows, ensure_ascii=False))
 
     # Pinned posts come back however old they are.
     posts = parse_posts(rows)
@@ -262,12 +304,10 @@ def main(argv: list[str] | None = None) -> int:
     items: list[Item] = []
     failed = 0
     batches = [recent[at : at + POSTS_PER_REQUEST] for at in range(0, len(recent), POSTS_PER_REQUEST)]
-    for batch in batches:
-        try:
-            items.extend(gemini_events(batch, api_key))
-        except GeminiError as err:
-            logger.error("Gemini failed (%s) on posts of %s", err, ", ".join(sorted({p.channel for p in batch})))
-            failed += 1
+    with ThreadPoolExecutor(GEMINI_WORKERS) as pool:
+        for found in pool.map(lambda batch: read_batch(batch, api_key), batches):
+            failed += found is None
+            items.extend(found or [])
     items = [i for i in items if in_tbilisi_item(i)]
     items = drop_repeats(list({doc_id(i): i for i in items}.values()))
     logger.info("%d upcoming sessions", len(items))

@@ -72,3 +72,19 @@ def test_the_run_is_capped_and_the_token_is_in_a_header():
     [request] = seen
     assert "maxItems=20" in request.full_url and "secret" not in request.full_url
     assert json.loads(request.data)["onlyPostsNewerThan"] == "14 days"
+
+
+def test_csv_rows_that_are_places_give_a_default_venue(tmp_path):
+    path = tmp_path / "a.csv"
+    path.write_text("\ufeffhandle,name,organizer_type\nexamplebar,Example Bar,venue\nquiz,Quiz Co,organizer\n", encoding="utf-8")
+    assert instagram.read_csv(path) == {"examplebar": "Example Bar", "quiz": ""}
+
+
+def test_images_over_the_request_budget_are_left_out(monkeypatch):
+    monkeypatch.setattr(instagram, "MAX_REQUEST_IMAGE_BYTES", 3)
+    parts = request_parts(parse_posts([ROW]), image=lambda url: ("image/jpeg", b"xx"))
+    assert [list(p)[0] for p in parts] == ["text", "inlineData"]
+
+
+def test_a_midnight_start_is_taken_as_no_start_time(monkeypatch):
+    assert read(monkeypatch, sessions=[{"day": 12, "month": 12, "hour": 0, "minute": 0}]) == []
