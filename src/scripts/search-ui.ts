@@ -7,7 +7,8 @@
 import './i18n.ts'; // first: it sets the saved language before anything is drawn
 import { CATEGORIES, type Category, type TbilisiEvent } from '../data/events.ts';
 import { googleCalendarUrl } from '../lib/calendar.ts';
-import { setList, track, trackLinks } from '../lib/analytics.ts';
+import { flush, setList, track, trackLinks } from '../lib/analytics.ts';
+import { watchImpression } from './impressions.ts';
 import { dayKey } from '../lib/days.ts';
 import {
   activeCount, applyParams, chipsOf, dropChip, emptyFilters, facetCount, fromParsed, GROUP_OF_KIND, resolveAuto, run, runRelaxed,
@@ -219,6 +220,7 @@ let listId = '';
 /** Records what is on offer, clicked or not: the other half of the training data. */
 function noteList() {
   clearTimeout(listTimer);
+  listTimer = undefined;
   const ids = (selector: string, key: 'id' | 'event' | 'pick') =>
     [...document.querySelectorAll<HTMLElement>(selector)].map((el) => el.dataset[key]!);
   const list = {
@@ -229,16 +231,47 @@ function noteList() {
     query: input.value.trim() || undefined,
   };
   const signature = JSON.stringify(list);
-  if (signature === listSeen) return;
+  if (signature === listSeen) return sendImpressions();
   listSeen = signature;
   listId = Date.now().toString(36);
   setList(listId);
   track('list_shown', { ...list, list_id: listId, results: lastResults.length, partial: relaxed, by_meaning: effective.similar !== undefined });
+  sendImpressions();
 }
+
+/** Impressions waiting for the list they were made on to settle, so they can name it. */
+let impressions: Record<string, unknown>[] = [];
+
+function sendImpressions() {
+  // Until the timer fires, `listId` is still the list before this one.
+  for (const props of impressions) track('event_impression', { ...props, list_id: listTimer ? undefined : listId || undefined });
+  impressions = [];
+}
+
+/** Records the event once it has been on screen for a second in the place `from`. */
+function noteImpression(el: HTMLElement, id: string, from: string, props: () => Record<string, unknown>) {
+  watchImpression(el, `${from}:${id}`, () => {
+    impressions.push({ event_id: id, from, ...props() });
+    if (!listTimer) sendImpressions();
+  });
+}
+
+// Leaving before the list settled: what was seen still counts.
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState !== 'hidden' || impressions.length === 0) return;
+  sendImpressions();
+  flush();
+});
 
 /** Where an event stands in the list as shown, from 1; undefined if it isn't in it. */
 function positionOf(id: string): number | undefined {
   const i = [...listEl.querySelectorAll<HTMLElement>('.row:not([hidden])')].findIndex((row) => row.dataset.id === id);
+  return i < 0 ? undefined : i + 1;
+}
+
+/** An event's place in the featured strip, from 1. */
+function featuredPosition(id: string): number | undefined {
+  const i = $$<HTMLElement>('.fcard-link[data-event]').findIndex((link) => link.dataset.event === id);
   return i < 0 ? undefined : i + 1;
 }
 
@@ -431,6 +464,7 @@ function renderForYou() {
       );
       // A picture that fails to load leaves the drawn tile, not a broken image.
       li.querySelector('img')!.addEventListener('error', (e) => (e.target as HTMLElement).remove());
+      noteImpression(li, e.id, 'foryou', () => ({ position: picks.indexOf(e) + 1 }));
       return li;
     }),
   );
@@ -561,6 +595,7 @@ function select(id: string, { open = true, from = 'list' } = {}) {
       title: e.title,
       from,
       list_id: listId,
+      ...(from === 'featured' && { position: featuredPosition(id) }),
       ...(from === 'similar' && { of: selected }),
       ...(from === 'list' && { position: positionOf(id), results: lastResults.length, query: input.value.trim() || undefined }),
     });
@@ -591,6 +626,7 @@ function select(id: string, { open = true, from = 'list' } = {}) {
     <details class="pv-cal"><summary>${esc(t('cal.add'))} ▾</summary><a href="${esc(gcal)}" data-track="calendar_clicked" data-kind="google" data-from="preview" data-section="preview" data-ev="${esc(id)}" target="_blank" rel="noopener">${esc(t('cal.google'))}</a><a href="/calendar/${esc(id)}.ics" data-track="calendar_clicked" data-kind="ics" data-from="preview" data-section="preview" data-ev="${esc(id)}" download="${esc(id)}.ics">${esc(t('cal.ics'))}</a></details>
     <a class="pv-page" href="/events/${esc(id)}">${esc(t('pv.page'))}</a>
     ${similarHtml(x.similar)}`;
+  [...previewEl.querySelectorAll<HTMLElement>('[data-similar]')].forEach((link, i) => noteImpression(link, link.dataset.similar!, 'similar', () => ({ of: id, position: i + 1 })));
   if (!narrow.matches) appEl.setAttribute('data-pv', '');
   if (open && narrow.matches) {
     previewEl.setAttribute('data-open', '');
@@ -971,6 +1007,12 @@ for (const link of $$<HTMLAnchorElement>('.fcard-link')) {
     e.preventDefault();
     select(link.dataset.event!, { from: 'featured' });
   });
+}
+
+for (const [id, row] of rows) noteImpression(row, id, 'list', () => ({ position: positionOf(id) }));
+for (const link of $$<HTMLAnchorElement>('.fcard-link[data-event]')) {
+  const id = link.dataset.event!;
+  noteImpression(link.closest<HTMLElement>('.fcard')!, id, 'featured', () => ({ position: featuredPosition(id) }));
 }
 
 document.addEventListener('click', (e) => {

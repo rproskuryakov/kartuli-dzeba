@@ -86,11 +86,17 @@ const breadcrumb = {
       </nav>
     </main>
     <script>
-      import { setList, trackLinks } from '../lib/analytics.ts';
+      import { setList, track, trackLinks } from '../lib/analytics.ts';
+      import { watchImpression } from '../scripts/impressions.ts';
 
       // This page's own list has no id, and the home page's is no longer what is on offer.
       setList('');
       trackLinks(document);
+      [...document.querySelectorAll<HTMLElement>('.card[data-id]')].forEach((card, i) => {
+        const props = { event_id: card.dataset.id, from: 'landing', position: i + 1 };
+        watchImpression(card, `landing:${card.dataset.id}`, () => track('event_impression', props));
+        card.querySelector('.card-title a')?.addEventListener('click', () => track('event_opened', props));
+      });
     </script>
   </body>
 </html>

@@ -26,12 +26,13 @@ test('writes known events in the fixed column order', async () => {
         { name: 'list_shown', at: 6, props: { shown: ['e1', 'e2', 7], filters: 'when=today' } },
         { name: 'booking_clicked', at: 8, props: { event_id: 'e1', kind: 'tickets', from: 'landing', domain: 'tkt.ge', page: 'category', section: 'card' } },
         { name: 'map_clicked', at: 9, props: { event_id: 'e1', from: 'page', domain: 'google.com' } },
+        { name: 'event_impression', at: 10, props: { event_id: 'e3', from: 'featured', position: 2 } },
         { name: 'made_up', at: 7, props: {} },
       ],
     }),
   );
   assert.equal(res.status, 204);
-  assert.equal(points.length, 4);
+  assert.equal(points.length, 5);
   assert.deepEqual(points[0]!.indexes, ['abcdefgh-1234']);
   assert.deepEqual(points[0]!.blobs.slice(0, 3), ['event_opened', 'e1', 'list']);
   assert.equal(points[0]!.blobs[13], 'l1');
@@ -40,6 +41,8 @@ test('writes known events in the fixed column order', async () => {
   assert.equal(points[1]!.blobs.length, 19);
   assert.deepEqual(points[2]!.blobs.slice(14), ['4', 'tkt.ge', 'category', 'card', 'telegram']);
   assert.deepEqual(points[3]!.blobs.slice(0, 3), ['map_clicked', 'e1', 'page']);
+  assert.deepEqual(points[4]!.blobs.slice(0, 3), ['event_impression', 'e3', 'featured']);
+  assert.equal(points[4]!.doubles[1], 2);
 });
 
 test('refuses other origins, bad bodies and callers over the limit', async () => {

@@ -16,6 +16,7 @@ export const EVENT_NAMES = [
   'booking_clicked',
   'calendar_clicked',
   'map_clicked',
+  'event_impression',
 ] as const;
 
 const SCHEMA = '4';

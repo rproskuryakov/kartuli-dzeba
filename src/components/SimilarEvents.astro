@@ -41,8 +41,14 @@ const from = venue ? 'venue' : 'similar';
 
 <script>
   import { track } from '../lib/analytics.ts';
+  import { watchImpression } from '../scripts/impressions.ts';
 
   for (const block of document.querySelectorAll<HTMLElement>('.similar[data-of]')) {
+    const { from, of } = block.dataset;
+    [...block.querySelectorAll<HTMLElement>('[data-similar]')].forEach((link, i) => {
+      const id = link.dataset.similar!;
+      watchImpression(link, `${from}:${id}`, () => track('event_impression', { event_id: id, from, of, position: i + 1 }));
+    });
     block.addEventListener('click', (e) => {
       const a = (e.target as HTMLElement).closest<HTMLElement>('[data-similar]');
       if (a) track('event_opened', { event_id: a.dataset.similar, title: a.dataset.title, from: block.dataset.from, of: block.dataset.of });

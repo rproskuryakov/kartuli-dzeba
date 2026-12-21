@@ -44,19 +44,21 @@ const beacon = Boolean(import.meta.env.PUBLIC_CF_BEACON_TOKEN);
 
     <main class="submit policy">
       <h1>Privacy policy</h1>
-      <p class="submit-lead">Last updated 12 December 2026. {SITE_NAME} is an events listing for Tbilisi. There are no accounts, no advertising, and we do not sell data.</p>
+      <p class="submit-lead">Last updated 22 December 2026. {SITE_NAME} is an events listing for Tbilisi. There are no accounts, no advertising, and we do not sell data.</p>
 
       <h2>Searching</h2>
       <p>Filtering and most searching happen in your browser. When you press Enter in the search box, or open a link that already contains a search, the words you typed are sent to our server. It passes them to Google's Gemini service to work out what you mean, and Google handles them under its own terms. The words also appear in the page address, and we record them with our usage statistics (below). Please do not type personal information into the search box.</p>
 
       <h2>Usage statistics</h2>
-      <p>We record how the site is used so we can fix it and order events better: searches, which events were listed and opened, clicks on booking and calendar buttons, the filters chosen, the interface language, and whether an event page was reached from this site or from outside. A random identifier, kept only until you close the tab, links the actions of one visit. It is not tied to your name or email. These records are stored with Cloudflare for three months; we may keep a copy of them longer to improve how events are ranked.</p>
+      <p>We record how the site is used so we can fix it and order events better: searches, which events were listed and opened, which events were on screen long enough to be seen, clicks on booking, calendar and map links and the site they lead to, the filters chosen, and the interface language. We also record the kind of page, how your visit began (the site or tagged link you came from, or that there was none), the width of your browser window, which version of the site you saw, and whether this is your browser's first visit, second visit and so on. A random identifier, kept only until you close the tab, links the actions of one visit. It is not tied to your name or email. These records are stored with Cloudflare for three months; we may keep a copy of them longer to improve how events are ranked.</p>
       <p>If your browser sends “Do Not Track”, we do not record these statistics.</p>
       {posthog && <p>We also use PostHog to measure page views and the actions above. It stores an identifier in your browser and receives your IP address and browser details. It is switched off when your browser sends “Do Not Track”.</p>}
       {beacon && <p>We also use Cloudflare Web Analytics to count page views. It does not use cookies.</p>}
 
       <h2>What stays in your browser</h2>
-      <p>Your browser's local storage keeps your chosen language and the last 20 events you opened, which are used for “Picked for you”. We cannot read this list from our server. “Clear my history” under “Picked for you” empties it, and so does clearing this site's data in your browser. We do not set advertising or tracking cookies.</p>
+      <p>Your browser's local storage keeps your chosen language and the last 20 events you opened, which are used for “Picked for you”. We cannot read this list from our server. “Clear my history” under “Picked for you” empties it, and so does clearing this site's data in your browser.</p>
+      <p>Local storage also keeps a count of your visits, which is sent with the usage statistics. It is only a number and does not identify you, and clearing this site's data resets it. Until you close the tab, your browser also remembers the random identifier above, that visit's number, how the visit began and the last list of events you saw. None of this is kept if your browser sends “Do Not Track”.</p>
+      <p>We do not set advertising or tracking cookies.</p>
 
       <h2>Submitting an event</h2>
       <p>The submission form sends us what you fill in, including your email address. We store it with Sanity, our content service. We use the email only to ask you about your submission; it is not shown on the site. The event details may be edited and published. We keep submissions until we delete them, and will delete yours if you ask.</p>
