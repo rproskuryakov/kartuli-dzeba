@@ -16,6 +16,7 @@ export const GET: APIRoute = async ({ site }) => {
       titleKa: e.titleKa,
       start: e.start,
       end: e.end,
+      allDay: e.allDay ?? false,
       otherStarts: e.moreStarts,
       venue: e.venue,
       district: e.district,

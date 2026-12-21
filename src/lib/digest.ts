@@ -13,6 +13,8 @@ export interface FeedEvent {
   categories: string[];
   priceGel: number | null;
   soldOut: boolean;
+  /** Dates only (museums, exhibitions, multi-day runs): `start` is the 05:00 placeholder, not a time. */
+  allDay?: boolean;
   /** Studio-featured or carousel-picked events are preferred. */
   featured?: boolean;
   url: string;
@@ -57,28 +59,44 @@ export function digestWindow(kind: DigestKind, now: Date): { from: Date; to: Dat
 /** The calendar day a session counts for: a late-night one belongs to the evening it started. */
 const dayKey = (d: Date) => wall(new Date(d.getTime() - DAY_ENDS_AT * HOUR)).toISOString().slice(0, 10);
 
+/** From 17:00 until the day ends at 05:00. */
+const EVENING_FROM = 17;
+const isEvening = (d: Date) => {
+  const h = wall(d).getUTCHours();
+  return h >= EVENING_FROM || h < DAY_ENDS_AT;
+};
+
 /** Chooses what goes into a digest: one session per title, spread over categories, soonest first. */
 export function pickDigest(events: FeedEvent[], kind: DigestKind, now: Date): Pick[] {
   const { from, to } = digestWindow(kind, now);
   const candidates: Pick[] = [];
   const seen = new Set<string>();
   for (const event of events) {
-    if (event.soldOut) continue;
+    // All-day listings have no time to post, and the standing ones (museums) crowd out the evening.
+    if (event.soldOut || event.allDay) continue;
     const at = [event.start, ...(event.otherStarts ?? [])]
       .map((s) => new Date(s))
       .filter((d) => d >= from && d < to)
       .sort((a, b) => a.getTime() - b.getTime())[0];
     if (!at) continue;
+    // One session per title, and one listing per venue and start: sources list the same show under
+    // different titles ("I see the sun" / "I can see the Sun").
     const key = event.title.trim().toLowerCase();
-    if (seen.has(key)) continue;
+    const slot = `${event.venue.trim().toLowerCase()}|${at.getTime()}`;
+    if (seen.has(key) || seen.has(slot)) continue;
     seen.add(key);
+    seen.add(slot);
     candidates.push({ event, at });
   }
-  // Featured first, then events with a known price (a sign of a real, bookable listing), then soonest.
+  // Featured first, then events with a known price (a sign of a real, bookable listing), then, for
+  // today, the evening (daytime listings such as aquaparks and workshops would otherwise fill every
+  // slot of the morning post), then soonest.
+  const evening = (p: Pick) => Number(kind === 'today' && isEvening(p.at));
   candidates.sort(
     (a, b) =>
       Number(b.event.featured ?? false) - Number(a.event.featured ?? false) ||
       Number(b.event.priceGel !== null) - Number(a.event.priceGel !== null) ||
+      evening(b) - evening(a) ||
       a.at.getTime() - b.at.getTime(),
   );
   const perCategory = new Map<string, number>();

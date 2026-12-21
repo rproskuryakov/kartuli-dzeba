@@ -28,6 +28,38 @@ test('the weekend window is Friday 17:00 to Monday 05:00, whichever day of the w
   assert.equal(ongoing.to.toISOString(), new Date('2026-12-14T05:00:00+04:00').toISOString());
 });
 
+test('picks leave out all-day events, whose 05:00 start is not a time', () => {
+  const picks = pickDigest(
+    [
+      ev({ title: 'Museum', start: '2026-12-11T05:00:00+04:00', allDay: true }),
+      ev({ title: 'Concert', start: '2026-12-11T20:00:00+04:00' }),
+    ],
+    'today',
+    new Date('2026-12-11T04:00:00+04:00'),
+  );
+  assert.deepEqual(picks.map((p) => p.event.title), ['Concert']);
+});
+
+test('today prefers the evening, with daytime events filling what is left', () => {
+  const morning = new Date('2026-12-11T07:00:00+04:00');
+  const day = Array.from({ length: 8 }, (_, i) =>
+    ev({ title: `Day ${i}`, venue: `V${i}`, start: `2026-12-11T${String(8 + i).padStart(2, '0')}:00:00+04:00`, categories: [`c${i}`] }),
+  );
+  const picks = pickDigest([...day, ev({ title: 'Late jazz', start: '2026-12-11T23:00:00+04:00' })], 'today', morning);
+  assert.equal(picks.length, 8);
+  assert.ok(picks.some((p) => p.event.title === 'Late jazz'));
+  assert.ok(!picks.some((p) => p.event.title === 'Day 7'));
+});
+
+test('two listings at the same venue and start are one pick', () => {
+  const picks = pickDigest(
+    [ev({ title: 'I can see the Sun', venue: 'Youth Theatre' }), ev({ title: 'I see the sun', venue: 'Youth Theatre' })],
+    'today',
+    friday,
+  );
+  assert.equal(picks.length, 1);
+});
+
 test('picks skip sold-out and out-of-window events, and keep one session per title', () => {
   const picks = pickDigest(
     [
@@ -44,8 +76,8 @@ test('picks skip sold-out and out-of-window events, and keep one session per tit
 });
 
 test('one film at most, and one talk', () => {
-  const films = ['F1', 'F2', 'F3'].map((title) => ev({ title, categories: ['film'] }));
-  const talks = ['T1', 'T2'].map((title) => ev({ title, categories: ['talks'] }));
+  const films = ['F1', 'F2', 'F3'].map((title) => ev({ title, venue: title, categories: ['film'] }));
+  const talks = ['T1', 'T2'].map((title) => ev({ title, venue: title, categories: ['talks'] }));
   const titles = pickDigest([...films, ...talks, ev({ title: 'M' })], 'today', friday).map((p) => p.event.title);
   assert.equal(titles.filter((t) => t.startsWith('F')).length, 1);
   assert.equal(titles.filter((t) => t.startsWith('T')).length, 1);
@@ -53,7 +85,7 @@ test('one film at most, and one talk', () => {
 });
 
 test('a weekend list does not put everything on Friday', () => {
-  const fri = Array.from({ length: 8 }, (_, i) => ev({ title: `Fri ${i}`, categories: [`c${i}`], start: '2026-12-11T20:00:00+04:00' }));
+  const fri = Array.from({ length: 8 }, (_, i) => ev({ title: `Fri ${i}`, venue: `V${i}`, categories: [`c${i}`], start: '2026-12-11T20:00:00+04:00' }));
   const sat = [ev({ title: 'Sat', start: '2026-12-12T20:00:00+04:00', categories: ['art'] })];
   const titles = pickDigest([...fri, ...sat], 'weekend', thursday).map((p) => p.event.title);
   assert.equal(titles.filter((t) => t.startsWith('Fri')).length, 4);
