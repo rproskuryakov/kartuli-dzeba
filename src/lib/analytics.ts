@@ -16,6 +16,10 @@ const FLUSH_MS = 1000;
 const BATCH = 10;
 const SESSION_KEY = 'kartuli-dzeba:session';
 const LIST_KEY = 'kartuli-dzeba:list';
+const SOURCE_KEY = 'kartuli-dzeba:source';
+const VISIT_KEY = 'kartuli-dzeba:visit';
+/** In localStorage: how many visits this browser has made. A count, not an id. */
+const VISITS_KEY = 'kartuli-dzeba:visits';
 
 let queue: SentEvent[] = [];
 let timer: ReturnType<typeof setTimeout> | undefined;
@@ -75,6 +79,44 @@ function currentList(): string | undefined {
   }
 }
 
+/**
+ * Where a visit came from: the link's `utm_source`, else the other site's domain, else `direct`, or
+ * `site` for a tab opened from one of our own pages. `kept` is what the tab already had: only a new
+ * arrival from outside replaces it, not a reload or Back (`fresh` false), which repeat the old referrer.
+ */
+export function visitSource(search: string, referrer: string, origin: string, kept: string, fresh: boolean): string {
+  if (kept && !fresh) return kept;
+  const utm = new URLSearchParams(search).get('utm_source')?.trim().toLowerCase().slice(0, 40);
+  if (utm) return utm;
+  const from = URL.canParse(referrer) ? new URL(referrer) : null;
+  if (from && from.origin !== origin) return from.hostname.replace(/^www\./, '');
+  return kept || (from ? 'site' : 'direct');
+}
+
+let source = '';
+let visit = 0;
+
+/** Reads the source and counts the visit. Runs once per page, on import. */
+function arrive(): void {
+  if (!enabled()) return;
+  const kept = sessionStorage.getItem(SOURCE_KEY) ?? '';
+  const nav = performance.getEntriesByType('navigation')[0] as PerformanceNavigationTiming | undefined;
+  source = visitSource(location.search, document.referrer, location.origin, kept, nav?.type === 'navigate');
+  sessionStorage.setItem(SOURCE_KEY, source);
+  visit = Number(sessionStorage.getItem(VISIT_KEY)) || 0;
+  if (visit) return;
+  visit = Number(localStorage.getItem(VISITS_KEY)) || 0;
+  // A tab opened from one of our pages belongs to the visit it was opened in.
+  if (source !== 'site' || !visit) localStorage.setItem(VISITS_KEY, String(++visit));
+  sessionStorage.setItem(VISIT_KEY, String(visit));
+}
+
+try {
+  arrive();
+} catch {
+  // Storage can be refused; the events then go without a visit number.
+}
+
 export function flush(): void {
   clearTimeout(timer);
   timer = undefined;
@@ -84,7 +126,16 @@ export function flush(): void {
   queue = [];
   try {
     // A beacon still goes out while the page is closing.
-    navigator.sendBeacon(url, JSON.stringify({ session: sessionId(), lang: document.documentElement.lang, events }));
+    const body = {
+      session: sessionId(),
+      lang: document.documentElement.lang,
+      source,
+      visit,
+      viewport: innerWidth,
+      build: Number(document.querySelector<HTMLMetaElement>('meta[name="build-time"]')?.content) || 0,
+      events,
+    };
+    navigator.sendBeacon(url, JSON.stringify(body));
   } catch {
     // Analytics must never break the page.
   }

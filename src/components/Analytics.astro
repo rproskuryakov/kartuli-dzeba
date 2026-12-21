@@ -7,6 +7,8 @@
 //   Leave it unset if the dashboard injects the beacon automatically, or views count twice.
 // - PUBLIC_POSTHOG_KEY: PostHog. PUBLIC_POSTHOG_HOST picks the region (default US cloud; EU is
 //   https://eu.i.posthog.com).
+import { BUILD_TIME } from '../lib/build-time.ts';
+
 const key = import.meta.env.PUBLIC_POSTHOG_KEY as string | undefined;
 const eventsApi = import.meta.env.PUBLIC_EVENTS_API as string | undefined;
 const beacon = import.meta.env.PUBLIC_CF_BEACON_TOKEN as string | undefined;
@@ -14,6 +16,7 @@ const host = (import.meta.env.PUBLIC_POSTHOG_HOST as string | undefined) || 'htt
 ---
 
 {eventsApi && <meta name="events-api" content={eventsApi} />}
+{eventsApi && <meta name="build-time" content={String(BUILD_TIME)} />}
 
 {beacon && <script is:inline type="module" src={`https://static.cloudflareinsights.com/beacon.min.js?token=${beacon}`} />}
 

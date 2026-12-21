@@ -115,8 +115,8 @@ test('the message is Telegram HTML, escaped, with times in Tbilisi time and a li
   const picks = pickDigest([ev({ title: 'Rock & <Roll>', priceGel: 0 })], 'today', friday);
   const text = formatDigest('today', picks, friday, 'https://www.kartulidzeba.app')!;
   assert.match(text, /^<b>Today in Tbilisi · Fri 11 Dec<\/b>/);
-  assert.match(text, /21:00 · <a href="https:\/\/example.org\/events\/jazz\/">Rock &amp; &lt;Roll&gt;<\/a> — Nilo · free/);
-  assert.match(text, /<a href="https:\/\/www.kartulidzeba.app">www.kartulidzeba.app<\/a>/);
+  assert.match(text, /21:00 · <a href="https:\/\/example.org\/events\/jazz\/\?utm_source=telegram">Rock &amp; &lt;Roll&gt;<\/a> — Nilo · free/);
+  assert.match(text, /<a href="https:\/\/www.kartulidzeba.app\/\?utm_source=telegram">www.kartulidzeba.app<\/a>/);
 });
 
 test('nothing on gives no message, and a long one is cut to fit Telegram', () => {

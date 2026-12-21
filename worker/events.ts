@@ -1,6 +1,7 @@
 /**
  * `POST /api/events`: the site's analytics events, written to Workers Analytics Engine.
- * The body is `{ session, lang, events: [{ name, at, props }] }`, sent with `navigator.sendBeacon`.
+ * The body is `{ session, lang, source, visit, viewport, build, events: [{ name, at, props }] }`,
+ * sent with `navigator.sendBeacon`.
  *
  * Analytics Engine has no named columns, so the order below is the schema. Never move or reuse a
  * position: add new ones at the end and bump SCHEMA.
@@ -17,7 +18,7 @@ export const EVENT_NAMES = [
   'map_clicked',
 ] as const;
 
-const SCHEMA = '3';
+const SCHEMA = '4';
 const MAX_BODY_BYTES = 64 * 1024;
 const MAX_EVENTS = 25;
 /** Longest list of event ids kept, so the blobs of one data point stay under 16 KB. */
@@ -50,10 +51,20 @@ const list = (v: unknown): string =>
         .join(',')
     : '';
 
-export function toDataPoint(session: string, lang: string, name: string, at: number, props: Record<string, unknown>): DataPoint {
+/** What is the same for every event of one beacon. */
+export interface Visit {
+  session: string;
+  lang: string;
+  source: string;
+  visit: number;
+  viewport: number;
+  build: number;
+}
+
+export function toDataPoint(visit: Visit, name: string, at: number, props: Record<string, unknown>): DataPoint {
   return {
     // The sampling key: one visit's events are kept or sampled together.
-    indexes: [session],
+    indexes: [visit.session],
     blobs: [
       name, // blob1
       text(props.event_id), // blob2
@@ -65,7 +76,7 @@ export function toDataPoint(session: string, lang: string, name: string, at: num
       list(props.featured), // blob8
       list(props.foryou), // blob9
       text(props.filters, 500), // blob10: as in the page address, such as when=today&cat=music
-      lang, // blob11
+      visit.lang, // blob11
       list(props.dropped), // blob12
       text(props.reading, 20), // blob13
       text(props.list_id, 20), // blob14: the list_shown a click was made on or, on an event's page, came from
@@ -73,6 +84,8 @@ export function toDataPoint(session: string, lang: string, name: string, at: num
       text(props.domain), // blob16 (since schema 2): the site a booking, calendar or map link leads to
       text(props.page, 20), // blob17 (since schema 3): home, event, category, district, submit or other
       text(props.section, 20), // blob18 (since schema 3): the part of the page a link was clicked in
+      visit.source, // blob19 (since schema 4): utm_source, the site they came from, direct, or site (a tab opened from ours)
+      // Analytics Engine takes 20 blobs, so one is left. Numbers have room (20 doubles).
     ],
     doubles: [
       at, // double1: the visitor's clock, ms
@@ -80,6 +93,9 @@ export function toDataPoint(session: string, lang: string, name: string, at: num
       num(props.results, -1), // double3: -1 is unknown
       flag(props.partial), // double4
       flag(props.by_meaning), // double5
+      visit.viewport, // double6 (since schema 4): window width in CSS px; 0 is unknown
+      visit.visit, // double7 (since schema 4): this browser's nth visit; 0 is unknown
+      visit.build, // double8 (since schema 4): when the site they saw was built, ms; 0 is unknown
     ],
   };
 }
@@ -98,7 +114,7 @@ export function createEventsHandler(deps: EventsDeps): (req: Request) => Promise
 
     const raw = await req.text();
     if (raw.length > MAX_BODY_BYTES) return answer(413);
-    let body: { session?: unknown; lang?: unknown; events?: unknown } | null;
+    let body: ({ events?: unknown } & { [K in keyof Visit]?: unknown }) | null;
     try {
       body = JSON.parse(raw);
     } catch {
@@ -107,12 +123,19 @@ export function createEventsHandler(deps: EventsDeps): (req: Request) => Promise
     const session = body?.session;
     if (typeof session !== 'string' || !/^[\w-]{8,64}$/.test(session) || !Array.isArray(body!.events)) return answer(400);
 
-    const lang = text(body!.lang, 8);
+    const visit: Visit = {
+      session,
+      lang: text(body!.lang, 8),
+      source: text(body!.source, 60),
+      visit: num(body!.visit, 0),
+      viewport: num(body!.viewport, 0),
+      build: num(body!.build, 0),
+    };
     for (const event of body!.events.slice(0, MAX_EVENTS)) {
       const { name, at, props } = (event ?? {}) as { name?: unknown; at?: unknown; props?: unknown };
       if (!(EVENT_NAMES as readonly unknown[]).includes(name)) continue;
       const given = typeof props === 'object' && props !== null ? (props as Record<string, unknown>) : {};
-      deps.dataset?.writeDataPoint(toDataPoint(session, lang, name as string, num(at, Date.now()), given));
+      deps.dataset?.writeDataPoint(toDataPoint(visit, name as string, num(at, Date.now()), given));
     }
     return answer(204);
   };

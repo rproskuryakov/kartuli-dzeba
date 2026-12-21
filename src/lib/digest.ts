@@ -139,15 +139,22 @@ const dayLong = new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Tbilisi', wee
 
 const price = (p: number | null) => (p === null ? '' : p === 0 ? ' · free' : ` · from ₾${p}`);
 
+/** Marks a link as coming from the channel, because Telegram's apps often send no referrer. */
+function tagged(link: string): string {
+  const url = new URL(link);
+  url.searchParams.set('utm_source', 'telegram');
+  return url.href;
+}
+
 function line({ event, at }: Pick): string {
-  return `${time.format(at)} · <a href="${esc(event.url)}">${esc(event.title)}</a> — ${esc(event.venue)}${price(event.priceGel)}`;
+  return `${time.format(at)} · <a href="${esc(tagged(event.url))}">${esc(event.title)}</a> — ${esc(event.venue)}${price(event.priceGel)}`;
 }
 
 /** The message as Telegram HTML, or null when there is nothing worth posting. Stays under Telegram's 4096 characters. */
 export function formatDigest(kind: DigestKind, picks: Pick[], now: Date, siteUrl: string): string | null {
   if (picks.length === 0) return null;
   const head = kind === 'today' ? `<b>Today in Tbilisi · ${dayShort.format(now)}</b>` : '<b>This weekend in Tbilisi</b>';
-  const foot = `\nAll events, and search in plain words (“jazz this weekend”): <a href="${esc(siteUrl)}">${esc(siteUrl.replace(/^https?:\/\//, ''))}</a>`;
+  const foot = `\nAll events, and search in plain words (“jazz this weekend”): <a href="${esc(tagged(siteUrl))}">${esc(siteUrl.replace(/^https?:\/\//, ''))}</a>`;
   const build = (list: Pick[]) => {
     const body: string[] = [];
     let day = '';
