@@ -13,6 +13,7 @@ interface Props {
 }
 
 const { event, from = 'page' } = Astro.props;
+const section = from === 'landing' ? 'card' : 'actions';
 ---
 
 <details class="cal-menu">
@@ -23,8 +24,8 @@ const { event, from = 'page' } = Astro.props;
     <span class="cal-label" data-i18n="cal.add">Add to calendar</span>
   </summary>
   <ul class="cal-panel">
-    <li><a href={googleCalendarUrl(event)} data-track="calendar_clicked" data-kind="google" data-from={from} data-ev={event.id} target="_blank" rel="noopener" data-i18n="cal.google">Google Calendar</a></li>
-    <li><a href={`/calendar/${event.id}.ics`} data-track="calendar_clicked" data-kind="ics" data-from={from} data-ev={event.id} download={`${event.id}.ics`}>.ics (Apple / Outlook)</a></li>
+    <li><a href={googleCalendarUrl(event)} data-track="calendar_clicked" data-kind="google" data-from={from} data-section={section} data-ev={event.id} target="_blank" rel="noopener" data-i18n="cal.google">Google Calendar</a></li>
+    <li><a href={`/calendar/${event.id}.ics`} data-track="calendar_clicked" data-kind="ics" data-from={from} data-section={section} data-ev={event.id} download={`${event.id}.ics`}>.ics (Apple / Outlook)</a></li>
   </ul>
 </details>
 

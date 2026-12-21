@@ -20,7 +20,7 @@ test('writes known events in the fixed column order', async () => {
       events: [
         { name: 'event_opened', at: 5, props: { event_id: 'e1', from: 'list', position: 3, results: 9, list_id: 'l1' } },
         { name: 'list_shown', at: 6, props: { shown: ['e1', 'e2', 7], filters: 'when=today' } },
-        { name: 'booking_clicked', at: 8, props: { event_id: 'e1', kind: 'tickets', from: 'landing', domain: 'tkt.ge' } },
+        { name: 'booking_clicked', at: 8, props: { event_id: 'e1', kind: 'tickets', from: 'landing', domain: 'tkt.ge', page: 'category', section: 'card' } },
         { name: 'map_clicked', at: 9, props: { event_id: 'e1', from: 'page', domain: 'google.com' } },
         { name: 'made_up', at: 7, props: {} },
       ],
@@ -33,8 +33,8 @@ test('writes known events in the fixed column order', async () => {
   assert.equal(points[0]!.blobs[13], 'l1');
   assert.deepEqual(points[0]!.doubles, [5, 3, 9, 0, 0]);
   assert.equal(points[1]!.blobs[6], 'e1,e2');
-  assert.equal(points[1]!.blobs.length, 16);
-  assert.deepEqual(points[2]!.blobs.slice(14), ['2', 'tkt.ge']);
+  assert.equal(points[1]!.blobs.length, 18);
+  assert.deepEqual(points[2]!.blobs.slice(14), ['3', 'tkt.ge', 'category', 'card']);
   assert.deepEqual(points[3]!.blobs.slice(0, 3), ['map_clicked', 'e1', 'page']);
 });
 

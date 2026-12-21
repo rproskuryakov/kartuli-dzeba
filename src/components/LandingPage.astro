@@ -86,8 +86,10 @@ const breadcrumb = {
       </nav>
     </main>
     <script>
-      import { trackLinks } from '../lib/analytics.ts';
+      import { setList, trackLinks } from '../lib/analytics.ts';
 
+      // This page's own list has no id, and the home page's is no longer what is on offer.
+      setList('');
       trackLinks(document);
     </script>
   </body>

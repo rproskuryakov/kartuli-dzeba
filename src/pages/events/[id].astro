@@ -113,12 +113,12 @@ const mapUrl = `https://www.google.com/maps/search/?api=1&query=${encodeURICompo
             const time = <time datetime={s} data-fmt="long" data-iso={s}>{fmt(s)}</time>;
             // A date sold on its own page links to it; the button below is for the first.
             const url = event.sessionUrls?.[s];
-            const date = url ? <a href={url} target="_blank" rel="noopener" data-track="booking_clicked" data-kind={event.booking?.kind} data-from="page" data-ev={event.id}>{time}</a> : time;
+            const date = url ? <a href={url} target="_blank" rel="noopener" data-track="booking_clicked" data-kind={event.booking?.kind} data-from="page" data-section="dates" data-ev={event.id}>{time}</a> : time;
             if (starts.length === 1) return <div>{date}</div>;
             return (
               <div class="event-date">
                 {date}
-                <a class="event-date-cal" href={googleCalendarUrl({ ...event, start: s, end: undefined })} target="_blank" rel="noopener" data-track="calendar_clicked" data-kind="google" data-from="page" data-ev={event.id} data-i18n="cal.add">Add to calendar</a>
+                <a class="event-date-cal" href={googleCalendarUrl({ ...event, start: s, end: undefined })} target="_blank" rel="noopener" data-track="calendar_clicked" data-kind="google" data-from="page" data-section="dates" data-ev={event.id} data-i18n="cal.add">Add to calendar</a>
               </div>
             );
           })}
@@ -129,7 +129,7 @@ const mapUrl = `https://www.google.com/maps/search/?api=1&query=${encodeURICompo
           {event.district && <><a class="facet" href={`/district/${districtSlug(event.district)}/`}>{event.district}</a>, </>}
           Tbilisi
           <br />
-          <a class="map" href={mapUrl} data-track="map_clicked" data-from="page" data-ev={event.id} target="_blank" rel="noopener" data-i18n="pv.map">Open in Google Maps</a>
+          <a class="map" href={mapUrl} data-track="map_clicked" data-from="page" data-section="place" data-ev={event.id} target="_blank" rel="noopener" data-i18n="pv.map">Open in Google Maps</a>
         </dd>
         <dt data-i18n="pv.price">Price</dt>
         <dd data-i18n={priceKey(event) ?? undefined}>{priceLabel(event)}</dd>
@@ -138,7 +138,7 @@ const mapUrl = `https://www.google.com/maps/search/?api=1&query=${encodeURICompo
       <div class="event-actions">
         {
           event.booking && label && (
-            <a class="book-btn" href={event.booking.url} data-track="booking_clicked" data-kind={event.booking.kind} data-from="page" data-ev={event.id} target="_blank" rel="noopener">
+            <a class="book-btn" href={event.booking.url} data-track="booking_clicked" data-kind={event.booking.kind} data-from="page" data-section="actions" data-ev={event.id} target="_blank" rel="noopener">
               <span data-i18n={label.key} data-p-site={label.site}>{t(label.key, label.site ? { site: label.site } : undefined)}</span>
               {event.priceGel ? <span>· ₾{event.priceGel}</span> : null}
             </a>
@@ -151,7 +151,7 @@ const mapUrl = `https://www.google.com/maps/search/?api=1&query=${encodeURICompo
     </main>
     <MobileNav />
     <script>
-      import { track, trackLinks } from '../../lib/analytics.ts';
+      import { setList, track, trackLinks } from '../../lib/analytics.ts';
       import { remember } from '../../lib/foryou.ts';
 
       // Most visitors from a search engine start here, so this counts towards their picks.
@@ -161,6 +161,8 @@ const mapUrl = `https://www.google.com/maps/search/?api=1&query=${encodeURICompo
       trackLinks(document);
       // Says how the visitor got here: from within the site, another site, or nowhere (typed, shared).
       const referrer = document.referrer ? new URL(document.referrer).origin : '';
+      // Someone from outside the site was not choosing from one of our lists.
+      if (referrer !== location.origin) setList('');
       track('event_viewed', { event_id: main.dataset.id, from: !referrer ? 'direct' : referrer === location.origin ? 'site' : 'external' });
 
       // Coming from the list, "back" goes back to it: same filters, same place.
