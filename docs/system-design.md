@@ -164,7 +164,7 @@ The system needs a CMS for the content that no crawler produces. The CMS is not 
 
 Open questions:
 
-- [ ] Crawled events live in Postgres. How do curated events and overrides from Sanity reach it: a webhook on each publish, or a sync during each crawl?
+- [x] Crawled events live in Postgres. How do curated events and overrides from Sanity reach it: a webhook on each publish, or a sync during each crawl? Neither: they never go into Postgres. The build reads published Sanity events directly (`src/data/sanity-events.ts`), and one whose `sourceUrl` matches a crawled event's ticket link replaces that event.
 - [ ] Is Sanity enough for the three uses above, and does it fit the Cloudflare Workers build (read token at build time)?
 
 ## Architecture
