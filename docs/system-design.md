@@ -169,11 +169,11 @@ Open questions:
 
 ## Architecture
 
-Events live in a cloud Postgres, and search runs on the server. Ingest is Python (Scrapy) on a GitHub Actions schedule; everything that serves the site, including the Search Worker, is TypeScript on Cloudflare Workers. The MVP has no accounts, saved events, reminders or emails, so there is no other backend. The Search Worker asks Gemini to turn the phrase into filters and expanded terms, then runs the query against the search index.
+Events live in a cloud Postgres, and search runs on the server. Ingest is Python (Scrapy), run from a local machine; everything that serves the site, including the Search Worker, is TypeScript on Cloudflare Workers. The MVP has no accounts, saved events, reminders or emails, so there is no other backend. The Search Worker asks Gemini to turn the phrase into filters and expanded terms, then runs the query against the search index.
 
 ```mermaid
 flowchart LR
-    subgraph GH[GitHub Actions, on demand; run locally since 2026-12-12]
+    subgraph GH[Local machine, run by hand; GitHub Actions disabled]
         crawl[Scrapy spiders<br/>one per source, Python]
         merge[Merge and dedup<br/>transliterate, match venues]
     end
@@ -257,13 +257,14 @@ Fixture events are invented, so a build without `EVENTS_SOURCE=postgres` marks e
 
 ## Deployment
 
-The site and the backend functions run as one Cloudflare Worker (`kartulidzeba`), written in TypeScript, deployed with `npm run deploy` (a live-data build, then `wrangler deploy`): the site is a static Astro build served as Worker static assets and rebuilt whenever events change, and a Search Worker answers searches. Ingest is the exception: Python Scrapy spiders, run by a scheduled GitHub Actions workflow (`.github/workflows/crawl.yml`). GitHub's runners come with a browser for tkt.ge, run Python without a Workers port, and are free for this load. Events live in a cloud Postgres.
+The site and the backend functions run as one Cloudflare Worker (`kartulidzeba`), written in TypeScript, deployed with `npm run deploy` (a live-data build, then `wrangler deploy`): the site is a static Astro build served as Worker static assets and rebuilt whenever events change, and a Search Worker answers searches. Ingest is the exception: Python Scrapy spiders, run by hand from a local machine. They were meant to run on GitHub Actions (`.github/workflows/crawl.yml`), whose runners come with a browser for tkt.ge, run Python without a Workers port and are free for this load, but biletebi.ge and tkt.ge refused GitHub's runners, so the workflow is disabled (2026-12-22; `gh workflow enable crawl` turns it back on). Events live in a cloud Postgres.
 
 | Part | Runs on | Trigger | Secrets |
 | --- | --- | --- | --- |
 | Astro site | Cloudflare Workers (static assets) | Push to `main`; deploy hook from a crawl run or a Sanity publish | None at runtime |
 | Search Worker | Cloudflare Workers | A search request from the browser | Postgres connection, Gemini API key; Algolia search key if chosen |
-| Crawlers + merge | GitHub Actions (Python, Scrapy, Playwright Chromium) | Run from a local machine since 2026-12-12 (GitHub's runners were refused by biletebi.ge and tkt.ge); the workflow has no schedule and runs on demand; manual runs from the Actions tab | `DATABASE_URL`; later a Sanity write token and the deploy hook URL |
+| Crawlers + merge | A local machine (Python, Scrapy, Playwright Chromium) | Run by hand since 2026-12-12: the spiders, then the news, Telegram and autopublish readers, then `npm run deploy`. The GitHub Actions workflow is disabled (2026-12-22), because GitHub's runners were refused by biletebi.ge and tkt.ge | `DATABASE_URL`; later a Sanity write token and the deploy hook URL |
+| Telegram digest | A local machine (`scripts/telegram-digest.ts`) | Posted by hand after a deploy, from the live `events.json`: daily (today) and Thursdays (the weekend). The GitHub Actions workflow (`telegram.yml`) is disabled (2026-12-22), because its scheduled runs started hours late | `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID` (the channel, @kartulidzieba) |
 | Event store | Cloud Postgres (provider to be chosen); the crawl connects directly, Workers through Cloudflare Hyperdrive | Written by the crawl; read by the build and the Search Worker | Connection string |
 | Sanity Studio + Content Lake | Sanity hosting | Editors publish; a webhook calls the deploy hook | Sanity read token for the build |
 
@@ -274,14 +275,14 @@ Analytics: the browser batches its events (what a list showed, what was opened, 
 Release flow:
 
 1. A commit to `main` builds and deploys the site to production. There is no staging environment yet.
-2. A crawl run writes merged events, then calls the deploy hook only if something changed.
+2. After a crawl, the site is redeployed by hand with `npm run deploy`, since it reads events at build time. The deploy hook is not built yet.
 3. A Sanity publish fires a webhook that calls the same deploy hook.
 4. The build fetches events from the store and Sanity, and fails without deploying if either is unreachable, so the live site keeps its last good version.
 
 Open questions:
 
-- [ ] Do the ticketing sites keep accepting requests from GitHub's runner IPs? If one starts blocking them, that spider needs another runner.
-- [ ] GitHub turns scheduled workflows off after 60 days without commits in a public repository. Is a reminder enough, or do we add a keepalive?
+- [x] Do the ticketing sites keep accepting requests from GitHub's runner IPs? No: biletebi.ge and tkt.ge refused them, so the crawl runs from a local machine and the workflow is disabled. A scheduled crawl needs another runner.
+- [x] GitHub turns scheduled workflows off after 60 days without commits in a public repository. No longer applies: the crawl and digest workflows are disabled.
 - [ ] Which Postgres provider? Hyperdrive works with any Postgres reachable over the internet.
 - [ ] How often should the site rebuild? A static build goes stale between runs, so "tonight" listings depend on the last build.
 - [ ] How many events does the build put on the first page, now that search runs on the server?
