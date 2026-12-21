@@ -165,7 +165,7 @@ The system needs a CMS for the content that no crawler produces. The CMS is not 
 Open questions:
 
 - [ ] Crawled events live in Postgres. How do curated events and overrides from Sanity reach it: a webhook on each publish, or a sync during each crawl?
-- [ ] Is Sanity enough for the three uses above, and does it fit the Cloudflare Workers build (webhook to deploy hook, read token at build time)?
+- [ ] Is Sanity enough for the three uses above, and does it fit the Cloudflare Workers build (read token at build time)?
 
 ## Architecture
 
@@ -182,7 +182,7 @@ flowchart LR
         search[Search Worker<br/>Gemini, then SQL;<br/>rules as fallback]
     end
     sources[Event sources<br/>ticketing sites, aggregators, news] --> crawl --> merge --> store[(Postgres<br/>full-text + trigram)]
-    sanity[Sanity CMS<br/>curated events, overrides, venues] --> build[Astro build<br/>run by deploy hook]
+    sanity[Sanity CMS<br/>curated events, overrides, venues] --> build[Astro build<br/>run by npm run deploy]
     store -- first page rendered at build time --> build
     build --> site --> browser[Browser]
     browser -- search phrase --> search
@@ -190,7 +190,7 @@ flowchart LR
     search --> store
 ```
 
-The spiders write merged events to Postgres. Each crawl that changes something, and each Sanity publish, triggers a rebuild, so the first page of events shows without waiting for a search. The browser sends each search phrase to the Search Worker. Search uses Postgres full-text search; Algolia was considered and not chosen (see Search). The site reads fixtures from `src/data/events.ts` by default; a build with `EVENTS_SOURCE=postgres` reads the event store instead (see `src/data/feed.ts`).
+The spiders write merged events to Postgres. After each crawl, and after Sanity publishes, the site is rebuilt and deployed by hand (`npm run deploy`), so the first page of events shows without waiting for a search. The browser sends each search phrase to the Search Worker. Search uses Postgres full-text search; Algolia was considered and not chosen (see Search). The site reads fixtures from `src/data/events.ts` by default; a build with `EVENTS_SOURCE=postgres` reads the event store instead (see `src/data/feed.ts`).
 
 ## Home page
 
@@ -261,12 +261,12 @@ The site and the backend functions run as one Cloudflare Worker (`kartulidzeba`)
 
 | Part | Runs on | Trigger | Secrets |
 | --- | --- | --- | --- |
-| Astro site | Cloudflare Workers (static assets) | Push to `main`; deploy hook from a crawl run or a Sanity publish | None at runtime |
+| Astro site | Cloudflare Workers (static assets) | Push to `main`; `npm run deploy` after a crawl or a Sanity publish | None at runtime |
 | Search Worker | Cloudflare Workers | A search request from the browser | Postgres connection, Gemini API key; Algolia search key if chosen |
-| Crawlers + merge | A local machine (Python, Scrapy, Playwright Chromium) | Run by hand since 2026-12-12: the spiders, then the news, Telegram and autopublish readers, then `npm run deploy`. The GitHub Actions workflow is disabled (2026-12-22), because GitHub's runners were refused by biletebi.ge and tkt.ge | `DATABASE_URL`; later a Sanity write token and the deploy hook URL |
+| Crawlers + merge | A local machine (Python, Scrapy, Playwright Chromium) | Run by hand since 2026-12-12: the spiders, then the news, Telegram and autopublish readers, then `npm run deploy`. The GitHub Actions workflow is disabled (2026-12-22), because GitHub's runners were refused by biletebi.ge and tkt.ge | `DATABASE_URL`, `SANITY_WRITE_TOKEN`, `GEMINI_API_KEY` |
 | Telegram digest | A local machine (`scripts/telegram-digest.ts`) | Posted by hand after a deploy, from the live `events.json`: daily (today) and Thursdays (the weekend). The GitHub Actions workflow (`telegram.yml`) is disabled (2026-12-22), because its scheduled runs started hours late | `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID` (the channel, @kartulidzieba) |
 | Event store | Cloud Postgres (provider to be chosen); the crawl connects directly, Workers through Cloudflare Hyperdrive | Written by the crawl; read by the build and the Search Worker | Connection string |
-| Sanity Studio + Content Lake | Sanity hosting | Editors publish; a webhook calls the deploy hook | Sanity read token for the build |
+| Sanity Studio + Content Lake | Sanity hosting | Editors publish; the next deploy picks it up | Sanity read token for the build |
 
 The build reads events with a plain `pg` connection at build time; the Search Worker, which will connect through Hyperdrive, is still to do. Local development uses the same schema: `docker-compose.yml` runs Postgres 17 on port 5433, and `db/init/001_schema.sql` creates the `events` table with a weighted full-text column (English and Russian stemming, `simple` for Georgian) and trigram indexes on titles.
 
@@ -275,8 +275,8 @@ Analytics: the browser batches its events (what a list showed, what was opened, 
 Release flow:
 
 1. A commit to `main` builds and deploys the site to production. There is no staging environment yet.
-2. After a crawl, the site is redeployed by hand with `npm run deploy`, since it reads events at build time. The deploy hook is not built yet.
-3. A Sanity publish fires a webhook that calls the same deploy hook.
+2. After a crawl, the site is redeployed by hand with `npm run deploy`, since it reads events at build time.
+3. A Sanity publish reaches the site at the next deploy, for the same reason.
 4. The build fetches events from the store and Sanity, and fails without deploying if either is unreachable, so the live site keeps its last good version.
 
 Open questions:
