@@ -87,16 +87,18 @@ export function track(name: string, props: Record<string, unknown> = {}): void {
 
 /**
  * Tracks clicks on links marked `data-track="<event name>"`, with `data-ev` (the event's id),
- * `data-kind` and `data-from`. Delegated, so links the script draws later count too, and middle
+ * `data-kind` and `data-from`, and the site the link leads to. Delegated, so links the script draws later count too, and middle
  * clicks count as well.
  */
 export function trackLinks(root: Document): void {
   const onClick = (e: MouseEvent) => {
     if (e.button > 1) return; // a right click only opens the menu
-    const link = (e.target as Element).closest<HTMLElement>('[data-track]');
+    const link = (e.target as Element).closest<HTMLAnchorElement>('a[data-track]');
     if (!link) return;
     const { track: name, ev, kind, from } = link.dataset;
-    track(name!, { event_id: ev, kind, from });
+    // Empty for our own files, such as the .ics ones.
+    const domain = link.host === location.host ? '' : link.hostname.replace(/^www\./, '');
+    track(name!, { event_id: ev, kind, from, domain });
   };
   root.addEventListener('click', onClick);
   root.addEventListener('auxclick', onClick);

@@ -85,5 +85,10 @@ const breadcrumb = {
         </ul>
       </nav>
     </main>
+    <script>
+      import { trackLinks } from '../lib/analytics.ts';
+
+      trackLinks(document);
+    </script>
   </body>
 </html>

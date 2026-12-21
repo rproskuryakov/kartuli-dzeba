@@ -20,18 +20,20 @@ test('writes known events in the fixed column order', async () => {
       events: [
         { name: 'event_opened', at: 5, props: { event_id: 'e1', from: 'list', position: 3, results: 9, list_id: 'l1' } },
         { name: 'list_shown', at: 6, props: { shown: ['e1', 'e2', 7], filters: 'when=today' } },
+        { name: 'booking_clicked', at: 8, props: { event_id: 'e1', kind: 'tickets', from: 'landing', domain: 'tkt.ge' } },
         { name: 'made_up', at: 7, props: {} },
       ],
     }),
   );
   assert.equal(res.status, 204);
-  assert.equal(points.length, 2);
+  assert.equal(points.length, 3);
   assert.deepEqual(points[0]!.indexes, ['abcdefgh-1234']);
   assert.deepEqual(points[0]!.blobs.slice(0, 3), ['event_opened', 'e1', 'list']);
   assert.equal(points[0]!.blobs[13], 'l1');
   assert.deepEqual(points[0]!.doubles, [5, 3, 9, 0, 0]);
   assert.equal(points[1]!.blobs[6], 'e1,e2');
-  assert.equal(points[1]!.blobs.length, 15);
+  assert.equal(points[1]!.blobs.length, 16);
+  assert.deepEqual(points[2]!.blobs.slice(14), ['2', 'tkt.ge']);
 });
 
 test('refuses other origins, bad bodies and callers over the limit', async () => {

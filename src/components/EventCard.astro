@@ -50,6 +50,10 @@ const place = [event.venue, event.district].filter(Boolean).join(', ');
             <a
               class="book-btn"
               href={booking.url}
+              data-track="booking_clicked"
+              data-kind={booking.kind}
+              data-from="landing"
+              data-ev={event.id}
               target="_blank"
               rel="noopener"
             >
@@ -62,7 +66,7 @@ const place = [event.venue, event.district].filter(Boolean).join(', ');
           )
         }
       </div>
-      <AddToCalendar event={event} />
+      <AddToCalendar event={event} from="landing" />
       </div>
     </div>
   </div>

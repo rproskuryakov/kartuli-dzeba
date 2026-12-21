@@ -16,7 +16,7 @@ export const EVENT_NAMES = [
   'calendar_clicked',
 ] as const;
 
-const SCHEMA = '1';
+const SCHEMA = '2';
 const MAX_BODY_BYTES = 64 * 1024;
 const MAX_EVENTS = 25;
 /** Longest list of event ids kept, so the blobs of one data point stay under 16 KB. */
@@ -69,6 +69,7 @@ export function toDataPoint(session: string, lang: string, name: string, at: num
       text(props.reading, 20), // blob13
       text(props.list_id, 20), // blob14: the list_shown a click was made on
       SCHEMA, // blob15
+      text(props.domain), // blob16 (since schema 2): the site a booking or calendar link leads to
     ],
     doubles: [
       at, // double1: the visitor's clock, ms
