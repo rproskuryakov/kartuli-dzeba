@@ -51,6 +51,25 @@ test('today prefers the evening, with daytime events filling what is left', () =
   assert.ok(!picks.some((p) => p.event.title === 'Day 7'));
 });
 
+test('today spreads its picks over the evening, one per starting hour before any second', () => {
+  const early = Array.from({ length: 8 }, (_, i) =>
+    ev({ title: `Early ${i}`, venue: `E${i}`, start: '2026-12-11T19:00:00+04:00', categories: [`e${i}`] }),
+  );
+  const late = ev({ title: 'Jazz at 22', venue: 'Club', start: '2026-12-11T22:00:00+04:00', categories: ['music'] });
+  const titles = pickDigest([...early, late], 'today', friday).map((p) => p.event.title);
+  assert.equal(titles.length, 8);
+  assert.ok(titles.includes('Jazz at 22'));
+});
+
+test('venue names match across spellings of theatre', () => {
+  const picks = pickDigest(
+    [ev({ title: 'August', venue: 'Liberty Theatre' }), ev({ title: 'აგვისტო', venue: 'Liberty Theater' })],
+    'today',
+    friday,
+  );
+  assert.equal(picks.length, 1);
+});
+
 test('two listings at the same venue and start are one pick', () => {
   const picks = pickDigest(
     [ev({ title: 'I can see the Sun', venue: 'Youth Theatre' }), ev({ title: 'I see the sun', venue: 'Youth Theatre' })],

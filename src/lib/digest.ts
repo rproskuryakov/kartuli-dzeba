@@ -66,6 +66,10 @@ const isEvening = (d: Date) => {
   return h >= EVENING_FROM || h < DAY_ENDS_AT;
 };
 
+/** A venue name for comparing listings: case, punctuation and "theater" against "theatre" ignored. */
+const venueKey = (v: string) =>
+  v.toLowerCase().replace(/theater/g, 'theatre').replace(/[^\p{L}\p{N}]+/gu, '');
+
 /** Chooses what goes into a digest: one session per title, spread over categories, soonest first. */
 export function pickDigest(events: FeedEvent[], kind: DigestKind, now: Date): Pick[] {
   const { from, to } = digestWindow(kind, now);
@@ -82,7 +86,7 @@ export function pickDigest(events: FeedEvent[], kind: DigestKind, now: Date): Pi
     // One session per title, and one listing per venue and start: sources list the same show under
     // different titles ("I see the sun" / "I can see the Sun").
     const key = event.title.trim().toLowerCase();
-    const slot = `${event.venue.trim().toLowerCase()}|${at.getTime()}`;
+    const slot = `${venueKey(event.venue)}|${at.getTime()}`;
     if (seen.has(key) || seen.has(slot)) continue;
     seen.add(key);
     seen.add(slot);
@@ -101,19 +105,29 @@ export function pickDigest(events: FeedEvent[], kind: DigestKind, now: Date): Pi
   );
   const perCategory = new Map<string, number>();
   const perDay = new Map<string, number>();
+  const perHour = new Set<string>();
   let films = 0;
   const chosen: Pick[] = [];
-  for (const c of candidates) {
-    if (chosen.length >= MAX_PICKS[kind]) break;
-    const category = c.event.categories[0] ?? 'other';
-    if (category === 'film' && films >= MAX_FILMS) continue;
-    if ((perCategory.get(category) ?? 0) >= (CATEGORY_CAPS[category] ?? MAX_PER_CATEGORY)) continue;
-    const day = dayKey(c.at);
-    if (kind === 'weekend' && (perDay.get(day) ?? 0) >= MAX_PER_DAY) continue;
-    perCategory.set(category, (perCategory.get(category) ?? 0) + 1);
-    perDay.set(day, (perDay.get(day) ?? 0) + 1);
-    if (category === 'film') films++;
-    chosen.push(c);
+  // Today first takes one evening event per starting hour, so the list spans the evening instead of
+  // filling up by 19:00; a second pass fills what is left, evening first, without that limit.
+  const passes = kind === 'today' ? [true, false] : [false];
+  for (const spread of passes) {
+    for (const c of candidates) {
+      if (chosen.length >= MAX_PICKS[kind]) break;
+      if (chosen.includes(c)) continue;
+      const hour = `${dayKey(c.at)}|${wall(c.at).getUTCHours()}`;
+      if (spread && (!isEvening(c.at) || perHour.has(hour))) continue;
+      const category = c.event.categories[0] ?? 'other';
+      if (category === 'film' && films >= MAX_FILMS) continue;
+      if ((perCategory.get(category) ?? 0) >= (CATEGORY_CAPS[category] ?? MAX_PER_CATEGORY)) continue;
+      const day = dayKey(c.at);
+      if (kind === 'weekend' && (perDay.get(day) ?? 0) >= MAX_PER_DAY) continue;
+      perCategory.set(category, (perCategory.get(category) ?? 0) + 1);
+      perDay.set(day, (perDay.get(day) ?? 0) + 1);
+      perHour.add(hour);
+      if (category === 'film') films++;
+      chosen.push(c);
+    }
   }
   return chosen.sort((a, b) => a.at.getTime() - b.at.getTime());
 }
