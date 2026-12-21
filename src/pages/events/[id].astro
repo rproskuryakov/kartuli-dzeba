@@ -129,7 +129,7 @@ const mapUrl = `https://www.google.com/maps/search/?api=1&query=${encodeURICompo
           {event.district && <><a class="facet" href={`/district/${districtSlug(event.district)}/`}>{event.district}</a>, </>}
           Tbilisi
           <br />
-          <a class="map" href={mapUrl} target="_blank" rel="noopener" data-i18n="pv.map">Open in Google Maps</a>
+          <a class="map" href={mapUrl} data-track="map_clicked" data-from="page" data-ev={event.id} target="_blank" rel="noopener" data-i18n="pv.map">Open in Google Maps</a>
         </dd>
         <dt data-i18n="pv.price">Price</dt>
         <dd data-i18n={priceKey(event) ?? undefined}>{priceLabel(event)}</dd>

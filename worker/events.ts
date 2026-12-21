@@ -14,6 +14,7 @@ export const EVENT_NAMES = [
   'suggestion_picked',
   'booking_clicked',
   'calendar_clicked',
+  'map_clicked',
 ] as const;
 
 const SCHEMA = '2';
@@ -69,7 +70,7 @@ export function toDataPoint(session: string, lang: string, name: string, at: num
       text(props.reading, 20), // blob13
       text(props.list_id, 20), // blob14: the list_shown a click was made on
       SCHEMA, // blob15
-      text(props.domain), // blob16 (since schema 2): the site a booking or calendar link leads to
+      text(props.domain), // blob16 (since schema 2): the site a booking, calendar or map link leads to
     ],
     doubles: [
       at, // double1: the visitor's clock, ms

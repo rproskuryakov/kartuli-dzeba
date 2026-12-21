@@ -583,7 +583,7 @@ function select(id: string, { open = true, from = 'list' } = {}) {
     <div class="img" style="background: var(--g${(hash % 6) + 1})">${x.img ? `<img src="${esc(x.img)}" alt="${esc(x.alt ?? '')}" referrerpolicy="no-referrer">` : ''}</div>
     <h2 id="pv-title" tabindex="-1">${esc(e.title)}</h2>${e.titleKa ? `<p class="ka" lang="ka">${esc(e.titleKa)}</p>` : ''}
     <dl><dt>${esc(t('pv.when'))}</dt><dd>${esc(when)}${more ? esc(tn('pv.more', more)) : ''}</dd>
-    <dt>${esc(t('pv.where'))}</dt><dd>${esc(place)}<br><a class="map" href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${e.venue} Tbilisi`)}" target="_blank" rel="noopener">${esc(t('pv.map'))} ↗<span class="visually-hidden"> ${esc(t('newTabShort'))}</span></a></dd>
+    <dt>${esc(t('pv.where'))}</dt><dd>${esc(place)}<br><a class="map" href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${e.venue} Tbilisi`)}" data-track="map_clicked" data-from="preview" data-ev="${esc(id)}" target="_blank" rel="noopener">${esc(t('pv.map'))} ↗<span class="visually-hidden"> ${esc(t('newTabShort'))}</span></a></dd>
     ${cats ? `<dt>${esc(t('pv.type'))}</dt><dd>${esc(cats)}</dd>` : ''}<dt>${esc(t('pv.price'))}</dt><dd>${esc(price || t('pv.notListed'))}</dd></dl>
     ${e.description ? `<p class="pv-desc">${esc(factLines(e.description))}</p>` : ''}
     ${x.booking ? `<a class="cta" href="${esc(x.booking.url)}" data-track="booking_clicked" data-kind="${x.booking.kind}" data-from="preview" data-ev="${esc(id)}" target="_blank" rel="noopener">${esc(bookingText(x.booking, e.priceGel))} ↗<span class="visually-hidden"> ${esc(t('newTabShort'))}</span></a>` : `<span class="cta ghost">${esc(t(e.priceGel === 0 ? 'book.free' : 'book.paid'))}</span>`}
