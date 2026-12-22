@@ -414,6 +414,8 @@ function render() {
   if (selected && !lastResults.some((r) => r.event.id === selected) && !narrow.matches) closePreview({ refocus: false });
   else markSelected();
   syncUrl();
+  // Seen on the list before this one, which never settled: they name no list, not the next one.
+  sendImpressions();
   clearTimeout(listTimer);
   listTimer = setTimeout(noteList, LIST_SETTLE_MS);
 }
