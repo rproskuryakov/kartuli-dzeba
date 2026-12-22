@@ -75,21 +75,28 @@ function cosine(a: Int8Array, b: Int8Array): number {
 /**
  * Event id → ids of the closest other events, closest first. Sold-out events and second listings of
  * the event itself or of one already picked are left out, and one venue gets at most two places.
- * Events without a vector get no list and appear in none.
+ * Events without a vector get no list and appear in none. With `of`, the lists are for those other
+ * events (ones that are over) instead of the ones listed.
  */
-export function similarEvents(index: VectorIndex, events: TbilisiEvent[], limit = KEPT): Map<string, string[]> {
+export function similarEvents(
+  index: VectorIndex,
+  events: TbilisiEvent[],
+  limit = KEPT,
+  of: { index: VectorIndex; events: TbilisiEvent[] } = { index, events },
+): Map<string, string[]> {
   const byId = new Map(events.map((e) => [e.id, e]));
   const out = new Map<string, string[]>();
-  const rows = new Map(index.ids.map((id, row) => [id, row]));
-  const vectorOf = (row: number) => index.data.subarray(row * index.dims, (row + 1) * index.dims);
-  const closeness = (a: string, b: string) => cosine(vectorOf(rows.get(a)!), vectorOf(rows.get(b)!));
-  index.ids.forEach((id, row) => {
-    const event = byId.get(id);
+  const vectorOf = (i: VectorIndex, row: number) => i.data.subarray(row * i.dims, (row + 1) * i.dims);
+  const vectors = new Map([of.index, index].flatMap((i) => i.ids.map((id, row) => [id, vectorOf(i, row)] as const)));
+  const closeness = (a: string, b: string) => cosine(vectors.get(a)!, vectors.get(b)!);
+  const sources = new Map(of.events.map((e) => [e.id, e]));
+  of.index.ids.forEach((id) => {
+    const event = sources.get(id);
     if (!event) return;
     const taken = [event];
     const venues = new Map<string, number>();
     const picks: string[] = [];
-    for (const near of similarities(index, vectorOf(row)).sort((a, b) => b.score - a.score)) {
+    for (const near of similarities(index, vectors.get(id)!).sort((a, b) => b.score - a.score)) {
       if (picks.length === limit) break;
       const other = byId.get(near.id);
       if (!other || other.id === id || other.soldOut || taken.some((t) => sameListing(t, other, closeness(t.id, other.id)))) continue;
@@ -101,6 +108,19 @@ export function similarEvents(index: VectorIndex, events: TbilisiEvent[], limit 
     }
     if (picks.length > 0) out.set(id, picks);
   });
+  return out;
+}
+
+/** The soonest events that share a category, one per venue: what a page shows when there are no vectors. */
+export function sameCategory(event: TbilisiEvent, events: TbilisiEvent[], limit = SHOWN): TbilisiEvent[] {
+  const venues = new Set<string>();
+  const out: TbilisiEvent[] = [];
+  for (const other of [...events].sort((a, b) => a.start.localeCompare(b.start))) {
+    if (out.length === limit) break;
+    if (other.soldOut || venues.has(key(other.venue)) || !other.categories.some((c) => event.categories.includes(c)) || sameListing(event, other, 0)) continue;
+    venues.add(key(other.venue));
+    out.push(other);
+  }
   return out;
 }
 

@@ -5,7 +5,7 @@
  */
 import { fillCategories } from '../lib/categorize.ts';
 import { decodeIndex } from '../lib/embed.ts';
-import { similarEvents } from '../lib/similar.ts';
+import { SHOWN, similarEvents } from '../lib/similar.ts';
 import { buildIndex } from './embeddings.ts';
 import { loadFeed, type Feed } from './feed.ts';
 
@@ -38,4 +38,15 @@ export function feedSimilar(): Promise<Map<string, string[]>> {
     const decoded = decodeIndex(bytes.buffer);
     return decoded ? similarEvents(decoded, events) : new Map();
   }));
+}
+
+/**
+ * The same for events that are over: which upcoming ones to show on their pages. Uses only vectors
+ * already in the cache, so old events never cost a Gemini call.
+ */
+export async function endedSimilar(): Promise<Map<string, string[]>> {
+  const [{ events, ended }, bytes] = await Promise.all([feed(), feedIndex()]);
+  const decoded = decodeIndex(bytes.buffer);
+  const old = decodeIndex((await buildIndex(ended, { cachedOnly: true, log: () => {} })).buffer);
+  return decoded && old ? similarEvents(decoded, events, SHOWN, { index: old, events: ended }) : new Map();
 }

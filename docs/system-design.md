@@ -243,21 +243,22 @@ The site is public at `https://www.kartulidzeba.app` (`SITE_URL` overrides it fo
 
 | Route | What it is for |
 | --- | --- |
-| `/events/<id>/` | One page per event: a plain-language summary (what, where, when in Tbilisi time, price), booking and calendar links, and schema.org `Event` JSON-LD. Row titles link here. |
+| `/events/<id>/` | One page per event: a plain-language summary (what, where, when in Tbilisi time, price), booking and calendar links, and schema.org `Event` JSON-LD. Row titles link here. An event that is over keeps its page for 90 days, marked as ended, with similar upcoming events and no booking link; an event with several listings has one permanent address, its first-seen listing's, which the others name as canonical. |
 | `/category/<slug>/`, `/district/<slug>/` | A landing page per category and per district that has at least one upcoming event: a one-line summary, the events soonest first, `BreadcrumbList` and `ItemList` JSON-LD. Linked from the home page's Browse list. |
-| `/sitemap.xml` | The home page, `/submit`, the landing pages and every event page. |
+| `/sitemap.xml` | The home page, `/submit`, the landing pages and every upcoming event's page (not ended ones). |
 | `/robots.txt` | Allows crawlers, names the AI assistants' bots (GPTBot, OAI-SearchBot, ChatGPT-User, ClaudeBot, Claude-SearchBot, Claude-User, PerplexityBot, Google-Extended), blocks `/calendar/`, and points to the sitemap. |
 | `/llms.txt` | A short Markdown map of the site for AI assistants, with the 25 soonest events. |
 | `/events.json` | The whole listing as JSON, with a `demo` flag. |
+| `/pages.json` | The event ids and sessions in this build, for the deploy log. |
 | `/404` | Error page, `noindex`. |
 
 Every page also gets a canonical link, robots meta, Open Graph and Twitter tags. The home page adds `WebSite` JSON-LD with a `?q=` search action, a `CollectionPage` whose `dateModified` says when the listing was built, and an `ItemList` of the 50 soonest events. Its meta description states the real event count, date span and top categories, and a short visible paragraph at the foot of the list gives the same facts in plain sentences (counts, today, top categories and districts, how many are free) for answer engines to quote. The page has one `h1`, hidden visually, and each row's time carries its date as hidden text, because the day headings are built by script. Event pages mark free events with `isAccessibleForFree`. Event pictures appear in link previews only when they are crawled events with a picture URL.
 
-Fixture events are invented, so a build without `EVENTS_SOURCE=postgres` marks every page `noindex`, makes `robots.txt` disallow everything and emits no structured data. Because event pages are static, an event that has passed stays indexed until the next rebuild drops it.
+Fixture events are invented, so a build without `EVENTS_SOURCE=postgres` marks every page `noindex`, makes `robots.txt` disallow everything and emits no structured data. Event pages are static, so a script on the page shows the ended notice when an event passes before the next rebuild.
 
 ## Deployment
 
-The site and the backend functions run as one Cloudflare Worker (`kartulidzeba`), written in TypeScript, deployed with `npm run deploy` (a live-data build, then `wrangler deploy`): the site is a static Astro build served as Worker static assets and rebuilt whenever events change, and a Search Worker answers searches. Ingest is the exception: Python Scrapy spiders, run by hand from a local machine. They were meant to run on GitHub Actions (`.github/workflows/crawl.yml`), whose runners come with a browser for tkt.ge, run Python without a Workers port and are free for this load, but biletebi.ge and tkt.ge refused GitHub's runners, so the workflow is disabled (2026-12-22; `gh workflow enable crawl` turns it back on). Events live in a cloud Postgres.
+The site and the backend functions run as one Cloudflare Worker (`kartulidzeba`), written in TypeScript, deployed with `npm run deploy` (a live-data build, then `wrangler deploy`, then a record of the published pages in the Postgres tables `site_deploys` and `site_pages`, for reading Search Console's figures against each event's date): the site is a static Astro build served as Worker static assets and rebuilt whenever events change, and a Search Worker answers searches. Ingest is the exception: Python Scrapy spiders, run by hand from a local machine. They were meant to run on GitHub Actions (`.github/workflows/crawl.yml`), whose runners come with a browser for tkt.ge, run Python without a Workers port and are free for this load, but biletebi.ge and tkt.ge refused GitHub's runners, so the workflow is disabled (2026-12-22; `gh workflow enable crawl` turns it back on). Events live in a cloud Postgres.
 
 | Part | Runs on | Trigger | Secrets |
 | --- | --- | --- | --- |

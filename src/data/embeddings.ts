@@ -25,6 +25,8 @@ export const CACHE_DIR = '.cache/embeddings';
 export interface BuildIndexOptions extends Omit<EmbedOptions, 'apiKey'> {
   apiKey?: string;
   cacheDir?: string;
+  /** Never call Gemini: only events whose text was embedded before get a vector. */
+  cachedOnly?: boolean;
   log?: (message: string) => void;
 }
 
@@ -50,7 +52,7 @@ async function writeCache(path: string, cache: Cache): Promise<void> {
 export async function buildIndex(events: TbilisiEvent[], options: BuildIndexOptions = {}): Promise<Uint8Array<ArrayBuffer>> {
   const log = options.log ?? ((m: string) => console.warn(m));
   const { apiKey } = options;
-  if (!apiKey) {
+  if (!apiKey && !options.cachedOnly) {
     log('GEMINI_API_KEY is not set: the vector index is empty, so search matches words only.');
     return encodeIndex([]);
   }
@@ -62,11 +64,11 @@ export async function buildIndex(events: TbilisiEvent[], options: BuildIndexOpti
 
   const texts = events.map((e) => docText(e));
   // Showings of one thing often share their text; embed it once.
-  const missing = [...new Set(texts)].filter((t) => !cache[hash(t)]);
+  const missing = options.cachedOnly ? [] : [...new Set(texts)].filter((t) => !cache[hash(t)]);
   try {
     for (let i = 0; i < missing.length; i += BATCH_SIZE) {
       const batch = missing.slice(i, i + BATCH_SIZE);
-      const vectors = await embedBatch(batch, { ...options, apiKey });
+      const vectors = await embedBatch(batch, { ...options, apiKey: apiKey! });
       vectors.forEach((v, j) => {
         cache[hash(batch[j]!)] = Buffer.from(quantize(v).buffer).toString('base64');
       });

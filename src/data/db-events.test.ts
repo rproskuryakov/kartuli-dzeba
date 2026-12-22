@@ -128,7 +128,7 @@ test('postgres feed queries with the clock and fails rather than build without c
   assert.equal(f.live, true);
   assert.equal(f.events.length, 1);
   assert.equal(f.events[0]!.featured, true);
-  assert.deepEqual(calls[0], [EVENTS_SQL, [now, 3]]);
+  assert.deepEqual(calls[0], [EVENTS_SQL, [new Date('2026-09-11T12:00:00+04:00')]]);
   await assert.rejects(loadFeed({ EVENTS_SOURCE: 'postgres' }, { clock: () => now, sanityEvents: async () => [], query: async () => [] }), /No crawled events/);
   // Studio events alone don't make up for a crawl that stopped.
   const studio = [{ _id: 'a', title: 'Lecture', start: '2026-12-12T19:00:00+04:00', venue: 'Auditoria' }];

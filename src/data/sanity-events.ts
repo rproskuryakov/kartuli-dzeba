@@ -8,12 +8,13 @@ import { CATEGORIES, DISTRICTS, type BookingKind, type Category, type District, 
 
 /** Published `event` documents; drafts are invisible without a token. */
 export const SANITY_EVENTS_QUERY = `*[_type == "event" && defined(start)]{
-  _id, title, titleKa, placement, sourceUrl, start, end, allDay, moreStarts, venue, district, categories, tags,
+  _id, _createdAt, title, titleKa, placement, sourceUrl, start, end, allDay, moreStarts, venue, district, categories, tags,
   priceGel, description, soldOut, booking, "image": image{ "url": asset->url, alt }
 } | order(start asc)`;
 
 export interface SanityEventDoc {
   _id: string;
+  _createdAt?: string;
   title?: string | null;
   titleKa?: string | null;
   placement?: 'main' | 'featured' | null;
@@ -42,6 +43,8 @@ function allDayDates(d: SanityEventDoc): SanityEventDoc {
   return { ...d, moreStarts: [], start: `${day(d.start!)}T05:00:00+04:00`, end: `${day(d.end || d.start!)}T23:59:00+04:00` };
 }
 
+export const sanityId = (d: Pick<SanityEventDoc, '_id'>) => `sanity-${d._id.replace(/[^A-Za-z0-9-]+/g, '-')}`;
+
 /** One event per document; sessions that have ended are dropped, and so is an event with none left. */
 export function sanityToEvents(docs: SanityEventDoc[], now: Date): { event: TbilisiEvent; sourceUrl?: string }[] {
   const out: { event: TbilisiEvent; sourceUrl?: string }[] = [];
@@ -57,7 +60,7 @@ export function sanityToEvents(docs: SanityEventDoc[], now: Date): { event: Tbil
     if (!next) continue;
 
     const event: TbilisiEvent = {
-      id: `sanity-${d._id.replace(/[^A-Za-z0-9-]+/g, '-')}`,
+      id: sanityId(d),
       title: d.title.trim(),
       categories: (d.categories ?? []).filter((c): c is Category => c in CATEGORIES),
       tags: d.tags ?? [],
@@ -83,11 +86,21 @@ export function sanityToEvents(docs: SanityEventDoc[], now: Date): { event: Tbil
 }
 
 /**
- * Sanity events replace the crawled event whose ticket link is their `sourceUrl`, and join the rest.
+ * Sanity events replace the crawled event whose ticket link is their `sourceUrl` (its id becomes an
+ * alias, so its page stays), and join the rest.
  * Sorted by start.
  */
 export function mergeSanityEvents(crawled: TbilisiEvent[], curated: { event: TbilisiEvent; sourceUrl?: string }[]): TbilisiEvent[] {
-  const replaced = new Set(curated.map((c) => c.sourceUrl).filter((u): u is string => Boolean(u)));
-  const kept = crawled.filter((e) => !(e.booking && replaced.has(e.booking.url)));
-  return [...kept, ...curated.map((c) => c.event)].sort((a, b) => Date.parse(a.start) - Date.parse(b.start));
+  const replacing = new Map<string, TbilisiEvent>();
+  const added = curated.map((c) => {
+    const event = { ...c.event };
+    if (c.sourceUrl && !replacing.has(c.sourceUrl)) replacing.set(c.sourceUrl, event);
+    return event;
+  });
+  const kept = crawled.filter((e) => {
+    const by = e.booking && replacing.get(e.booking.url);
+    if (by) by.aliases = [...(by.aliases ?? []), e.id, ...(e.aliases ?? [])];
+    return !by;
+  });
+  return [...kept, ...added].sort((a, b) => Date.parse(a.start) - Date.parse(b.start));
 }

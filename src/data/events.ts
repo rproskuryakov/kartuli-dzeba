@@ -93,7 +93,7 @@ export interface TbilisiEvent {
   moreStarts?: string[];
   /** Booking pages of the sessions that have their own, by start time; the rest use `booking`. */
   sessionUrls?: Record<string, string>;
-  /** Ids of listings folded into this one (`foldRepeats`); their pages still exist. */
+  /** Ids of other listings of this event, some of them over; their pages still exist and name this one as canonical. */
   aliases?: string[];
   /**
    * Where to buy tickets, book or register. Leave it out for walk-in events: the card then says

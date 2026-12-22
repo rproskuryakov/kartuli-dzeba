@@ -40,9 +40,9 @@ export function eventSummary(e: TbilisiEvent): string {
   return text;
 }
 
-/** schema.org Event, for Google's event rich results and for answer engines. */
-export function eventJsonLd(e: TbilisiEvent, site: string | URL): Record<string, unknown> {
-  const image = e.image && 'url' in e.image ? e.image.url : absoluteUrl(site, cardPath(e));
+/** schema.org Event, for Google's event rich results and for answer engines. One that is `over` has no offer and no drawn card. */
+export function eventJsonLd(e: TbilisiEvent, site: string | URL, over = false): Record<string, unknown> {
+  const image = e.image && 'url' in e.image ? e.image.url : over ? undefined : absoluteUrl(site, cardPath(e));
   const organizerUrl = e.organizer ? ORGANIZER_URLS[e.organizer] : undefined;
   // With several sessions `end` is unset; `startDate` is the next one's, so its end goes with it.
   const end = e.end ?? e.nextEnd;
@@ -69,9 +69,9 @@ export function eventJsonLd(e: TbilisiEvent, site: string | URL): Record<string,
     ...(e.organizer && { organizer: { '@type': 'Organization', name: e.organizer, ...(organizerUrl && { url: organizerUrl }) } }),
     description: e.description || eventSummary(e),
     ...(e.priceGel === 0 && { isAccessibleForFree: true }),
-    image: [image],
+    ...(image && { image: [image] }),
     // A known price, or a booking link (then the offer just points at the tickets, without a price).
-    ...((e.priceGel != null || e.booking) && {
+    ...(!over && (e.priceGel != null || e.booking) && {
       offers: {
         '@type': 'Offer',
         url: e.booking?.url ?? absoluteUrl(site, eventPath(e)),
