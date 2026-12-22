@@ -1,6 +1,6 @@
 ---
 /**
- * Events like the one on the page, or (`from="venue"`) others at its venue, as links. The preview
+ * Events like the one on the page, others at its venue, or simply what is on next, as links. The preview
  * panel draws the "similar" block in the script.
  */
 import type { TbilisiEvent } from '../data/events.ts';
@@ -13,16 +13,19 @@ interface Props {
   of: string;
   /** Set for the venue block: its venue name, for the heading. */
   venue?: string;
+  /** Set when the events are only the soonest ones. */
+  next?: boolean;
 }
 
-const { events, of, venue } = Astro.props;
-const from = venue ? 'venue' : 'similar';
+const { events, of, venue, next } = Astro.props;
+const from = venue ? 'venue' : next ? 'next' : 'similar';
+const heading = { venue: 'page.atVenue', next: 'page.next', similar: 'pv.similar' }[from];
 ---
 
 {
   events.length > 0 && (
     <section class="similar" data-of={of} data-from={from}>
-      <h2 data-i18n={venue ? 'page.atVenue' : 'pv.similar'} data-p-venue={venue}>{venue ? `More at ${venue}` : 'Similar events'}</h2>
+      <h2 data-i18n={heading} data-p-venue={venue}>{venue ? `More at ${venue}` : next ? 'Coming up in Tbilisi' : 'Similar events'}</h2>
       <ul>
         {events.map((e) => (
           <li>

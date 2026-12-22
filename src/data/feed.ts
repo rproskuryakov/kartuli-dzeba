@@ -8,7 +8,8 @@
  *
  * `DATABASE_URL` defaults to the local Docker database (`npm run db:up`).
  */
-import { pickFeatured, foldRepeats, listingKey, listings, rowsToEvents, type EventRow } from './db-events.ts';
+import { pickFeatured, foldRepeats, listingKey, listings, rowsToEvents, rowsToListings, type EventRow } from './db-events.ts';
+import { groupListings, programmes } from './doubles.ts';
 import { DAY, endedSince, KEEP_ENDED_DAYS, keepAddresses, latestFirst, type Seen } from './history.ts';
 import { mergeSanityEvents, sanityId, sanityToEvents, SANITY_EVENTS_QUERY, type SanityEventDoc } from './sanity-events.ts';
 import { EVENTS, MOCK_NOW, type TbilisiEvent } from './events.ts';
@@ -95,18 +96,30 @@ export async function loadFeed(
   // The rest of the history: listings that are over, or that their source has taken down.
   const liveIds = new Set([...crawled, ...curated.map((c) => c.event)].flatMap((e) => [e.id, ...(e.aliases ?? [])]));
   const ever = new Date(0);
+  const everCrawled = rowsToListings(rows, ever, ids).map((l) => l.event);
+  const everCurated = sanityToEvents(docs, ever);
   const past = mergeSanityEvents(
     rowsToEvents(rows.filter((r) => !liveIds.has(ids.get(listingKey(r))!.id)), ever, ids),
-    sanityToEvents(docs, ever).filter((c) => !liveIds.has(c.event.id)),
+    everCurated.filter((c) => !liveIds.has(c.event.id)),
   );
+  const byUrl = new Map(everCurated.flatMap((c) => (c.sourceUrl ? [[c.sourceUrl, c.event.id] as const] : [])));
+  const groups = groupListings(
+    [...everCrawled, ...everCurated.map((c) => c.event)],
+    [
+      ...everCrawled.flatMap((e): [string, string][] => (e.booking && byUrl.has(e.booking.url) ? [[e.id, byUrl.get(e.booking.url)!]] : [])),
+      // One event at two sellers, already merged by title and start whatever they call the venue.
+      ...[...crawled, ...past].flatMap((e) => (e.aliases ?? []).map((a): [string, string] => [a, e.id])),
+    ],
+    programmes(rows, ids),
+  );
+  const groupOf = (e: TbilisiEvent) => groups.get(e.id);
   const seen: Seen = new Map([...ids.values()].map((l) => [l.id, l]));
   for (const d of docs) seen.set(sanityId(d), { firstSeen: d._createdAt ? Date.parse(d._createdAt) : Infinity, lastSeen: Infinity });
-  const bySource = new Map(curated.flatMap((c) => (c.sourceUrl ? [[c.sourceUrl, c.event.id] as const] : [])));
 
-  const live = keepAddresses(foldRepeats(mergeSanityEvents(crawled, curated)), past, seen, since, bySource);
+  const live = keepAddresses(foldRepeats(mergeSanityEvents(crawled, curated), groupOf), past, seen, since, groups);
   const over = live.left.filter((e) => endedSince(e, since, now, seen));
   const overIds = new Set(over.map((e) => e.id));
-  const ended = keepAddresses(foldRepeats(over), live.left.filter((e) => !overIds.has(e.id)), seen, since).events;
+  const ended = keepAddresses(foldRepeats(over, groupOf), live.left.filter((e) => !overIds.has(e.id)), seen, since, groups).events;
   const merged = live.events;
   const events = pickFeatured(merged, Math.max(0, 5 - merged.filter((e) => e.featured).length));
   return { events, ended: latestFirst(ended), now: now.toISOString(), live: true };

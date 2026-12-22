@@ -243,7 +243,7 @@ The site is public at `https://www.kartulidzeba.app` (`SITE_URL` overrides it fo
 
 | Route | What it is for |
 | --- | --- |
-| `/events/<id>/` | One page per event: a plain-language summary (what, where, when in Tbilisi time, price), booking and calendar links, and schema.org `Event` JSON-LD. Row titles link here. An event that is over keeps its page for 90 days, marked as ended, with similar upcoming events and no booking link; an event with several listings has one permanent address, its first-seen listing's, which the others name as canonical. |
+| `/events/<id>/` | One page per event: a plain-language summary (what, where, when in Tbilisi time, price), booking and calendar links, and schema.org `Event` JSON-LD. Row titles link here. An event that is over keeps its page for 90 days, marked as ended, with similar upcoming events and no booking link; listings of one event on several sites (same start, venue and telling title words) are merged into one event, with one permanent address, its first-seen listing's, which the others name as canonical. |
 | `/category/<slug>/`, `/district/<slug>/` | A landing page per category and per district that has at least one upcoming event: a one-line summary, the events soonest first, `BreadcrumbList` and `ItemList` JSON-LD. Linked from the home page's Browse list. |
 | `/sitemap.xml` | The home page, `/submit`, the landing pages and every upcoming event's page (not ended ones). |
 | `/robots.txt` | Allows crawlers, names the AI assistants' bots (GPTBot, OAI-SearchBot, ChatGPT-User, ClaudeBot, Claude-SearchBot, Claude-User, PerplexityBot, Google-Extended), blocks `/calendar/`, and points to the sitemap. |

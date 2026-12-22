@@ -111,13 +111,13 @@ export function similarEvents(
   return out;
 }
 
-/** The soonest events that share a category, one per venue: what a page shows when there are no vectors. */
-export function sameCategory(event: TbilisiEvent, events: TbilisiEvent[], limit = SHOWN): TbilisiEvent[] {
+/** The soonest events, one per venue, that share a category or (`any`) don't: what a page shows when there are no vectors. */
+export function soonest(event: TbilisiEvent, events: TbilisiEvent[], any = false, limit = SHOWN): TbilisiEvent[] {
   const venues = new Set<string>();
   const out: TbilisiEvent[] = [];
   for (const other of [...events].sort((a, b) => a.start.localeCompare(b.start))) {
     if (out.length === limit) break;
-    if (other.soldOut || venues.has(key(other.venue)) || !other.categories.some((c) => event.categories.includes(c)) || sameListing(event, other, 0)) continue;
+    if (other.soldOut || venues.has(key(other.venue)) || !(any || other.categories.some((c) => event.categories.includes(c))) || sameListing(event, other, 0)) continue;
     venues.add(key(other.venue));
     out.push(other);
   }

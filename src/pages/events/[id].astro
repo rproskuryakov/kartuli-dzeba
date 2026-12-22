@@ -11,8 +11,9 @@ import Seo from '../../components/Seo.astro';
 import { CATEGORIES, type TbilisiEvent } from '../../data/events.ts';
 import { endedSimilar, feed, feedSimilar } from '../../data/site-feed.ts';
 import SimilarEvents from '../../components/SimilarEvents.astro';
+import { isRun } from '../../data/db-events.ts';
 import { lastEnd } from '../../data/history.ts';
-import { atVenue, sameCategory, SHOWN } from '../../lib/similar.ts';
+import { atVenue, soonest, SHOWN } from '../../lib/similar.ts';
 import { districtSlug, landingPages } from '../../lib/landing.ts';
 import AddToCalendar from '../../components/AddToCalendar.astro';
 import { bookingLabel, priceKey, priceLabel } from '../../lib/format.ts';
@@ -24,24 +25,30 @@ import { SITE_NAME, SITE_NAME_KA } from '../../config.ts';
 import '../../styles/global.css';
 
 export const getStaticPaths = (async () => {
-  const { events, ended, live } = await feed();
+  const { events, ended, now, live } = await feed();
   const [similar, similarToEnded] = await Promise.all([feedSimilar(), endedSimilar()]);
   // An ended event's category or district may have nothing on, and so no landing page.
   const landings = new Set(landingPages(events).map((p) => p.path));
   const byId = new Map(events.map((e) => [e.id, e]));
+  // One-off evenings from tomorrow on: soonest of all come the pools and day trips some sources list
+  // anew every morning, and what is on today is over before the next build.
+  const tomorrow = Date.parse(now) + 24 * 3_600_000;
+  const oneOffs = events.filter((e) => !isRun(e) && Date.parse(e.start) > tomorrow && Number(e.start.slice(11, 13)) >= 18 && !e.moreStarts && e.image && e.categories.length > 0);
   const page = (event: TbilisiEvent, over: boolean) => {
     const nearIds = (over ? similarToEnded : similar).get(event.id) ?? [];
     const alike = nearIds.slice(0, SHOWN).map((id) => byId.get(id)!);
-    const near = over && alike.length === 0 ? sameCategory(event, events) : alike;
-    const venue = atVenue(event, events, near.map((e) => e.id));
-    const props = { event, over, live, near, nearIds, venue, landings };
+    const near = over && alike.length === 0 ? soonest(event, events) : alike;
+    // Nothing alike to offer: what is on next, so a page from a search result is never a dead end.
+    const next = over && near.length === 0 ? soonest(event, oneOffs, true) : [];
+    const venue = atVenue(event, events, [...near, ...next].map((e) => e.id));
+    const props = { event, over, live, near, next, nearIds, venue, landings };
     // A folded listing keeps its address; the page's canonical link points to the main one.
     return [event.id, ...(event.aliases ?? [])].map((id) => ({ params: { id }, props }));
   };
   return [...events.flatMap((e) => page(e, false)), ...ended.flatMap((e) => page(e, true))];
 }) satisfies GetStaticPaths;
 
-const { event, over, live, near, nearIds, venue, landings } = Astro.props as { event: TbilisiEvent; over: boolean; landings: Set<string>; live: boolean; near: TbilisiEvent[]; nearIds: string[]; venue: TbilisiEvent[] };
+const { event, over, live, near, next, nearIds, venue, landings } = Astro.props as { event: TbilisiEvent; over: boolean; landings: Set<string>; live: boolean; near: TbilisiEvent[]; next: TbilisiEvent[]; nearIds: string[]; venue: TbilisiEvent[] };
 const summary = over ? `This event has ended. ${eventSummary({ ...event, soldOut: false, priceGel: null })}` : eventSummary(event);
 const remoteImage = event.image && 'url' in event.image ? event.image.url : undefined;
 const fmt = (d: string) =>
@@ -156,6 +163,7 @@ const mapUrl = `https://www.google.com/maps/search/?api=1&query=${encodeURICompo
         <AddToCalendar event={event} />
       </div>}
       <SimilarEvents events={near} of={event.id} />
+      <SimilarEvents events={next} of={event.id} next />
       <SimilarEvents events={venue} of={event.id} venue={event.venue} />
     </main>
     <MobileNav />

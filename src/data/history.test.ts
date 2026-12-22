@@ -77,3 +77,21 @@ test('a Studio event that replaces a crawled one takes over its address, and end
   assert.equal(before.f.events[0]!.title, 'Ceramics, corrected');
   assert.deepEqual((await on(13, rows, [doc])).ended, [['tkt-a', 'sanity-k']]);
 });
+
+test('listings worded differently are one event at one address, also once their shared date is over', async () => {
+  const other = { source: 'keen.events', title_en: 'Ceramics (premiere)', venue_en: 'Studio Tbilisi' };
+  const rows = [row(1, 'b', '12-12', other), row(2, 'a', '12-12'), row(3, 'a', '12-16')];
+  const before = await on(10, rows);
+  assert.deepEqual(before.live, [['tkt-b', 'tkt-a']]);
+  assert.deepEqual(before.f.events[0]!.moreStarts, ['2026-12-16T19:00:00+04:00']);
+  assert.deepEqual((await on(13, rows)).live, [['tkt-b', 'tkt-a']]);
+  assert.deepEqual((await on(17, rows)).ended, [['tkt-b', 'tkt-a']]);
+});
+
+test('a listing without an hour adds its page but not its date', async () => {
+  const day = { source: 'keen.events', all_day: true, starts_at: '2026-12-12T01:00:00Z', ends_at: '2026-12-12T19:59:00Z' };
+  const { f, live } = await on(10, [row(1, 'b', '12-12', day), row(2, 'a', '12-12')]);
+  assert.deepEqual(live, [['tkt-b', 'tkt-a']]);
+  const e = f.events.find((x) => x.id === 'tkt-b')!;
+  assert.deepEqual([e.start, e.moreStarts, e.allDay], ['2026-12-12T19:00:00+04:00', undefined, undefined]);
+});

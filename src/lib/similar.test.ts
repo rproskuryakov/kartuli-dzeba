@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { EVENTS, type TbilisiEvent } from '../data/events.ts';
 import { decodeIndex, encodeIndex, EMBEDDING_DIMS } from './embed.ts';
-import { atVenue, similarEvents, upcoming } from './similar.ts';
+import { atVenue, similarEvents, soonest, upcoming } from './similar.ts';
 
 let day = 0;
 /** Each on its own day, so none read as one listing for starting together. */
@@ -93,4 +93,14 @@ test('at the same venue: soonest first, one per title, without sold out or alrea
     event('elsewhere'),
   ];
   assert.deepEqual(atVenue(self, events, ['shown']).map((e) => e.id), ['ballet', 'opera']);
+});
+
+test('without vectors: the soonest of the same category, or of any, one per venue', () => {
+  const over = event('over', { categories: ['art'] });
+  const later = event('later', { categories: ['art'] });
+  const others = [event('music', { categories: ['music'] }), event('gone', { categories: ['art'], soldOut: true }), event('b', { categories: ['art'], venue: 'Hall' }), event('c', { categories: ['art'], venue: 'Hall' })];
+  const events = [later, ...others].sort((a, b) => b.id.localeCompare(a.id));
+  assert.deepEqual(soonest(over, events).map((e) => e.id), ['later', 'b']);
+  assert.deepEqual(soonest({ ...over, categories: [] }, events), []);
+  assert.deepEqual(soonest(over, events, true).map((e) => e.id), ['later', 'music', 'b']);
 });

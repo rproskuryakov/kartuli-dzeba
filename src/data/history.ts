@@ -4,7 +4,6 @@
  * several pages (one per date, or by two sellers) has the id of the listing seen first, whichever
  * of them comes next. Pure functions; `feed.ts` reads the data.
  */
-import { repeatKey } from './db-events.ts';
 import { DEFAULT_DURATION_MS, type TbilisiEvent } from './events.ts';
 
 export const DAY = 24 * 3_600_000;
@@ -41,27 +40,20 @@ export const latestFirst = (events: TbilisiEvent[]) =>
 
 /**
  * Gives each event the id of its first-seen listing, counting those in `others` (over, or gone from
- * their source) with the same title and venue, or the listing a Studio event replaced (`bySource`:
- * its address → the Studio event's id). The remaining ids become aliases, except of listings over
- * since before `since`. `left` is what belonged to none of the events.
+ * their source) of the same group (`groupListings`). The remaining ids become aliases, except of
+ * listings over since before `since`. `left` is what belonged to none of the events.
  */
 export function keepAddresses(
   events: TbilisiEvent[],
   others: TbilisiEvent[],
   seen: Seen,
   since: Date,
-  bySource: ReadonlyMap<string, string> = new Map(),
+  groups: ReadonlyMap<string, string>,
 ): { events: TbilisiEvent[]; left: TbilisiEvent[] } {
-  const byKey = new Map<string, TbilisiEvent>();
-  const byId = new Map<string, TbilisiEvent>();
-  for (const e of events) {
-    const key = repeatKey(e);
-    if (key) byKey.set(key, e);
-    for (const id of idsOf(e)) byId.set(id, e);
-  }
+  const byGroup = new Map(events.map((e) => [groups.get(e.id), e]));
   const joined = new Map<TbilisiEvent, TbilisiEvent[]>();
   const left = others.filter((o) => {
-    const e = byId.get(bySource.get(o.booking?.url ?? '') ?? '') ?? byKey.get(repeatKey(o) ?? '');
+    const e = byGroup.get(groups.get(o.id));
     if (e) joined.set(e, [...(joined.get(e) ?? []), o]);
     return !e;
   });
