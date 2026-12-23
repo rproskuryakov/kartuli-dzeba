@@ -95,3 +95,18 @@ test('a listing without an hour adds its page but not its date', async () => {
   const e = f.events.find((x) => x.id === 'tkt-b')!;
   assert.deepEqual([e.start, e.moreStarts, e.allDay], ['2026-12-12T19:00:00+04:00', undefined, undefined]);
 });
+
+test('a listing keeps its address when its link changes, and books at the new one', async () => {
+  const first_url = 'https://tkt.ge/en/show/7/old-name';
+  // The second session was first stored while only the Georgian page loaded.
+  const rows = [
+    row(1, 'show/7/new-name', '12-12', { first_url }),
+    row(2, 'show/7/new-name', '12-14', { first_url: 'https://tkt.ge/show/7/old-name' }),
+    row(3, 'show/7/new-name', '12-16', { first_url }),
+  ];
+  for (const day of [10, 13, 15]) {
+    const { live, f } = await on(day, rows);
+    assert.deepEqual(live, [['tkt-en-show-7-old-name', 'tkt-show-7-old-name']], `on the ${day}th`);
+    assert.equal(f.events[0]!.booking!.url, 'https://tkt.ge/show/7/new-name');
+  }
+});

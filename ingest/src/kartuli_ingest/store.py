@@ -235,10 +235,11 @@ def _set(column: str) -> str:
 
 
 UPSERT_SQL = f"""
-    INSERT INTO events ({", ".join(COLUMNS)})
-    VALUES ({", ".join(f"%({c})s" for c in COLUMNS)})
+    INSERT INTO events ({", ".join(COLUMNS)}, first_url)
+    VALUES ({", ".join(f"%({c})s" for c in COLUMNS)}, %(url)s)
     ON CONFLICT (source, source_id) DO UPDATE SET
       {", ".join(_set(c) for c in _UPDATED)},
+      first_url = COALESCE(events.first_url, events.url),
       last_seen_at = now()
     RETURNING (xmax = 0) AS inserted
 """
@@ -258,6 +259,8 @@ def upsert_events(conn: psycopg.Connection, events: Iterable[SourceEvent]) -> Up
     result = UpsertResult()
     rows = []
     conn.execute("ALTER TABLE events ADD COLUMN IF NOT EXISTS all_day boolean NOT NULL DEFAULT false")
+    # The site makes an event's address from it, so it is set once and never updated.
+    conn.execute("ALTER TABLE events ADD COLUMN IF NOT EXISTS first_url text")
     for e in merge_languages(events):
         if not any(e.title.values()):
             result.skipped += 1

@@ -88,9 +88,13 @@ def test_upsert_inserts_then_updates_in_place(conn):
     # Backdate first_seen_at; now() doesn't move inside a transaction, so this shows it is kept.
     conn.execute("UPDATE events SET first_seen_at = '2026-11-01T00:00:00Z' WHERE source_id = %s", (EVENT.source_id,))
 
-    relisted = replace(EVENT, sold_out=False, price_max_gel=35)
+    relisted = replace(EVENT, sold_out=False, price_max_gel=35, url="https://tkt.ge/show/33586/renamed")
     result = upsert_events(conn, [relisted])
     assert (result.inserted, result.updated) == (0, 1)
+
+    # The link follows the page; the first one stays, because the site's address is made from it.
+    urls = conn.execute("SELECT url, first_url FROM events WHERE source_id = %s", (EVENT.source_id,)).fetchone()
+    assert urls == ("https://tkt.ge/show/33586/renamed", EVENT.url)
 
     row = conn.execute(
         "SELECT sold_out, price_max_gel, first_seen_at, starts_at, categories, title_ka "

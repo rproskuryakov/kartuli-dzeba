@@ -14,6 +14,7 @@ CREATE TABLE events (
   source          text NOT NULL,                 -- 'biletebi.ge', 'tkt.ge', 'sanity', …
   source_id       text NOT NULL,                 -- stable per session within the source
   url             text NOT NULL,
+  first_url       text,                          -- url when first stored; the site's address is made from it
 
   title_en        text,
   title_ka        text,

@@ -34,7 +34,7 @@ export interface Feed {
  * `listings` and `keepAddresses`). Those over since before $1 come without their descriptions.
  */
 export const EVENTS_SQL = `
-  SELECT id, source, source_id, url, title_en, title_ka, title_ru, categories, starts_at, ends_at, all_day,
+  SELECT id, source, source_id, url, first_url, title_en, title_ka, title_ru, categories, starts_at, ends_at, all_day,
          venue_en, venue_ka, venue_ru, district, price_min_gel, sold_out, image_url, organizer,
          first_seen_at, last_seen_at,
          CASE WHEN coalesce(ends_at, starts_at) > $1 THEN description_en END AS description_en,

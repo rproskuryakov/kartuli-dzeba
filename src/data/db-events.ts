@@ -11,7 +11,10 @@ export interface EventRow {
   id: number | string;
   source: string;
   source_id: string;
+  /** Where the page is now; a crawl overwrites it. */
   url: string;
+  /** Where it was when first stored, never changed: what the event's address is made of. */
+  first_url?: string | null;
   title_en: string | null;
   title_ka: string | null;
   title_ru: string | null;
@@ -60,7 +63,10 @@ export interface Listing {
   lastSeen: number;
 }
 
-export const listingKey = (r: Pick<EventRow, 'source' | 'url'>) => `${r.source}|${r.url}`;
+const firstUrl = (r: Pick<EventRow, 'url' | 'first_url'>) => r.first_url || r.url;
+
+/** By the page's first URL: a seller renames pages, and a language that fails to load changes the link. */
+export const listingKey = (r: Pick<EventRow, 'source' | 'url' | 'first_url'>) => `${r.source}|${firstUrl(r)}`;
 
 /**
  * Every listing's id, by `listingKey`. When two would get the same one, the listing stored first
@@ -73,7 +79,7 @@ export function listings(rows: EventRow[]): Map<string, Listing> {
     const seen = r.first_seen_at ? +new Date(r.first_seen_at) : 0;
     const last = r.last_seen_at ? +new Date(r.last_seen_at) : Infinity;
     const l = found.get(listingKey(r));
-    if (!l) found.set(listingKey(r), { url: r.url, row: Number(r.id), firstSeen: seen, lastSeen: last });
+    if (!l) found.set(listingKey(r), { url: firstUrl(r), row: Number(r.id), firstSeen: seen, lastSeen: last });
     else {
       l.row = Math.min(l.row, Number(r.id));
       l.firstSeen = Math.min(l.firstSeen, seen);

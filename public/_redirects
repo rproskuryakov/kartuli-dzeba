@@ -9,3 +9,7 @@
 /events/biletebi-en-concerts-mamaflex-academy-216/ /events/biletebi-en-concerts-mamaflex-academy/ 301
 /events/biletebi-en-theatres-niko-13007/ /events/biletebi-en-theatres-niko/ 301
 /events/biletebi-en-theatres-rwyili-da-wianwvela-15263/ /events/biletebi-en-theatres-rwyili-da-wianwvela-6921/ 301
+# Three that a crawl on 2026-12-23 renamed for one deploy, before addresses were made from first_url.
+/events/biletebi-en-new-year-the-grinch-and-the-magical-elixir-16212/ /events/biletebi-en-new-year-the-grinch-and-the-magical-elixir/ 301
+/events/tkt-en-show-36596-christmas-masquerade/ /events/tkt-en-show-36596-christmas-night/ 301
+/events/tkt-show-36386-a-reporting-concert-celebrating-the-5th-anniversary-of-new-bana-c-11191/ /events/tkt-show-36386-a-reporting-concert-celebrating-the-5th-anniversary-of-new-bana-c/ 301
