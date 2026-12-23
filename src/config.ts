@@ -1,11 +1,11 @@
 /** Site-wide settings. */
 
 /**
- * "Tip me" links in the header. Add other platforms here.
+ * "Support me" links in the header. Add other platforms here.
  */
 export const SUPPORT_LINKS = [
   { name: 'Boosty', url: 'https://boosty.to/noisyrave/donate' },
-  { name: 'Ko-fi', url: 'https://ko-fi.com/noisyrave' },
+  { name: 'Ko-fi', url: 'https://ko-fi.com/noisyrave/goal?g=0' },
 ] as const;
 
 /** The Telegram channel; the digest bot posts there (see `scripts/telegram-digest.ts`). */

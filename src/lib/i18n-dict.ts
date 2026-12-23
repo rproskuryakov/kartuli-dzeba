@@ -18,7 +18,7 @@ const en = {
 
   // Header
   'header.submit': 'Submit',
-  'header.tip': 'Tip me',
+  'header.tip': 'Support me',
   'tip.intro': 'Like the site? Support it on:',
   'tip.link': 'Support on {name} (opens in a new tab)',
   'lang.label': 'Language: {name}',
@@ -167,7 +167,7 @@ const en = {
   'nav.events': 'Events',
   'nav.filters': 'Filters',
   'nav.submit': 'Submit',
-  'nav.tip': 'Tip me',
+  'nav.tip': 'Support me',
 
   // Footer
   'foot.about': "What's on in Tbilisi, searchable in plain words.",
